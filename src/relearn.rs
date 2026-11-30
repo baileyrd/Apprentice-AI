@@ -59,10 +59,17 @@ impl Learning {
     }
 }
 
+/// Build the two worlds for a return trial. A stays paused during B.
+pub fn worlds(config: &Config, seed: u64) -> Result<(Sim, Sim), SimError> {
+    Ok((
+        Sim::new(config.clone(), seed)?,
+        Sim::new(config.clone(), seed.wrapping_add(1000))?,
+    ))
+}
+
 /// Lives A, then B, then A.
 pub fn run<M: Mind>(setup: &Setup, mind: &mut M) -> Result<Trace, SimError> {
-    let mut a = Sim::new(setup.config.clone(), setup.seed)?;
-    let mut b = Sim::new(setup.config.clone(), setup.seed + 1000)?;
+    let (mut a, mut b) = worlds(&setup.config, setup.seed)?;
     let total = 3 * setup.phase;
     let mut record = Record {
         metrics: Metrics::default(),

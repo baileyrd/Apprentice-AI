@@ -312,3 +312,7 @@ Both answered by Nano on 2026-11-14 ("Go", D43):
    box, or should foreign agents skip the home test in v1? **The optional
    `place` id**, scored as `map_in_use` is; an agent that never sends one is
    reported n/a (D42).
+
+The [v1 behavioral experiment contract](../behavior/README.md) defines the
+paired return and moved-food trials, launch/reset semantics, seed policy and
+result schema for external integrations.
