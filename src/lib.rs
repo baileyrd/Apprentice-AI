@@ -6,6 +6,7 @@
 pub mod adaptation;
 pub mod agent;
 pub mod apprentice;
+pub mod behavior;
 pub mod body;
 pub mod clones;
 pub mod episode;

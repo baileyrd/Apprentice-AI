@@ -159,10 +159,31 @@ impl Plugged {
     /// Launches `cmd` (program, then arguments), with `seed` as its last
     /// argument, waiting at most `deadline` on each write or reply.
     pub fn launch(cmd: &[String], seed: u64, deadline: Duration) -> Result<Self, PlugError> {
+        Self::start(cmd, seed, deadline, false)
+    }
+
+    /// Version 1 behavior trials inherit only PATH for interpreter lookup.
+    pub fn launch_trial(cmd: &[String], seed: u64, deadline: Duration) -> Result<Self, PlugError> {
+        Self::start(cmd, seed, deadline, true)
+    }
+
+    fn start(
+        cmd: &[String],
+        seed: u64,
+        deadline: Duration,
+        trial: bool,
+    ) -> Result<Self, PlugError> {
         let (program, args) = cmd.split_first().ok_or_else(|| {
             PlugError::Launch(io::Error::new(io::ErrorKind::InvalidInput, "empty command"))
         })?;
-        let mut child = Command::new(program)
+        let mut command = Command::new(program);
+        if trial {
+            command.env_clear();
+            if let Some(path) = std::env::var_os("PATH") {
+                command.env("PATH", path);
+            }
+        }
+        let mut child = command
             .args(args)
             .arg(seed.to_string())
             .stdin(Stdio::piped())
