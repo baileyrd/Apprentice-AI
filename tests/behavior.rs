@@ -1,9 +1,9 @@
 use serde_json::Value;
 use std::process::{Command, Output};
 
-fn run(scenario: &str, cmd: &[&str]) -> Output {
+fn run(scenario: &str, split: &str, cmd: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_behavior"))
-        .args([scenario, "smoke", "--"])
+        .args([scenario, split, "--"])
         .args(cmd)
         .env("TRIAL_PRIVATE", "hidden")
         .output()
@@ -21,7 +21,7 @@ fn rows(output: &Output) -> Vec<Value> {
 #[test]
 fn wire_is_blind_and_negative_control_is_censored() {
     for scenario in ["return", "moved-food"] {
-        let out = run(scenario, &["python3", "examples/plug/rest_v1.py"]);
+        let out = run(scenario, "smoke", &["python3", "examples/plug/rest_v1.py"]);
         assert!(out.status.success(), "{:?}", out);
         let report = rows(&out);
         for row in &report[1..3] {
@@ -35,7 +35,7 @@ fn wire_is_blind_and_negative_control_is_censored() {
             let n = phases.len();
             assert_eq!(phases[n - 2]["summary"], phases[n - 1]["summary"]);
         }
-        assert_eq!(report[3]["result"]["verdict"], "missed");
+        assert_eq!(report[3]["result"]["verdict"], Value::Null);
     }
 }
 
@@ -43,8 +43,8 @@ fn wire_is_blind_and_negative_control_is_censored() {
 fn external_replay_is_byte_exact() {
     for scenario in ["return", "moved-food"] {
         let cmd = ["python3", "examples/plug/random_agent.py"];
-        let a = run(scenario, &cmd);
-        let b = run(scenario, &cmd);
+        let a = run(scenario, "smoke", &cmd);
+        let b = run(scenario, "smoke", &cmd);
         assert!(a.status.success() && b.status.success());
         assert_eq!(a.stdout, b.stdout);
     }
@@ -58,7 +58,7 @@ input()
 input()
 print('bad', flush=True)"#;
     for cmd in [vec!["python3", "-c", bad], vec!["/missing/agent"]] {
-        let out = run("return", &cmd);
+        let out = run("return", "smoke", &cmd);
         assert!(!out.status.success());
         let report = rows(&out);
         assert_eq!(report[3]["result"]["status"], "incomplete");
@@ -72,6 +72,32 @@ print('bad', flush=True)"#;
             } else {
                 assert_eq!(t["phases"], serde_json::json!([]));
             }
+        }
+    }
+}
+
+#[test]
+fn nonlearning_fixture_receives_only_diagnostic_estimates() {
+    for split in ["smoke", "tune"] {
+        let out = run(
+            "return",
+            split,
+            &["python3", "examples/plug/random_agent.py"],
+        );
+        assert!(out.status.success());
+        let report = rows(&out);
+        let plan = &report[0];
+        let result = &report.last().unwrap()["result"];
+        assert_eq!(plan["schema"], 2);
+        assert_eq!(plan["evaluation"], "diagnostic");
+        assert_eq!(result["evaluation"], "diagnostic");
+        assert_eq!(result["status"], "complete");
+        assert_eq!(result.get("verdict"), Some(&Value::Null));
+        assert_eq!(result["interval90"].as_array().unwrap().len(), 2);
+        if split == "smoke" {
+            assert!(
+                result["interval90"][0].as_f64().unwrap() > plan["minimum_gain"].as_f64().unwrap()
+            );
         }
     }
 }
