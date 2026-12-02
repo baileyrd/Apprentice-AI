@@ -126,6 +126,7 @@ fn letter(outcome: &Outcome) -> char {
         Event::Ate => 'e',
         Event::AteNothing => 'n',
         Event::Rested => 'r',
+        Event::Cried => 'c',
     }
 }
 

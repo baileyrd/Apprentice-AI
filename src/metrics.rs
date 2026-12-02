@@ -44,7 +44,7 @@ impl Metrics {
             }
             Event::Bumped => self.bumps += 1,
             Event::Hurt => self.hurts += 1,
-            Event::Moved | Event::AteNothing | Event::Rested => {}
+            Event::Moved | Event::AteNothing | Event::Rested | Event::Cried => {}
         }
         if outcome.slept {
             self.sleeps += 1;

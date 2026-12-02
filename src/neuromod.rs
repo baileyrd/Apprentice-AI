@@ -17,6 +17,8 @@ pub const ALARM_RATE: f64 = 0.01;
 pub const STRESS_RISE: f64 = 0.02;
 /// How fast stress falls toward a lower need: slower than it rises.
 pub const STRESS_FALL: f64 = 0.005;
+/// Share of the bonding pulse left after each step.
+pub const BOND_KEEP: f64 = 0.9;
 
 /// The four broadcast signals at one step.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -26,8 +28,8 @@ pub struct Signals {
     pub reward: f64,
     /// Surprise above its usual level, never negative.
     pub alarm: f64,
-    /// Caregiver present and responding. Nothing produces it until the
-    /// caregiver exists (#1598), so it is always 0.
+    /// Caregiver present and responding: a pulse of 1.0 when tended,
+    /// fading by [`BOND_KEEP`] a step. 0 with no caregiver.
     pub bonding: f64,
     /// Slow trace of unmet need, in [0, 1].
     pub stress: f64,
@@ -76,6 +78,7 @@ impl Neuromod {
     /// Reward from the last step ends here.
     pub fn sense(&mut self, surprise: f64, need: f64) {
         self.now.reward = 0.0;
+        self.now.bonding *= BOND_KEEP;
         self.now.alarm = (surprise - self.usual_surprise).max(0.0);
         self.usual_surprise += ALARM_RATE * (surprise - self.usual_surprise);
         let rate = if need > self.now.stress {
@@ -84,6 +87,11 @@ impl Neuromod {
             STRESS_FALL
         };
         self.now.stress += rate * (need - self.now.stress);
+    }
+
+    /// A caregiver tended to it.
+    pub fn bond(&mut self) {
+        self.now.bonding = 1.0;
     }
 
     /// Overwrites the signals, to test that nothing reads them.
@@ -177,7 +185,18 @@ mod tests {
     }
 
     #[test]
-    fn bonding_stays_silent() {
+    fn bonding_pulses_when_tended_and_fades() {
+        let mut n = Neuromod::new();
+        n.sense(0.0, 0.0);
+        assert_eq!(n.signals().bonding, 0.0);
+        n.bond();
+        assert_eq!(n.signals().bonding, 1.0);
+        n.sense(0.0, 0.0);
+        assert!((n.signals().bonding - BOND_KEEP).abs() < 1e-12);
+    }
+
+    #[test]
+    fn bonding_stays_silent_untended() {
         let mut n = Neuromod::new();
         for t in 0..100 {
             n.sense(f64::from(t % 3), f64::from(t % 2));
