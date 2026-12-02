@@ -72,4 +72,25 @@ No verdict is drawn and no fresh seeds are spent.
 
 ## Results
 
-Filled in after the run.
+All four marks met.
+
+1. **Triggers:** met. `neuromod::tests` covers reward (signed, one step),
+   alarm (above its usual level only), bonding (silent) and stress (follows
+   need). The `apprentice` tests check that reward equals the valence forecast
+   error (forecast 25, felt +24: reward −1), that a hungry first step raises
+   stress and alarm, and that forgetting resets the signals.
+2. **Slow stress:** met. Moving 0.4 takes 26 steps up and 102 down
+   (`stress_falls_slower_than_it_rises`).
+3. **Silence is neutral:** met. Silent gain is exactly 1.0, and 500 steps
+   of `advance_modulated` at that gain equal `advance` on the whole network
+   (`silent_signals_leave_learning_unchanged`). An apprentice whose signals
+   are scrambled every step makes the same 200 choices
+   (`signals_change_no_choice`).
+4. **Byte-identical:** met. These were compared against main 41446a4 with
+   `cmp`:
+   - `tests/golden.rs` (seed 101) passes unchanged.
+   - `home`, seeds 1–40: stdout and `home.csv`.
+   - `facing --eprop --ring --stage walking`, seeds 1–20.
+   - `hold --stage walking --judge`, seeds 101–102 (clones and gated e-prop).
+
+   `home` takes about 15 s a seed, so it ran on 1–40, not 1–700.
