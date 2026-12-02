@@ -7,18 +7,19 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use apprentice::apprentice::Drives;
-use apprentice::judge::Interval;
+use apprentice::judge::{Interval, seed_list};
 use apprentice::life::{Life, Measure, Setting, lives_under};
 use apprentice::memory::Recall;
 
 const USAGE: &str = "\
-usage: revisit [--judge RATE] [--out DIR]
+usage: revisit [--judge RATE] [--seeds LIST] [--out DIR]
 
 Without --judge: tuning on seeds 101-110, today's default against revisit
 1/64, 1/128, 1/256 and 1/512, and the rate the tuning rule picks. With
 --judge RATE: the judging seeds 1-100 and 141-240, today's default (A)
-against revisit RATE (R), and each mark's verdict. Writes DIR/revisit.csv
-(default DIR: runs/revisit).";
+against revisit RATE (R), and each mark's verdict. --seeds LIST replaces
+the judging seeds with comma-separated ranges, e.g. 1901-2000,2201-2300
+(the #631 review, D67). Writes DIR/revisit.csv (default DIR: runs/revisit).";
 
 type Error = Box<dyn std::error::Error>;
 
@@ -27,14 +28,20 @@ const CANDIDATES: [f64; 4] = [1.0 / 64.0, 1.0 / 128.0, 1.0 / 256.0, 1.0 / 512.0]
 /// Most bush test sleeps a tuned rate may cost, against the default.
 const BUSH_GUARD: f64 = 1.1;
 
+/// Raw paired difference in home-test wrong answers the upper 90% bound
+/// may reach (D15).
+const HOME_LIMIT: f64 = 0.25;
+
 /// Parsed flags.
 struct Args {
     judge: Option<f64>,
+    seeds: Option<Vec<u64>>,
     out: PathBuf,
 }
 
 fn parse(args: &[String]) -> Result<Args, String> {
     let mut judge = None;
+    let mut seeds = None;
     let mut out = PathBuf::from("runs/revisit");
     let mut it = args.iter();
     while let Some(flag) = it.next() {
@@ -47,11 +54,15 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 }
                 judge = Some(rate);
             }
+            "--seeds" => seeds = Some(seed_list(value)?),
             "--out" => out = PathBuf::from(value),
             _ => return Err(format!("unknown flag: {flag}")),
         }
     }
-    Ok(Args { judge, out })
+    if seeds.is_some() && judge.is_none() {
+        return Err("--seeds needs --judge".into());
+    }
+    Ok(Args { judge, seeds, out })
 }
 
 /// Per-seed measures, in CSV column order. Sleeps and meals in the barren
@@ -177,6 +188,16 @@ fn judge(rows: &[Row]) -> Result<(), Error> {
         let (c, raw) = both(*f)?;
         println!("   {name} {}: {}", show(&c, &raw), c.at_most(0.1));
     }
+    let (_, raw) = both(MEASURES[6].1)?;
+    let limit = if raw.hi <= HOME_LIMIT {
+        "met"
+    } else {
+        "missed"
+    };
+    println!(
+        "5. home-test limit, raw wrong R - A upper 90% {:+.2} (at most {HOME_LIMIT:+.2}): {limit}",
+        raw.hi
+    );
     println!("Reported only, R vs A:");
     for (name, f) in &MEASURES[7..] {
         let (c, raw) = both(*f)?;
@@ -195,7 +216,12 @@ fn judge(rows: &[Row]) -> Result<(), Error> {
 
 fn execute(args: &Args) -> Result<(), Error> {
     let (seeds, rates): (Vec<u64>, Vec<f64>) = match args.judge {
-        Some(rate) => ((1..=100).chain(141..=240).collect(), vec![rate]),
+        Some(rate) => (
+            args.seeds
+                .clone()
+                .unwrap_or_else(|| (1..=100).chain(141..=240).collect()),
+            vec![rate],
+        ),
         None => ((101..=110).collect(), CANDIDATES.to_vec()),
     };
     let settings: Vec<Setting> = std::iter::once(0.0)
