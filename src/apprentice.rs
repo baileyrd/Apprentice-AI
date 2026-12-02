@@ -25,9 +25,10 @@ use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap, HashSet};
 
 use crate::agent::Agent;
-use crate::body::{Action, Observation, Said, Word};
+use crate::body::{Action, Needs, Observation, Said, Word};
+use crate::caregiver::CRIES;
 use crate::model::{Belief, KINDS, PredictiveCoding, Rates, WorldModel, error, kind, one_hot};
-use crate::neuromod::{Neuromod, Signals};
+use crate::neuromod::{Neuromod, Signals, learn};
 use crate::rng::Rng;
 use crate::sim::Outcome;
 use crate::world::{Cell, Dir, Pos};
@@ -159,6 +160,72 @@ enum Tried {
     Enter(usize),
     Eat(usize),
     Rest,
+    Cry(u8),
+}
+
+/// The innate cry and what it learns of it (docs/caregiver, D52).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CryDrive {
+    /// Innate pull to cry, per unit of loudness, in utility units. The
+    /// same whether or not anyone answers.
+    pub urge: f64,
+    /// Share of a cry's eligibility trace left after each step.
+    pub keep: f64,
+    /// Energy-equivalent worth of each unit of discomfort relieved.
+    pub comfort: f64,
+}
+
+impl Default for CryDrive {
+    fn default() -> Self {
+        Self {
+            urge: 0.5,
+            keep: 0.9,
+            comfort: 10.0,
+        }
+    }
+}
+
+/// An apprentice that can cry: its body's needs and the learned worth of
+/// each cry variant.
+#[derive(Debug, Clone, PartialEq)]
+struct Crier {
+    drive: CryDrive,
+    /// Needs when it last acted, and now.
+    before: Needs,
+    now: Needs,
+    /// Learned worth of each variant, in energy units; 0 at birth.
+    worth: [f64; CRIES as usize],
+    /// Eligibility trace of each variant.
+    traces: [f64; CRIES as usize],
+}
+
+impl Crier {
+    fn new(drive: CryDrive) -> Self {
+        Self {
+            drive,
+            before: Needs::default(),
+            now: Needs::default(),
+            worth: [0.0; CRIES as usize],
+            traces: [0.0; CRIES as usize],
+        }
+    }
+
+    /// Discomfort relieved since it acted, in energy units.
+    fn relief(&self) -> f64 {
+        self.drive.comfort * (self.before.discomfort - self.now.discomfort)
+    }
+
+    /// Credits `reward` to each variant along its trace, after `tried`.
+    fn learn(&mut self, tried: Tried, reward: f64, rate: f64) {
+        for (v, (worth, trace)) in self.worth.iter_mut().zip(&mut self.traces).enumerate() {
+            *trace *= self.drive.keep;
+            if tried == Tried::Cry(v as u8) {
+                *trace = 1.0;
+            }
+            // Silent broadcast gain: the plain rule (docs/neuromod).
+            learn(worth, rate, 1.0, -reward, *trace);
+        }
+    }
 }
 
 /// The learner: acts on its own learned model, valence and volatility.
@@ -183,6 +250,8 @@ pub struct Apprentice<M = PredictiveCoding> {
     /// Broadcast signals, computed every step; no learner reads them yet
     /// (docs/neuromod).
     neuromod: Neuromod,
+    /// Its cry, if it can cry; `None` everywhere but the caregiver harness.
+    crier: Option<Crier>,
 }
 
 /// Meaning of a word on its first check, before what was seen is learned.
@@ -212,6 +281,7 @@ impl<M: WorldModel> Apprentice<M> {
             lexicon: HashMap::new(),
             goal: None,
             neuromod: Neuromod::new(),
+            crier: None,
         }
     }
 
@@ -225,6 +295,20 @@ impl<M: WorldModel> Apprentice<M> {
         self.told.clear();
         self.lexicon.clear();
         self.neuromod = Neuromod::new();
+        if let Some(c) = &mut self.crier {
+            *c = Crier::new(c.drive);
+        }
+    }
+
+    /// The same apprentice, able to cry (docs/caregiver).
+    pub fn crying(mut self, drive: CryDrive) -> Self {
+        self.crier = Some(Crier::new(drive));
+        self
+    }
+
+    /// Learned worth of each cry variant; empty if it cannot cry.
+    pub fn cry_worth(&self) -> Vec<f64> {
+        self.crier.as_ref().map_or(vec![], |c| c.worth.to_vec())
     }
 
     /// The four broadcast signals now (docs/neuromod).
@@ -403,6 +487,13 @@ impl<M: WorldModel> Apprentice<M> {
             };
             options.push((Action::Move(dir), Tried::Enter(target), value, goal));
         }
+        if let Some(c) = &self.crier {
+            let pull = c.drive.urge * c.now.loudness();
+            for v in 0..CRIES {
+                let value = pull + c.worth[usize::from(v)] / d.scale;
+                options.push((Action::Cry(v), Tried::Cry(v), value, None));
+            }
+        }
         let mut best = (Action::Rest, Tried::Rest, f64::NEG_INFINITY, None);
         for (action, tried, value, goal) in options {
             let jittered = value + 1e-9 * self.rng.unit();
@@ -422,6 +513,9 @@ impl<M: WorldModel> Agent for Apprentice<M> {
         self.surprise = self.model.observe(obs);
         self.neuromod.sense(self.surprise, self.hunger(obs.energy));
         self.check_told(obs);
+        if let Some(c) = &mut self.crier {
+            c.before = c.now;
+        }
         let (action, tried) = self.choose(obs);
         self.pending = Some((tried, f64::from(obs.energy), obs.offset));
         action
@@ -437,18 +531,44 @@ impl<M: WorldModel> Agent for Apprentice<M> {
         if outcome.slept {
             return; // the energy reset says nothing about the action
         }
-        let felt = f64::from(outcome.energy) - before;
+        let mut felt = f64::from(outcome.energy) - before;
         if matches!(tried, Tried::Eat(_)) && felt > 0.0 {
             self.model.fed(at);
+        }
+        if let Some(c) = &self.crier {
+            felt += c.relief();
         }
         let rate = self.drives.learning;
         let slot = match tried {
             Tried::Enter(k) => &mut self.valence.enter[k],
             Tried::Eat(k) => &mut self.valence.eat[k],
             Tried::Rest => &mut self.valence.rest,
+            // A cry is forecast like a rest, and teaches only the cry.
+            Tried::Cry(_) => {
+                let reward = felt - self.valence.rest;
+                self.neuromod.outcome(reward);
+                if let Some(c) = &mut self.crier {
+                    c.learn(tried, reward, rate);
+                }
+                return;
+            }
         };
-        self.neuromod.outcome(felt - *slot);
-        *slot += rate * (felt - *slot);
+        let reward = felt - *slot;
+        self.neuromod.outcome(reward);
+        *slot += rate * reward;
+        if let Some(c) = &mut self.crier {
+            c.learn(tried, reward, rate);
+        }
+    }
+
+    fn sense(&mut self, needs: Needs) {
+        if let Some(c) = &mut self.crier {
+            c.now = needs;
+        }
+    }
+
+    fn tended(&mut self) {
+        self.neuromod.bond();
     }
 
     /// A mentor says `said` about the square at `at` (relative to the wake
@@ -650,6 +770,32 @@ mod tests {
         }
         assert_eq!(plain.valence, noisy.valence);
         assert_eq!(plain.volatility, noisy.volatility);
+    }
+
+    #[test]
+    fn a_fresh_crier_values_crying_at_nothing_but_its_urge() {
+        let a = apprentice(0.0).crying(CryDrive::default());
+        assert_eq!(a.cry_worth(), vec![0.0; CRIES as usize]);
+        assert!(apprentice(0.0).cry_worth().is_empty());
+    }
+
+    #[test]
+    fn late_help_is_credited_to_the_cry_that_called_it() {
+        let mut a = apprentice(0.0).crying(CryDrive::default());
+        a.pending = Some((Tried::Cry(1), 40.0, ORIGIN));
+        a.feel(&felt(38));
+        let after_cry = a.cry_worth();
+        assert!(after_cry[1] < 0.0, "crying costs: {after_cry:?}");
+        // Three steps later a feed arrives during a rest.
+        for _ in 0..3 {
+            a.pending = Some((Tried::Rest, 38.0, ORIGIN));
+            a.feel(&felt(37));
+        }
+        a.pending = Some((Tried::Rest, 37.0, ORIGIN));
+        a.feel(&felt(66));
+        let w = a.cry_worth();
+        assert!(w[1] > 1.0, "{w:?}");
+        assert_eq!(w[0], 0.0);
     }
 
     #[test]

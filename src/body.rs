@@ -78,6 +78,33 @@ pub enum Action {
     Move(Dir),
     Eat,
     Rest,
+    /// Cries, in one of a few innate variants (`caregiver::CRIES`). Costs
+    /// what resting costs; only a caregiver can answer it (docs/caregiver).
+    Cry(u8),
+}
+
+/// What the body feels of its own needs, each in [0, 1] (docs/caregiver).
+/// Only the caregiver harness sends it.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Needs {
+    /// Energy below the setpoint.
+    pub hunger: f64,
+    /// Lingering hurt from hazards and bumps.
+    pub discomfort: f64,
+    /// Lingering distress from cries no one has answered yet.
+    pub distress: f64,
+}
+
+impl Needs {
+    /// The larger of hunger and discomfort.
+    pub fn need(&self) -> f64 {
+        self.hunger.max(self.discomfort)
+    }
+
+    /// How loud a cry would be: need, or distress if that is higher.
+    pub fn loudness(&self) -> f64 {
+        self.need().max(self.distress)
+    }
 }
 
 #[cfg(test)]
