@@ -165,3 +165,71 @@ sleeps −27%; home-test wrong answers after 300 steps −9%.
 
 The gate stays off by default (`Recall::gate: None`), so no earlier result
 changes.
+
+## Re-judging (2026-12), card #1161: marks fixed before running
+
+Nano chose to judge the gate once more on current main instead of
+deleting it (Q7, D70). Since PR #19 the patterns became a network (D5),
+revisit 1/128 became the default (D21) and the excuse was deleted
+(`Excuse::Never`, D25). `apprentice::life::lives` builds both arms from
+`Recall::default()` and `Drives::default()`, so these come in on their
+own. With the network, PR #24 saw the gate with fewer bush sleeps than
+the default (12.8 against 14.2, docs/fair-mix), but it was never judged
+on today's defaults. Marks, seeds and reading are D71.
+
+- **OFF**: current main, `Recall::default()` (gate `None`).
+- **ON**: the same with the gate at PR #19's tuning: threshold 0.05,
+  active memory of 18 squares, diary capacity unchanged.
+
+Same lives as above (no-mentor language life, then the home test), paired
+by seed, 90% intervals from `apprentice::judge` (D12), raw paired
+difference beside every percentage. Judged once on 200 fresh seeds
+2301–2500 (D71). Smoke on 101–102 (spent, PR #19's tuning seeds). No
+tuning: threshold and span stay as tuned in PR #19.
+
+    cargo run --release --bin gate -- --seeds 2 --from 101            # smoke
+    cargo run --release --bin gate -- --judge --range 2301-2500       # the one judging run
+
+`--range` takes a comma list of inclusive ranges, as revisit's `--seeds`
+does (D67). `--judge` with no `--range` still means 1–100 and 111–210, so
+PR #19's numbers above still reproduce. `--seeds N --from S` are
+unchanged.
+
+Marks (ON against OFF):
+
+1. **Bush sleeps** (headline, D24): in the new bush world, typical change
+   at most +10%. This is the mark the gate missed in PR #19 (+24%).
+2. **No other regressions**, typical change at most +10% each: sleeps in
+   the new barren world, and home-test wrong answers after 100 steps (out
+   of five trials per seed).
+3. **Home-test hard limit** (D15, locked by D69): raw paired difference in
+   home-test wrong answers after 100 steps, ON − OFF, upper end of the 90%
+   interval at most +0.25.
+4. **Check that the gate does its job**: as PR #19's rule 3, of the
+   sightings where long-term's most likely kind is not what was seen, the
+   share written to the diary, median over seeds at least 0.95.
+
+Reported, not judged: diary writes and naps in the bush world (the
+gate's purpose), barren false hopes (D23: reported, never a mark), meals
+and futile returns in both worlds, the upbringing's writes, naps and
+sleeps, home-test wrong answers after 300 steps.
+
+Reading:
+
+- **All four met**: recommend to Nano turning the gate on by default, in
+  its own PR, only with his OK (D1).
+- **Mark 1 or mark 3 missed**: the gate fails bush learning (D24) or the
+  home-test limit (D15). Recommend deleting it (Q7's option a: own PR,
+  byte-identical outputs with it off before and after, last commit with
+  it recorded), with Nano's OK (D1).
+- **Mark 2 missed, marks 1 and 3 met**: state the miss plainly; the gate
+  stays off. Offer Nano the choice of deleting it or keeping it off as an
+  experiment setting. Recommend deleting it.
+- **Some unclear, none missed**: not enough to turn it on. It stays off,
+  and the result is reported as unclear. This was the one more judging
+  run: no re-run on new seeds without Nano. Offer delete or keep off;
+  recommend deleting it.
+- **Mark 4 missed**: the gate is dropping what is new, which is a bug.
+  Stop, and do not read marks 1–3 as evidence until it is found.
+
+This run turns nothing on and deletes nothing.
