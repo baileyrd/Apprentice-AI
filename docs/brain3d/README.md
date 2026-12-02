@@ -1,7 +1,8 @@
 # 3D brain dashboard: step 1, choosing the model
 
-Card #1601. Step 1 is this note only. No code, no dependency, nothing is
-embedded (D45). **Nano picks the model before step 2 starts.**
+Card #1601. Step 1 was this note: no code, no dependency, nothing embedded
+(D45). Nano picked the model (D65, below); step 2, the page, is described at
+the end. The producer, `staging --out DIR`, is on main (PR #59, D66).
 
 ## What the page will show
 
@@ -46,7 +47,7 @@ Labels name a signal's role, not a feeling (D19). Neuromodulator signals
 
 ## Decision
 
-Nano picked the **Allen Human Reference Atlas 3D** (2026-12-02, D65). CC BY 4.0, so the page must credit the Allen Institute. Step 2 is open.
+Nano picked the **Allen Human Reference Atlas 3D** (2026-12-02, D65). CC BY 4.0, so the page must credit the Allen Institute. Step 2 is below.
 
 ## Recommendation (as offered)
 
@@ -58,8 +59,11 @@ file size matters more than detail.
 
 ## Step 2: the page (built)
 
-Needs the producer from card #1599 (PR #59, `staging --out DIR`) merged first;
-without `runs/staging/*.csv` the `brain` bin stops with the missing file's name.
+Reads the producer's output (PR #59, merged); without `runs/staging/*.csv`
+the `brain` bin stops with the missing file's name.
+CSV values are data: the page sets them with `textContent` only, never as
+HTML, and colours come from a fixed palette keyed by label (unknown labels
+read as awake).
 Status colours come only from `flats.csv`; the wake reason is shown as text
 and never as the region's own status.
 
