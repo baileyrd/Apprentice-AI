@@ -257,8 +257,8 @@ The gate still does its job (it writes every surprise, mark 4) and cuts
 the diary by seven-eighths, but on today's defaults it costs sleep:
 +73% in the new bush world and nearly four times as many in the new
 barren world. The barren cost is new since PR #19, when it cut barren
-sleeps; revisit's patrol now depends on what the diary holds about
-squares it walks past, and the gate keeps that out. Reading (D71): mark 1
+sleeps; the cause is unchecked (revisit 1/128 is the obvious change
+since then, not tested here). Reading (D71): mark 1
 missed, so the recommendation is to delete the gate (own PR, outputs
 byte-identical with it off, last commit recorded), with Nano's OK. It
 stays off until he decides.
