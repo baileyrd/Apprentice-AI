@@ -5,11 +5,10 @@ embedded (D45). **Nano picks the model before step 2 starts.**
 
 ## What the page will show
 
-**Dependency, not yet built on main.** The input is a *proposed* interface:
-the three CSVs that `staging --out DIR` is meant to write. That producer is
-card #1599 (PR #59, unmerged); D58 and D61 land with it. `hold` has no staged
-mode and nothing on main writes these files yet. This note defines no format
-of its own, and the columns below are those #59's files have:
+The input is the three CSVs that `staging --out DIR` writes (card #1599, PR #59,
+merged; D58 and D61 landed with it, and D66 supersedes D61's text with the
+implemented producer, headers and region spelling). `hold` has no staged mode.
+This note defines no format of its own; the columns are those D66 records:
 
 - `wakes.csv`: `seed,world,region,step,reason` (`birth`, `stuck`, `mastered`).
 - `readings.csv`: `seed,world,region,step,error`.
@@ -29,8 +28,8 @@ Regions in v1 are `Sight` and `Memory`. The rest are planned, not built.
 
 | Apprentice module | Brain region | Status |
 |---|---|---|
-| `sight` (facing learner) | occipital / visual cortex | built in #59 (D58, unmerged) |
-| `memory` (episodes, patterns) | hippocampus | built in #59 (D58, unmerged) |
+| `sight` (facing learner) | occipital / visual cortex | built (D58) |
+| `memory` (episodes, patterns) | hippocampus | built (D58) |
 | drives | hypothalamus | not built |
 | planning | prefrontal cortex | not built |
 | language | Broca and Wernicke areas | not built |

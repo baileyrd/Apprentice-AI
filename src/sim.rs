@@ -68,6 +68,7 @@ pub enum Event {
     /// Tried to eat where there is no food.
     AteNothing,
     Rested,
+    Cried,
 }
 
 /// Result of one step.
@@ -183,6 +184,7 @@ impl Sim {
             Action::Rest => (Event::Rested, 0, 0),
             Action::Eat => self.eat(),
             Action::Move(dir) => self.walk(self.pos.step(dir)),
+            Action::Cry(_) => (Event::Cried, 0, 0),
         };
         let phys = &self.config.physiology;
         let total_cost = i64::from(phys.basal_cost) + i64::from(cost);
@@ -201,6 +203,17 @@ impl Sim {
             energy: self.energy,
             slept,
         }
+    }
+
+    /// Someone else feeds the agent `gain` energy, up to its maximum.
+    /// Returns what it actually got.
+    pub fn feed(&mut self, gain: u32) -> u32 {
+        let before = self.energy;
+        self.energy = self
+            .energy
+            .saturating_add(gain)
+            .min(self.config.physiology.max_energy);
+        self.energy - before
     }
 
     /// Moves `count` walls to random empty squares, never onto the agent or

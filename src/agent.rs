@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::body::{Action, Observation, Said};
+use crate::body::{Action, Needs, Observation, Said};
 use crate::rng::Rng;
 use crate::sim::Outcome;
 use crate::world::{Cell, Dir, Pos};
@@ -19,6 +19,13 @@ pub trait Agent {
 
     /// Hears `said` about the square at `at`, relative to its wake square.
     fn hear(&mut self, _at: Pos, _said: Said) {}
+
+    /// Feels its body's needs after a step, before it hears the outcome.
+    /// Only the caregiver harness calls it (docs/caregiver).
+    fn sense(&mut self, _needs: Needs) {}
+
+    /// A caregiver tended to it on the last step.
+    fn tended(&mut self) {}
 
     /// Its own name for the world it thinks it is in, if it keeps one. Read
     /// by the home test; never sent to it.

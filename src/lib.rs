@@ -8,6 +8,7 @@ pub mod agent;
 pub mod apprentice;
 pub mod behavior;
 pub mod body;
+pub mod caregiver;
 pub mod clones;
 pub mod episode;
 pub mod eprop;
@@ -34,6 +35,7 @@ pub mod report;
 pub mod retention;
 pub mod rng;
 pub mod sim;
+pub mod staging;
 pub mod world;
 
 use serde::{Deserialize, Serialize};
