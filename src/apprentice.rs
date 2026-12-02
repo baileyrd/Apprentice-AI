@@ -27,6 +27,7 @@ use std::collections::{BinaryHeap, HashMap, HashSet};
 use crate::agent::Agent;
 use crate::body::{Action, Observation, Said, Word};
 use crate::model::{Belief, KINDS, PredictiveCoding, Rates, WorldModel, error, kind, one_hot};
+use crate::neuromod::{Neuromod, Signals};
 use crate::rng::Rng;
 use crate::sim::Outcome;
 use crate::world::{Cell, Dir, Pos};
@@ -179,6 +180,9 @@ pub struct Apprentice<M = PredictiveCoding> {
     lexicon: HashMap<Word, Belief>,
     /// The square whose value made its last move the best one.
     goal: Option<Pos>,
+    /// Broadcast signals, computed every step; no learner reads them yet
+    /// (docs/neuromod).
+    neuromod: Neuromod,
 }
 
 /// Meaning of a word on its first check, before what was seen is learned.
@@ -207,6 +211,7 @@ impl<M: WorldModel> Apprentice<M> {
             told: HashMap::new(),
             lexicon: HashMap::new(),
             goal: None,
+            neuromod: Neuromod::new(),
         }
     }
 
@@ -219,6 +224,12 @@ impl<M: WorldModel> Apprentice<M> {
         self.surprise = 0.0;
         self.told.clear();
         self.lexicon.clear();
+        self.neuromod = Neuromod::new();
+    }
+
+    /// The four broadcast signals now (docs/neuromod).
+    pub fn signals(&self) -> Signals {
+        self.neuromod.signals()
     }
 
     /// The square its last move headed for: the planner's best square
@@ -409,6 +420,7 @@ impl<M: WorldModel> Agent for Apprentice<M> {
         self.t += 1;
         self.learn_volatility(obs);
         self.surprise = self.model.observe(obs);
+        self.neuromod.sense(self.surprise, self.hunger(obs.energy));
         self.check_told(obs);
         let (action, tried) = self.choose(obs);
         self.pending = Some((tried, f64::from(obs.energy), obs.offset));
@@ -435,6 +447,7 @@ impl<M: WorldModel> Agent for Apprentice<M> {
             Tried::Eat(k) => &mut self.valence.eat[k],
             Tried::Rest => &mut self.valence.rest,
         };
+        self.neuromod.outcome(felt - *slot);
         *slot += rate * (felt - *slot);
     }
 
@@ -587,15 +600,70 @@ mod tests {
     }
 
     #[test]
+    fn reward_is_the_valence_forecast_error() {
+        let mut a = apprentice(0.0);
+        a.pending = Some((Tried::Eat(kind(Cell::Food)), 40.0, ORIGIN));
+        a.feel(&felt(64));
+        // Forecast 25 (optimism), felt +24.
+        assert_eq!(a.signals().reward, -1.0);
+        a.act(&open(64));
+        assert_eq!(a.signals().reward, 0.0);
+    }
+
+    #[test]
+    fn hunger_builds_stress_and_surprise_alarm() {
+        let mut a = apprentice(0.0);
+        a.act(&open(20));
+        let s = a.signals();
+        assert!(s.stress > 0.0 && s.stress < 0.05, "{s:?}");
+        assert!(s.alarm > 0.0, "a first view surprises: {s:?}");
+        assert_eq!(s.bonding, 0.0);
+    }
+
+    #[test]
+    fn signals_change_no_choice_and_no_learning() {
+        // Two apprentices; before every step one has loud signals set that
+        // survive `sense` (stress and bonding persist; alarm and reward do
+        // not). They must choose alike and learn alike: nothing reads them.
+        let loud = Signals {
+            reward: -50.0,
+            alarm: 5.0,
+            bonding: 1.0,
+            stress: 1.0,
+        };
+        let mut plain = taught(0.5);
+        let mut noisy = taught(0.5);
+        let mut energy = 60;
+        for _ in 0..200u32 {
+            noisy.neuromod.set(loud);
+            let o = open(energy);
+            assert_eq!(plain.act(&o), noisy.act(&o));
+            assert!(
+                noisy.signals().bonding > plain.signals().bonding + 0.5
+                    && noisy.signals().stress >= plain.signals().stress,
+                "the noise must survive to the decision"
+            );
+            energy = energy.saturating_sub(1).max(1);
+            noisy.neuromod.set(loud);
+            plain.feel(&felt(energy));
+            noisy.feel(&felt(energy));
+        }
+        assert_eq!(plain.valence, noisy.valence);
+        assert_eq!(plain.volatility, noisy.volatility);
+    }
+
+    #[test]
     fn forgetting_values_returns_them_to_birth() {
         let mut a = taught(0.0);
         a.volatility = 0.3;
+        a.act(&open(10));
         a.last_seen.insert(ORIGIN, 4);
         a.forget_values();
         let born = apprentice(0.0);
         assert_eq!(a.valence, born.valence);
         assert_eq!(a.volatility, 0.0);
         assert!(a.last_seen.is_empty() && a.lexicon.is_empty());
+        assert_eq!(a.signals(), Signals::default());
     }
 
     #[test]

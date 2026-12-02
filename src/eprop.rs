@@ -13,6 +13,7 @@
 //! motor fired), and the step's gate picks which set carries `h(t−1)`; a
 //! set's traces take in activity only on its own steps.
 
+use crate::neuromod::{learn, trace};
 use crate::rng::Rng;
 
 /// The network, its state and its traces.
@@ -124,6 +125,13 @@ impl Eprop {
     /// have been `target`: traces, learning signal and weight changes, all
     /// local.
     pub fn advance(&mut self, x: &[f64], gate: usize, target: &[f64]) {
+        self.advance_modulated(x, gate, target, 1.0);
+    }
+
+    /// [`Eprop::advance`] with every weight change scaled by a broadcast
+    /// `gain` (`Signals::gain`, docs/neuromod). A gain of 1.0 is the plain
+    /// rule, bit for bit.
+    pub fn advance_modulated(&mut self, x: &[f64], gate: usize, target: &[f64], gain: f64) {
         let pre = self.presynaptic(x, &self.h, gate);
         let drives: Vec<f64> = (0..self.units).map(|j| dot(&self.w[j], &pre)).collect();
         let mut next = vec![0.0; self.units];
@@ -132,7 +140,7 @@ impl Eprop {
             let (keep, take) = (self.alpha[j], 1.0 - self.alpha[j]);
             next[j] = keep * self.h[j] + take * a.tanh();
             for (e, z) in traces.iter_mut().zip(&pre) {
-                *e = keep * *e + take * slope * z;
+                trace(e, keep, take * slope * z);
             }
         }
         let error: Vec<f64> = self
@@ -147,14 +155,14 @@ impl Eprop {
             for (i, (w, e)) in self.w[j].iter_mut().zip(&self.traces[j]).enumerate() {
                 let self_link = i >= ins && i < last && (i - ins) % units == j;
                 if !self_link {
-                    *w -= self.rate * signal * e;
+                    learn(w, self.rate, gain, signal, *e);
                 }
             }
         }
         let with_bias: Vec<f64> = next.iter().copied().chain([1.0]).collect();
         for (row, e) in self.w_out.iter_mut().zip(&error) {
             for (w, a) in row.iter_mut().zip(&with_bias) {
-                *w -= self.rate * e * a;
+                learn(w, self.rate, gain, *e, *a);
             }
         }
         self.h = next;
@@ -227,6 +235,38 @@ mod tests {
         // Gate 1's recurrent traces never saw activity.
         assert!((0..2).all(|j| e.traces[j][3..5].iter().all(|&t| t == 0.0)));
         assert!(e.traces.iter().any(|t| t[1..3].iter().any(|&v| v != 0.0)));
+    }
+
+    #[test]
+    fn silent_signals_leave_learning_unchanged() {
+        let gain = crate::neuromod::Signals::default().gain(&crate::neuromod::Sensitivity {
+            reward: 1.0,
+            alarm: 1.0,
+            bonding: 1.0,
+            stress: 1.0,
+        });
+        let mut plain = Eprop::new(2, 6, 1, 2, (0.2, 0.8), 0.05, 9);
+        let mut modulated = plain.clone();
+        let mut rng = Rng::new(10);
+        for t in 0..500 {
+            let x = [2.0 * rng.unit() - 1.0, 2.0 * rng.unit() - 1.0];
+            let target = [x[0] * x[1]];
+            plain.advance(&x, t % 2, &target);
+            modulated.advance_modulated(&x, t % 2, &target, gain);
+        }
+        assert_eq!(plain, modulated);
+    }
+
+    #[test]
+    fn gain_scales_learning() {
+        let mut a = Eprop::new(1, 4, 1, 1, (0.0, 0.0), 0.05, 11);
+        let mut b = a.clone();
+        let before = a.clone();
+        a.advance_modulated(&[1.0], 0, &[1.0], 0.0);
+        b.advance_modulated(&[1.0], 0, &[1.0], 2.0);
+        assert_eq!(a.w, before.w);
+        assert_eq!(a.w_out, before.w_out);
+        assert_ne!(b.w_out, before.w_out);
     }
 
     #[test]

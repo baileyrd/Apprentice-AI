@@ -23,6 +23,7 @@ pub mod mentor;
 pub mod metrics;
 pub mod model;
 pub mod network;
+pub mod neuromod;
 pub mod patroller;
 pub mod patterns;
 pub mod peer;
