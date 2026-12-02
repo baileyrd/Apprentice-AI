@@ -72,6 +72,10 @@ and never as the region's own status.
   (hippocampus), and ghosts for drives, planning and language, plus a faint
   whole-brain shell. It is a one-off dev script; its Python packages are not
   repo dependencies.
+- Attribution (CC BY 4.0): the page footer links the atlas and the licence,
+  names the version, and says the meshes are modified; `src/bin/brain.NOTICE.md`
+  carries the same notice beside `brain.json`. The page loads nothing external;
+  only those links point out.
 - `cargo run --release --bin brain` reads `runs/staging/{wakes,readings,flats}.csv`
   as `staging --out DIR` writes them (columns `seed,world,region,step,...`;
   D61's text omitted `world`, the files are the truth) and writes one
