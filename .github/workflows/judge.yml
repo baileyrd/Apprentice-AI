@@ -1,0 +1,19 @@
+name: judge
+# Long judging runs: runs .github/judge/run.sh when a PR changes it, and
+# keeps what it printed and wrote as the `judge` artifact.
+on:
+  pull_request:
+    paths: [.github/judge/run.sh]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: mkdir -p runs && bash .github/judge/run.sh 2>&1 | tee runs/judging.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: judge
+          path: runs/
