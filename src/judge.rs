@@ -176,6 +176,35 @@ fn mean_and_error(xs: &[f64]) -> Result<(f64, f64), JudgeError> {
     Ok((mean, (var / nf).sqrt()))
 }
 
+/// Seeds from comma-separated inclusive ranges (`1901-2000,2201-2300`) or
+/// single seeds; ranges must be non-empty and the seeds distinct. Used by
+/// bins that judge on a fresh block split into ranges (D67, D71).
+pub fn seed_list(text: &str) -> Result<Vec<u64>, String> {
+    let mut seeds = Vec::new();
+    for part in text.split(',') {
+        let (lo, hi) = part.split_once('-').unwrap_or((part, part));
+        let lo: u64 = lo
+            .trim()
+            .parse()
+            .map_err(|_| format!("bad seed range: {part}"))?;
+        let hi: u64 = hi
+            .trim()
+            .parse()
+            .map_err(|_| format!("bad seed range: {part}"))?;
+        if lo > hi {
+            return Err(format!("empty seed range: {part}"));
+        }
+        seeds.extend(lo..=hi);
+    }
+    let mut sorted = seeds.clone();
+    sorted.sort_unstable();
+    sorted.dedup();
+    if sorted.len() != seeds.len() {
+        return Err(format!("seed ranges overlap: {text}"));
+    }
+    Ok(seeds)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -250,5 +279,19 @@ mod tests {
         assert_eq!(m.at_most(70.0), Verdict::Met);
         assert_eq!(m.at_most(30.0), Verdict::Missed);
         assert_eq!(Interval::median(&[1.0]), Err(JudgeError::TooFew(1)));
+    }
+
+    #[test]
+    fn seed_list_joins_ranges_and_singles() {
+        assert_eq!(seed_list("3-5,9").unwrap(), vec![3, 4, 5, 9]);
+        assert_eq!(seed_list("1901-2000,2201-2300").unwrap().len(), 200);
+    }
+
+    #[test]
+    fn seed_list_rejects_bad_empty_and_overlapping_ranges() {
+        assert!(seed_list("x-3").is_err());
+        assert!(seed_list("5-3").is_err());
+        assert!(seed_list("1-5,4-8").is_err());
+        assert!(seed_list("").is_err());
     }
 }

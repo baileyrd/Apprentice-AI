@@ -270,3 +270,64 @@ squares are judged in the map-fit check (regrowth-judged fit), or sweeping
 plans change where it walks during a trial and so what it sees. The same
 kind of harm came with the patterns network (PR #21), and that cause is
 also still open.
+
+## Review (2026-12), card #631: marks fixed before running
+
+Revisit 1/128 has been the default since PR #31 (squash d220118). Since
+then the excuse was deleted (PR #40), patterns became a network (PR #22)
+and stiffness and hold work landed. This review asks whether the default
+still earns its place on current main (D21, D68).
+
+Judged once on fresh seeds 1901–2000 and 2201–2300 (D67), **R** (revisit
+1/128, today's default) against **A** (revisit 0), paired by seed, 90%
+interval, `apprentice::judge`, raw differences next to percentages. Smoke
+on 101–102 only. No tuning: the rate is fixed.
+
+    cargo run --release --bin revisit -- --judge 0.0078125 --seeds 1901-2000,2201-2300
+
+Marks (PR #30's, unchanged):
+
+1. Barren test sleeps per 1,000 steps, R vs A, at most −10%.
+2. Barren test meals per 1,000 steps, R vs A, at least +10%.
+3. R's barren test sleeps per 1,000 steps against its first barren
+   upbringing world, at most 0%.
+4. No regressions, R vs A, each at most +10%: bush test sleeps, bush
+   upbringing sleeps, barren upbringing sleeps, home-test wrong answers at
+   100 steps.
+5. Home-test hard limit (D15): raw paired difference in home-test wrong
+   answers at 100 steps, R − A, upper end of the 90% interval at most
+   +0.25.
+
+Reading (D68): all met, keep. Some unclear and none missed, keep and say
+so. Mark 5 missed, recommend turning revisit off (own PR, Nano's OK, D1).
+Any other mark missed, keep for now and offer Nano off or a follow-up
+card. This review switches nothing off and deletes nothing.
+
+Reported only: false hopes, bush meals, barren futile eating.
+
+## Review results (seeds 1901–2000 and 2201–2300, one run)
+
+`cargo run --release --bin revisit -- --judge 0.0078125 --seeds 1901-2000,2201-2300`
+prints [review-judging.txt](review-judging.txt) and writes
+[review.csv](review.csv). Run on main at bd944c7 plus this review's flag.
+
+| Mark | R vs A | Raw difference | Verdict |
+|---|---|---|---|
+| 1. Barren test sleeps/1k ≤ −10% | −87% [−87%, −86%] | −24.6 [−25.2, −24.1] (28.0 → 3.4) | **met** |
+| 2. Barren test meals/1k ≥ +10% | +336% [+313%, +361%] | +53.7 [+52.4, +54.9] (16.8 → 70.5) | **met** |
+| 3. R barren test vs first barren world ≤ 0% | −55% [−57%, −52%] | −4.3 [−4.7, −3.8] (7.6 → 3.4) | **met** |
+| 4a. Bush test sleeps ≤ +10% | −40% [−45%, −35%] | −8.3 [−10.6, −6.1] (16.2 → 7.9) | **met** |
+| 4b. Bush upbringing sleeps ≤ +10% | −24% [−27%, −21%] | −9.4 [−10.8, −8.1] | **met** |
+| 4c. Barren upbringing sleeps ≤ +10% | −76% [−77%, −76%] | −72.8 [−73.9, −71.7] | **met** |
+| 4d. Home-test wrong (100 steps) ≤ +10% | −8% [−12%, −2%] | −0.14 [−0.23, −0.06] | **met** |
+| 5. Home-test limit, raw upper 90% ≤ +0.25 | | upper −0.06 | **met** |
+
+Reported only, R vs A: barren false hopes +1% (1.15 → 1.38), bush false
+hopes +17% (4.5 → 4.2 raw mean; the typical change and the mean disagree
+in sign), bush meals +12% (274 → 292), barren futile eating −80% (11.0 →
+1.8).
+
+All five marks met on fresh seeds. The PR #30 gains hold on current main
+after the excuse deletion, the patterns network and the later work, and
+the home test is now slightly better with revisit than without. Reading
+(D68): keep. Keep or turn off is Nano's call.

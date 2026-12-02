@@ -11,15 +11,17 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use apprentice::judge::Interval;
+use apprentice::judge::{Interval, seed_list};
 use apprentice::life::{Life, Measure, lives};
 use apprentice::memory::{Gate, Recall, Traffic};
 
 const USAGE: &str = "\
-usage: gate [--seeds N] [--from SEED] [--judge] [--threshold X] [--span K] [--out DIR]
+usage: gate [--seeds N] [--from SEED] [--judge [--range LIST]] [--threshold X] [--span K] [--out DIR]
 
 Seeds FROM..FROM+N-1 (default 101..110, the tuning seeds), or with --judge
-the judging seeds 1-100 and 111-210. Lives each seed with the gate off and
+the judging seeds 1-100 and 111-210 and PR #19's rules. --judge --range
+LIST judges on comma-separated inclusive ranges (e.g. 2301-2500) with the
+re-judging marks of docs/gate/README.md (D71). Lives each seed with the gate off and
 on (threshold X, default 0.05; active memory of K squares, default 18),
 prints each rule's verdict and writes DIR/gate.csv (default DIR: runs/gate).";
 
@@ -33,9 +35,21 @@ fn let_through(t: &Traffic) -> f64 {
     t.unexpected_written as f64 / t.unexpected as f64
 }
 
+/// Raw paired difference in home-test wrong answers the upper 90% bound
+/// may reach (D15).
+const HOME_LIMIT: f64 = 0.25;
+
+/// Which marks to print: PR #19's rules, or the 2026-12 re-judging (D71).
+#[derive(Clone, Copy, PartialEq)]
+enum Marks {
+    Original,
+    Rejudge,
+}
+
 /// Parsed flags.
 struct Args {
     seeds: Vec<u64>,
+    marks: Marks,
     gate: Gate,
     /// Diary capacity with the gate on, in steps; `None` keeps the default.
     capacity: Option<usize>,
@@ -46,6 +60,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
     let (mut count, mut from, mut judge) = (10, 101, false);
     let mut gate = Gate::default();
     let mut capacity = None;
+    let mut range = None;
     let mut out = PathBuf::from("runs/gate");
     let mut it = args.iter();
     while let Some(flag) = it.next() {
@@ -60,6 +75,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--from" => from = value.parse().map_err(|_| bad())?,
             "--threshold" => gate.threshold = value.parse().map_err(|_| bad())?,
             "--capacity" => capacity = Some(value.parse().map_err(|_| bad())?),
+            "--range" => range = Some(seed_list(value)?),
             "--span" => gate.span = value.parse().map_err(|_| bad())?,
             "--out" => out = PathBuf::from(value),
             _ => return Err(format!("unknown flag: {flag}")),
@@ -68,13 +84,15 @@ fn parse(args: &[String]) -> Result<Args, String> {
     if count == 0 || gate.span == 0 {
         return Err("--seeds and --span must be positive".into());
     }
-    let seeds = if judge {
-        (1..=100).chain(111..=210).collect()
-    } else {
-        (from..from + count).collect()
+    let (seeds, marks) = match (judge, range) {
+        (true, Some(r)) => (r, Marks::Rejudge),
+        (true, None) => ((1..=100).chain(111..=210).collect(), Marks::Original),
+        (false, None) => ((from..from + count).collect(), Marks::Original),
+        (false, Some(_)) => return Err("--range needs --judge".into()),
     };
     Ok(Args {
         seeds,
+        marks,
         gate,
         capacity,
         out,
@@ -112,6 +130,91 @@ fn csv(rows: &[(u64, Life, Life)]) -> String {
         }
     }
     out
+}
+
+/// Paired typical change ON vs OFF of `f`, and its raw mean difference.
+fn paired(rows: &[(u64, Life, Life)], f: fn(&Life) -> f64) -> Result<(Interval, Interval), Error> {
+    let base: Vec<f64> = rows.iter().map(|r| f(&r.1)).collect();
+    let test: Vec<f64> = rows.iter().map(|r| f(&r.2)).collect();
+    let diffs: Vec<f64> = test.iter().zip(&base).map(|(t, b)| t - b).collect();
+    Ok((Interval::change(&base, &test)?, Interval::mean(&diffs)?))
+}
+
+fn shown(i: &Interval, raw: &Interval) -> String {
+    format!(
+        "{:+.0}% [{:+.0}%, {:+.0}%], raw {:+.2} [{:+.2}, {:+.2}]",
+        100.0 * i.mid,
+        100.0 * i.lo,
+        100.0 * i.hi,
+        raw.mid,
+        raw.lo,
+        raw.hi
+    )
+}
+
+/// The 2026-12 re-judging marks (docs/gate/README.md, D71).
+fn rejudge(rows: &[(u64, Life, Life)]) -> Result<(), Error> {
+    let bush: Measure = ("bush sleeps", |l| f64::from(l.bush.sleeps));
+    let barren: Measure = ("barren sleeps", |l| f64::from(l.barren.sleeps));
+    let home: Measure = ("home-test wrong answers (100 steps)", |l| {
+        f64::from(l.home.0)
+    });
+    let (c, raw) = paired(rows, bush.1)?;
+    println!(
+        "1. {} at most +10% {}: {}",
+        bush.0,
+        shown(&c, &raw),
+        c.at_most(0.1)
+    );
+    println!("2. no other regressions (each at most +10%):");
+    for (name, f) in [barren, home] {
+        let (c, raw) = paired(rows, f)?;
+        println!("   {name} {}: {}", shown(&c, &raw), c.at_most(0.1));
+    }
+    let (_, raw) = paired(rows, home.1)?;
+    let limit = if raw.hi <= HOME_LIMIT {
+        "met"
+    } else {
+        "missed"
+    };
+    println!(
+        "3. home-test limit, raw wrong ON - OFF upper 90% {:+.2} (at most {HOME_LIMIT:+.2}): {limit}",
+        raw.hi
+    );
+    let through: Vec<f64> = rows
+        .iter()
+        .map(|r| let_through(&r.2.bush.traffic))
+        .collect();
+    let share = Interval::median(&through)?;
+    println!(
+        "4. unexpected sightings written, median share {:.3} [{:.3}, {:.3}]: {}",
+        share.mid,
+        share.lo,
+        share.hi,
+        share.at_least(0.95)
+    );
+    println!("Reported only, ON vs OFF:");
+    let reported: [Measure; 10] = [
+        ("bush diary writes", |l| l.bush.traffic.written as f64),
+        ("bush naps", |l| l.bush.traffic.naps as f64),
+        ("barren false hopes", |l| f64::from(l.barren.hopes)),
+        ("bush meals", |l| f64::from(l.bush.meals)),
+        ("barren meals", |l| f64::from(l.barren.meals)),
+        ("barren futile returns", |l| f64::from(l.barren.futile)),
+        ("upbringing diary writes", |l| {
+            l.raised.traffic.written as f64
+        }),
+        ("upbringing naps", |l| l.raised.traffic.naps as f64),
+        ("upbringing sleeps", |l| f64::from(l.raised.sleeps)),
+        ("home-test wrong answers (300 steps)", |l| {
+            f64::from(l.home.1)
+        }),
+    ];
+    for (name, f) in reported {
+        let (c, raw) = paired(rows, f)?;
+        println!("   {name} {}", shown(&c, &raw));
+    }
+    Ok(())
 }
 
 fn report(rows: &[(u64, Life, Life)]) -> Result<(), Error> {
@@ -209,7 +312,10 @@ fn execute(args: &Args) -> Result<(), Error> {
         ..off
     };
     let rows = lives(&args.seeds, off, on)?;
-    report(&rows)?;
+    match args.marks {
+        Marks::Original => report(&rows)?,
+        Marks::Rejudge => rejudge(&rows)?,
+    }
     fs::create_dir_all(&args.out)?;
     fs::write(args.out.join("gate.csv"), csv(&rows))?;
     Ok(())

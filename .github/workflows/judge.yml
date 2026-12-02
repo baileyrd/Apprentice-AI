@@ -1,0 +1,26 @@
+name: judge
+# Long judging runs, started on purpose: adding the `judge` label to a PR
+# runs .github/judge/run.sh once and keeps what it printed and wrote as the
+# `judge` artifact. Pushes never start it, so a pinned block is judged once
+# (D13, D71).
+on:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+jobs:
+  run:
+    if: github.event.label.name == 'judge'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      # Explicit bash gets -o pipefail, so a failed run fails the job.
+      - shell: bash
+        run: mkdir -p runs && bash .github/judge/run.sh 2>&1 | tee runs/judging.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: judge
+          path: runs/

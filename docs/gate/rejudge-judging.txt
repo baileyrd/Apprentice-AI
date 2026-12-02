@@ -1,0 +1,17 @@
+1. bush sleeps at most +10% +69% [+62%, +77%], raw +5.05 [+4.50, +5.60]: missed
+2. no other regressions (each at most +10%):
+   barren sleeps +283% [+266%, +302%], raw +17.38 [+16.81, +17.94]: missed
+   home-test wrong answers (100 steps) -6% [-11%, -1%], raw -0.10 [-0.19, +0.00]: met
+3. home-test limit, raw wrong ON - OFF upper 90% +0.00 (at most +0.25): met
+4. unexpected sightings written, median share 1.000 [1.000, 1.000]: met
+Reported only, ON vs OFF:
+   bush diary writes -87% [-87%, -87%], raw -31119.71 [-31282.53, -30956.88]
+   bush naps -92% [-92%, -91%], raw -54.74 [-55.09, -54.39]
+   barren false hopes +1134% [+913%, +1403%], raw +31.68 [+27.95, +35.42]
+   bush meals -3% [-3%, -3%], raw -8.92 [-9.96, -7.88]
+   barren meals -23% [-24%, -22%], raw -33.30 [-34.43, -32.17]
+   barren futile returns -22% [-29%, -14%], raw -0.89 [-1.33, -0.44]
+   upbringing diary writes -71% [-71%, -70%], raw -25366.96 [-25479.91, -25254.01]
+   upbringing naps -89% [-90%, -89%], raw -46.84 [-47.27, -46.40]
+   upbringing sleeps +89% [+85%, +93%], raw +21.23 [+20.52, +21.93]
+   home-test wrong answers (300 steps) -2% [-8%, +3%], raw -0.03 [-0.13, +0.07]

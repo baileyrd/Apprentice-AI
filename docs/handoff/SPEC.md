@@ -26,10 +26,10 @@ scaffolding helps (D7, D28). README.md has the module map.
 | Early phases | docs/p1, docs/p2, docs/p3 | src/experiment.rs, adaptation.rs, relearn.rs | baileyrd | stable | this one |
 
 ## Live work (Mill Board, project `apprentice_ai`)
-- #631 review revisit default, due 2026-11-21 · #707 wake/sleep consolidation (retention decayed −0.150; stiffness proposed, off, D34)
+- #631 revisit default review done 2026-12-02: kept on (D72) · #707 wake/sleep consolidation (retention decayed −0.150; stiffness proposed, off, D34)
 - #633 local rule that holds a fact across steps (local rules only, GRU+BPTT baseline, D33; non-local main learner is Q11, Nano's call, D35) · #544 network vs table strangers-for-home
 - #444 learning-progress curiosity · #531 network phase (concept layer, network as map prior)
 - #1596 brain architecture (docs/brain, PR #56, D44) · #1597–#1601 build cards approved (D45); #1600 built regardless, step-1 note is a comparison only, needs #1597's reward signal (D49); #1601 step 1 proposes a 3D model, Nano picks before step 2
 
 ## Seeds
-Used: 1–700 (main experiments), 1–160 and 201–210 (facing), 1001–1200 (retention), 1201–1400 (stiffness), 701–900 (hold, #633). Next fresh: 901–1000, then 1401+ (D34, D37).
+Used: 1–700 (main experiments), 1–160 and 201–210 (facing), 701–900 (hold, #633), 901–1000 and 1401–1500 (caregiver, #1598), 1001–1200 (retention), 1201–1400 (stiffness), 1501–1700 (staging, #1599), 1701–1900 (mushroom, #1600), 2001–2200 (judging calibration). Allocated: 1901–2000 and 2201–2300 (revisit review, #631, D67); 2301–2500 (gate re-judging, #1161, D71). Next fresh: 2501+ (D71).
