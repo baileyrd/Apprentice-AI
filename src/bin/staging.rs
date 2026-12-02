@@ -102,9 +102,7 @@ fn parse() -> Result<Args, String> {
             _ => return Err(format!("unknown flag {flag}")),
         }
     }
-    if a.rule.check == 0 || a.rule.window < a.rule.check {
-        return Err("--check must be at least 1 and no more than --window".into());
-    }
+    a.rule.validate()?;
     Ok(a)
 }
 
