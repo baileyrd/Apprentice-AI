@@ -42,7 +42,11 @@ Labels name a signal's role, not a feeling (D19). Neuromodulator signals
 - Load a 3D library from a CDN or inline it. The repo has only `serde` and
   `serde_json`; this note assumes no new Rust dependency.
 
-## Recommendation
+## Decision
+
+Nano picked the **Allen Human Reference Atlas 3D** (2026-12-02, D65). CC BY 4.0, so the page must credit the Allen Institute. Step 2 is open.
+
+## Recommendation (as offered)
 
 Allen Human Reference Atlas 3D, via NIH 3D if its regions turn out to be
 separate meshes, else our own STL-to-glTF export. Why: CC BY 4.0 needs only a
