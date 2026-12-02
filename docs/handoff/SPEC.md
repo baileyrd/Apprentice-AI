@@ -32,4 +32,4 @@ scaffolding helps (D7, D28). README.md has the module map.
 - #1596 brain architecture (docs/brain, PR #56, D44) · #1597–#1601 build cards approved (D45); #1600 built regardless, step-1 note is a comparison only, needs #1597's reward signal (D49); #1601 step 1 proposes a 3D model, Nano picks before step 2
 
 ## Seeds
-Used: 1–700 (main experiments), 1–160 and 201–210 (facing), 1001–1200 (retention), 1201–1400 (stiffness), 701–900 (hold, #633). Next fresh: 901–1000, then 1401+ (D34, D37).
+Used: 1–700 (main experiments), 1–160 and 201–210 (facing), 701–900 (hold, #633), 901–1000 and 1401–1500 (caregiver, #1598), 1001–1200 (retention), 1201–1400 (stiffness), 1501–1700 (staging, #1599), 1701–1900 (mushroom, #1600), 2001–2200 (judging calibration). Allocated: 1901–2000 and 2201–2300 (revisit review, #631, D67). Next fresh: 2301+ (D67).

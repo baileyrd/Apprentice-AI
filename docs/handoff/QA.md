@@ -3,6 +3,7 @@ Harvest pack: starts empty. The expert adds a question here only when one was ac
 
 ## Seeds
 - Q (2026-11-03, card #707 stiffness): Can tuning use some of the judging seeds? — A: No. Tuning happens on a disclosed sub-range that plays no part in judging; marks pinned first, judge once (DECISIONS.md D13; docs/judging/README.md § From now on). Ranges for #707 are D32.
+- Q (2026-12-02, card #631 revisit review): Is the D15 home-test limit read on `home_wrong_100` per seed? — A: Yes. `home_wrong_100` is wrong answers per home test per life (src/bin/revisit.rs:68); D15 = raw paired difference R − A, upper end of 90% ≤ +0.25, as D22 read it (+0.35 upper broke it). Marks for the review: D68.
 
 ## Learners
 - Q (2026-11-05, card #633): Does an online clone learner (discrete states, each tied to a look prototype learned by competitive learning; motor-conditioned transitions learned by a Hebbian rule on belief(t−1) × posterior(t), row-normalised; forward filtering with divisive normalisation; no backprop, no BPTT, no replay) count as local learning, so it can be #633's main-learner candidate without Q11? — A: Yes. Every weight change reads only its own pre- and post-synaptic activity (and its own row's sum for normalisation), with no error carried back through units or time; that is "local weight updates" under D2, reaffirmed by D33. Q11/D35 only arise if a non-local learner would become the main one. Becoming a default anywhere is still a D1 change.

@@ -270,3 +270,37 @@ squares are judged in the map-fit check (regrowth-judged fit), or sweeping
 plans change where it walks during a trial and so what it sees. The same
 kind of harm came with the patterns network (PR #21), and that cause is
 also still open.
+
+## Review (2026-12), card #631: marks fixed before running
+
+Revisit 1/128 has been the default since PR #31 (squash d220118). Since
+then the excuse was deleted (PR #40), patterns became a network (PR #22)
+and stiffness and hold work landed. This review asks whether the default
+still earns its place on current main (D21, D68).
+
+Judged once on fresh seeds 1901–2000 and 2201–2300 (D67), **R** (revisit
+1/128, today's default) against **A** (revisit 0), paired by seed, 90%
+interval, `apprentice::judge`, raw differences next to percentages. Smoke
+on 101–102 only. No tuning: the rate is fixed.
+
+    cargo run --release --bin revisit -- --judge 0.0078125 --seeds 1901-2000,2201-2300
+
+Marks (PR #30's, unchanged):
+
+1. Barren test sleeps per 1,000 steps, R vs A, at most −10%.
+2. Barren test meals per 1,000 steps, R vs A, at least +10%.
+3. R's barren test sleeps per 1,000 steps against its first barren
+   upbringing world, at most 0%.
+4. No regressions, R vs A, each at most +10%: bush test sleeps, bush
+   upbringing sleeps, barren upbringing sleeps, home-test wrong answers at
+   100 steps.
+5. Home-test hard limit (D15): raw paired difference in home-test wrong
+   answers at 100 steps, R − A, upper end of the 90% interval at most
+   +0.25.
+
+Reading (D68): all met, keep. Some unclear and none missed, keep and say
+so. Mark 5 missed, recommend turning revisit off (own PR, Nano's OK, D1).
+Any other mark missed, keep for now and offer Nano off or a follow-up
+card. This review switches nothing off and deletes nothing.
+
+Reported only: false hopes, bush meals, barren futile eating.
