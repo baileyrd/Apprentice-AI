@@ -233,3 +233,32 @@ Reading:
   Stop, and do not read marks 1–3 as evidence until it is found.
 
 This run turns nothing on and deletes nothing.
+
+## Re-judging results (seeds 2301–2500, one run)
+
+Run once on GitHub by the `judge` workflow (PR #63, head 6a1167c, run
+46959387249): `cargo run --release --bin gate -- --judge --range
+2301-2500`. Output in [rejudge-judging.txt](rejudge-judging.txt) and
+[rejudge.csv](rejudge.csv).
+
+| Mark | ON vs OFF | Raw difference (means OFF → ON) | Verdict |
+|---|---|---|---|
+| 1. Bush sleeps ≤ +10% | +69% [+62%, +77%] | +5.05 [+4.50, +5.60] (6.9 → 12.0) | **missed** |
+| 2a. Barren sleeps ≤ +10% | +283% [+266%, +302%] | +17.4 [+16.8, +17.9] (6.1 → 23.4) | **missed** |
+| 2b. Home-test wrong (100 steps) ≤ +10% | −6% [−11%, −1%] | −0.10 [−0.19, +0.00] (0.37 → 0.28) | **met** |
+| 3. Home-test limit, raw upper 90% ≤ +0.25 | | upper +0.00 | **met** |
+| 4. Unexpected sightings written, median ≥ 0.95 | | 1.000 [1.000, 1.000] | **met** |
+
+Reported only: bush diary writes −87% (36,000 → 4,880), bush naps −92%,
+barren false hopes 1.8 → 33.5, bush meals −3% (294 → 285), barren meals
+−23% (143 → 109), upbringing sleeps +89%.
+
+The gate still does its job (it writes every surprise, mark 4) and cuts
+the diary by seven-eighths, but on today's defaults it costs sleep:
++73% in the new bush world and nearly four times as many in the new
+barren world. The barren cost is new since PR #19, when it cut barren
+sleeps; revisit's patrol now depends on what the diary holds about
+squares it walks past, and the gate keeps that out. Reading (D71): mark 1
+missed, so the recommendation is to delete the gate (own PR, outputs
+byte-identical with it off, last commit recorded), with Nano's OK. It
+stays off until he decides.
