@@ -6,7 +6,7 @@
 //! into one self-contained page.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 const USAGE: &str = "\
@@ -25,7 +25,7 @@ fn literal(text: &str) -> Result<String, Error> {
     Ok(serde_json::to_string(text)?.replace('<', "\\u003c"))
 }
 
-fn page(dir: &PathBuf) -> Result<String, Error> {
+fn page(dir: &Path) -> Result<String, Error> {
     let read = |name: &str| {
         fs::read_to_string(dir.join(name)).map_err(|e| format!("{}: {e}", dir.join(name).display()))
     };
