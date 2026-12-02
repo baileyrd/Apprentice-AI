@@ -159,7 +159,9 @@ fn pair(base: &[f64], test: &[f64]) -> Result<(Interval, Interval), Error> {
     Ok((Interval::change(base, test)?, Interval::mean(&diffs)?))
 }
 
-fn judge(rows: &[Row]) -> Result<(), Error> {
+/// `review` adds the #631 review's mark 5 (D68); PR #30's run prints
+/// without it.
+fn judge(rows: &[Row], review: bool) -> Result<(), Error> {
     let (a, r) = (0, 1);
     let both = |f: fn(&Life) -> f64| pair(&column(rows, a, f), &column(rows, r, f));
     let (c, raw) = both(MEASURES[0].1)?;
@@ -188,16 +190,18 @@ fn judge(rows: &[Row]) -> Result<(), Error> {
         let (c, raw) = both(*f)?;
         println!("   {name} {}: {}", show(&c, &raw), c.at_most(0.1));
     }
-    let (_, raw) = both(MEASURES[6].1)?;
-    let limit = if raw.hi <= HOME_LIMIT {
-        "met"
-    } else {
-        "missed"
-    };
-    println!(
-        "5. home-test limit, raw wrong R - A upper 90% {:+.2} (at most {HOME_LIMIT:+.2}): {limit}",
-        raw.hi
-    );
+    if review {
+        let (_, raw) = both(MEASURES[6].1)?;
+        let limit = if raw.hi <= HOME_LIMIT {
+            "met"
+        } else {
+            "missed"
+        };
+        println!(
+            "5. home-test limit, raw wrong R - A upper 90% {:+.2} (at most {HOME_LIMIT:+.2}): {limit}",
+            raw.hi
+        );
+    }
     println!("Reported only, R vs A:");
     for (name, f) in &MEASURES[7..] {
         let (c, raw) = both(*f)?;
@@ -233,7 +237,7 @@ fn execute(args: &Args) -> Result<(), Error> {
         .chain(rates.iter().map(|r| format!("R{:.0}", 1.0 / r)))
         .collect();
     match args.judge {
-        Some(_) => judge(&rows)?,
+        Some(_) => judge(&rows, args.seeds.is_some())?,
         None => match tune(&rows) {
             Some(rate) => println!("picked: revisit 1/{:.0}", 1.0 / rate),
             None => println!("picked: none (every rate costs over 10% bush sleeps)"),

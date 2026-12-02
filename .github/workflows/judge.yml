@@ -1,11 +1,16 @@
 name: judge
-# Long judging runs: runs .github/judge/run.sh when a PR changes it, and
-# keeps what it printed and wrote as the `judge` artifact.
+# Long judging runs, started on purpose: adding the `judge` label to a PR
+# runs .github/judge/run.sh once and keeps what it printed and wrote as the
+# `judge` artifact. Pushes never start it, so a pinned block is judged once
+# (D13, D71).
 on:
   pull_request:
-    paths: [.github/judge/run.sh]
+    types: [labeled]
+permissions:
+  contents: read
 jobs:
   run:
+    if: github.event.label.name == 'judge'
     runs-on: ubuntu-latest
     timeout-minutes: 340
     steps:
