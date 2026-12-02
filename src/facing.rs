@@ -570,7 +570,7 @@ pub fn live(life: &Life, seed: u64) -> Result<Score, NetError> {
 
 /// Anything that learns online to predict the next percept, with a hidden
 /// layer to probe.
-trait Predictor {
+pub(crate) trait Predictor {
     /// Hidden units the probes read.
     fn width(&self) -> usize;
     /// Its hidden activity on this step, and its predictions one and two
@@ -779,7 +779,17 @@ pub fn live_clones(life: &ClonesLife, seed: u64) -> Score {
 
 /// Lives with random motors, `learner` predicting and learning online, and
 /// scores it. Only `life`'s stage, ring, steps and window are read.
-fn score<P: Predictor>(mut world: World, mut learner: P, life: &Life, seed: u64) -> Score {
+fn score<P: Predictor>(world: World, mut learner: P, life: &Life, seed: u64) -> Score {
+    score_in(world, &mut learner, life, seed)
+}
+
+/// [`score`], leaving `learner` with the caller to read afterwards.
+pub(crate) fn score_in<P: Predictor>(
+    mut world: World,
+    learner: &mut P,
+    life: &Life,
+    seed: u64,
+) -> Score {
     let width = learner.width();
     let mut driver = Driver::new(&world, seed ^ 0xd21e);
     let mut probe = Probe::new(SIDES, width, 0.02);

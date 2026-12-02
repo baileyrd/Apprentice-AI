@@ -1,0 +1,604 @@
+//! Staged waking (docs/staging, card #1599): every region exists from
+//! birth, but a region only learns once it is awake, and the next region
+//! wakes when the one beneath stops improving.
+//!
+//! Two regions in the facing world: sight (a one-step predictor with no
+//! memory) and memory (the clone learner of docs/hold). Sight is awake at
+//! birth. When sight's forecast error stops falling it is labelled, and if
+//! it is *stuck* (it beats a base-rate control that ignores the input, but
+//! not by much) memory wakes. If its error is *mastered* (low) memory wakes
+//! too. If it is *noise-limited* (no better than the control) nothing wakes:
+//! pure randomness must not look stuck (D44 ruling 3, D59, Q16).
+//!
+//! One [`Progress`] measures every region, so curiosity (#444) can reuse it.
+//! Off by default: only [`live_staged`] uses it.
+
+use crate::clones::{Clones, Settings};
+use crate::facing::{
+    ClonesLearner, FEATURES, Learner, Life, Memory, PROBED_VIEWS, Predictor, Score, Stage, World,
+    score_in,
+};
+use crate::network::NetError;
+use crate::rng::Rng;
+
+/// Regions, in wake order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Region {
+    Sight,
+    Memory,
+}
+
+/// What a flat region's error says about it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Label {
+    /// Error low and steady.
+    Mastered,
+    /// Error high and steady, yet better than a control that ignores the
+    /// input: the region lacks something it cannot get from the percept.
+    Stuck,
+    /// Error no better than the control: nothing to learn here.
+    NoiseLimited,
+}
+
+/// Thresholds, fixed on tuning seeds before judging.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rule {
+    /// Steps in each of the two windows compared.
+    pub window: usize,
+    /// Steps between checks.
+    pub check: usize,
+    /// Improvement in normalised error below which a check is flat.
+    pub eps: f64,
+    /// Flat checks in a row before the region counts as flat.
+    pub hold: usize,
+    /// Normalised error at or below which a flat region is mastered.
+    pub low: f64,
+    /// A flat region within this of the control (error ≥ 1 − margin) is
+    /// noise-limited.
+    pub margin: f64,
+}
+
+impl Default for Rule {
+    fn default() -> Self {
+        Self {
+            window: 1_000,
+            check: 500,
+            eps: 0.02,
+            hold: 2,
+            low: 0.188,
+            margin: 0.1,
+        }
+    }
+}
+
+impl Rule {
+    /// Rejects a rule whose `check` does not divide `window`: integer division
+    /// would silently shorten both windows below the requested length.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.check == 0 || self.window < self.check {
+            return Err("--check must be at least 1 and no more than --window".into());
+        }
+        if !self.window.is_multiple_of(self.check) {
+            return Err(format!(
+                "--check {} must divide --window {}",
+                self.check, self.window
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// A region's error against the control, over time.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Progress {
+    rule: Rule,
+    /// Sums of (region error, control error) and steps, per `check` block.
+    blocks: Vec<(f64, f64, usize)>,
+    open: (f64, f64, usize),
+    flat_checks: usize,
+}
+
+impl Progress {
+    pub fn new(rule: Rule) -> Self {
+        Self {
+            rule,
+            blocks: Vec::new(),
+            open: (0.0, 0.0, 0),
+            flat_checks: 0,
+        }
+    }
+
+    /// Takes in one step's `error` and the control's error on the same
+    /// data. At each check, returns the label if the region is now flat.
+    pub fn record(&mut self, error: f64, base: f64) -> Option<(f64, Option<Label>)> {
+        self.open.0 += error;
+        self.open.1 += base;
+        self.open.2 += 1;
+        if self.open.2 < self.rule.check {
+            return None;
+        }
+        self.blocks.push(std::mem::take(&mut self.open));
+        let per = (self.rule.window / self.rule.check).max(1);
+        if self.blocks.len() < 2 * per {
+            return Some((self.normalised(0, per).unwrap_or(1.0), None));
+        }
+        let now = self.normalised(0, per).unwrap_or(1.0);
+        let before = self.normalised(per, 2 * per).unwrap_or(1.0);
+        self.flat_checks = if before - now < self.rule.eps {
+            self.flat_checks + 1
+        } else {
+            0
+        };
+        let flat = self.flat_checks >= self.rule.hold;
+        Some((now, flat.then(|| self.label(now))))
+    }
+
+    /// Error over control, across the `from..to` newest blocks.
+    fn normalised(&self, from: usize, to: usize) -> Option<f64> {
+        let n = self.blocks.len();
+        let blocks = &self.blocks[n.saturating_sub(to)..n.saturating_sub(from)];
+        let (e, b) = blocks
+            .iter()
+            .fold((0.0, 0.0), |a, x| (a.0 + x.0, a.1 + x.1));
+        (b > 0.0).then(|| e / b)
+    }
+
+    fn label(&self, e: f64) -> Label {
+        match () {
+            _ if e >= 1.0 - self.rule.margin => Label::NoiseLimited,
+            _ if e <= self.rule.low => Label::Mastered,
+            _ => Label::Stuck,
+        }
+    }
+}
+
+/// A region waking.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Wake {
+    pub region: Region,
+    pub step: u64,
+    /// What woke it: `None` at birth, else the flat label of the region
+    /// beneath.
+    pub because: Option<Label>,
+}
+
+/// A region's error at a check.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Reading {
+    pub region: Region,
+    pub step: u64,
+    /// Error over the last window, divided by the control's.
+    pub error: f64,
+}
+
+/// A flat label that woke nothing, or that woke the next region.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Flat {
+    pub region: Region,
+    pub step: u64,
+    pub label: Label,
+}
+
+/// How the lives differ.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    /// Memory wakes when sight goes flat.
+    Staged,
+    /// Memory awake from birth: the control for what staging costs.
+    Always,
+    /// Percepts replaced by fresh randomness: nothing can be learned.
+    Noise,
+}
+
+/// Squared error of `guess` against `truth`, per number.
+fn mse(guess: &[f64], truth: &[f64]) -> f64 {
+    let n = truth.len().max(1) as f64;
+    guess
+        .iter()
+        .zip(truth)
+        .map(|(g, t)| (g - t).powi(2))
+        .sum::<f64>()
+        / n
+}
+
+/// The regions, behind one predictor.
+pub struct Staged {
+    sight: Learner,
+    memory: ClonesLearner,
+    mode: Mode,
+    awake: usize,
+    progress: [Progress; 2],
+    /// The control: a running mean of the percept, blind to the input.
+    mean: Vec<f64>,
+    seen: usize,
+    t: u64,
+    noise: Rng,
+    /// The current random percept in [`Mode::Noise`].
+    fake: Vec<f64>,
+    pub wakes: Vec<Wake>,
+    pub readings: Vec<Reading>,
+    pub flats: Vec<Flat>,
+}
+
+impl Staged {
+    fn new(sight: Learner, memory: ClonesLearner, mode: Mode, rule: Rule, seed: u64) -> Self {
+        let always = mode == Mode::Always;
+        let mut wakes = vec![Wake {
+            region: Region::Sight,
+            step: 0,
+            because: None,
+        }];
+        if always {
+            wakes.push(Wake {
+                region: Region::Memory,
+                step: 0,
+                because: None,
+            });
+        }
+        Self {
+            sight,
+            memory,
+            mode,
+            awake: if always { 2 } else { 1 },
+            progress: [Progress::new(rule), Progress::new(rule)],
+            mean: vec![0.0; FEATURES],
+            seen: 0,
+            t: 0,
+            noise: Rng::new(seed ^ 0xa015e),
+            fake: Vec::new(),
+            wakes,
+            readings: Vec::new(),
+            flats: Vec::new(),
+        }
+    }
+
+    fn fresh(&mut self, len: usize) -> Vec<f64> {
+        (0..len).map(|_| 2.0 * self.noise.unit() - 1.0).collect()
+    }
+
+    /// Whether `region` is awake.
+    pub fn is_awake(&self, region: Region) -> bool {
+        match region {
+            Region::Sight => true,
+            Region::Memory => self.awake > 1,
+        }
+    }
+
+    fn input(&mut self, percept: &[f64]) -> Vec<f64> {
+        if self.mode != Mode::Noise {
+            return percept.to_vec();
+        }
+        if self.fake.is_empty() {
+            self.fake = self.fresh(percept.len());
+        }
+        self.fake.clone()
+    }
+
+    fn check(&mut self, region: Region, i: usize, error: f64, base: f64) {
+        let Some((e, flat)) = self.progress[i].record(error, base) else {
+            return;
+        };
+        self.readings.push(Reading {
+            region,
+            step: self.t,
+            error: e,
+        });
+        let Some(label) = flat else {
+            return;
+        };
+        self.flats.push(Flat {
+            region,
+            step: self.t,
+            label,
+        });
+        let wakes_next = region == Region::Sight
+            && self.awake == 1
+            && matches!(label, Label::Mastered | Label::Stuck);
+        if wakes_next {
+            self.awake = 2;
+            self.wakes.push(Wake {
+                region: Region::Memory,
+                step: self.t,
+                because: Some(label),
+            });
+        }
+    }
+}
+
+impl Predictor for Staged {
+    fn width(&self) -> usize {
+        self.memory.width()
+    }
+
+    fn foresee(&self, percept: &[f64], motor: usize, after: usize) -> [Vec<f64>; 3] {
+        let percept = if self.mode == Mode::Noise && !self.fake.is_empty() {
+            &self.fake[..]
+        } else {
+            percept
+        };
+        if self.awake > 1 {
+            return self.memory.foresee(percept, motor, after);
+        }
+        let [_, one, two] = self.sight.foresee(percept, motor, after);
+        [vec![0.0; self.memory.width()], one, two]
+    }
+
+    fn learn(&mut self, percept: &[f64], motor: usize, next: &[f64]) {
+        let percept = self.input(percept);
+        let next = if self.mode == Mode::Noise {
+            self.fresh(percept.len())
+        } else {
+            next.to_vec()
+        };
+        self.t += 1;
+        let base = if self.seen == 0 {
+            mse(&vec![0.0; next.len()], &next)
+        } else {
+            mse(&self.mean, &next)
+        };
+        let sight = mse(&self.sight.foresee(&percept, motor, 0)[1], &next);
+        self.check(Region::Sight, 0, sight, base);
+        if self.awake > 1 {
+            let memory = mse(&self.memory.foresee(&percept, motor, 0)[1], &next);
+            self.check(Region::Memory, 1, memory, base);
+        }
+        self.seen += 1;
+        let k = 1.0 / self.seen as f64;
+        for (m, n) in self.mean.iter_mut().zip(&next) {
+            *m += k * (n - *m);
+        }
+        self.sight.learn(&percept, motor, &next);
+        if self.awake > 1 {
+            Predictor::learn(&mut self.memory, &percept, motor, &next);
+        }
+        if self.mode == Mode::Noise {
+            self.fake = next;
+        }
+    }
+}
+
+/// One staged life's settings.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StagedLife {
+    pub stage: Stage,
+    pub mode: Mode,
+    pub rule: Rule,
+    pub steps: usize,
+    pub window: usize,
+    /// Learning rate of sight.
+    pub rate: f64,
+    /// Settings of the clone learner (docs/hold's judged ones).
+    pub clones: usize,
+    pub recruit: f64,
+    pub persist: f64,
+    pub jitter: f64,
+}
+
+impl StagedLife {
+    /// docs/hold's settings, on `stage`.
+    pub fn new(stage: Stage, mode: Mode, steps: usize) -> Self {
+        Self {
+            stage,
+            mode,
+            rule: Rule::default(),
+            steps,
+            window: 100,
+            rate: 0.05,
+            clones: 16,
+            recruit: 5.0,
+            persist: 1.0,
+            jitter: 0.001,
+        }
+    }
+}
+
+/// What a staged life showed.
+pub struct Run {
+    pub score: Score,
+    pub wakes: Vec<Wake>,
+    pub readings: Vec<Reading>,
+    pub flats: Vec<Flat>,
+}
+
+impl Run {
+    /// Step at which `region` woke, if it did.
+    pub fn woke(&self, region: Region) -> Option<&Wake> {
+        self.wakes.iter().find(|w| w.region == region)
+    }
+}
+
+/// Lives `life` on `seed` and reports its score, wakes and readings.
+pub fn live_staged(life: &StagedLife, seed: u64) -> Result<Run, NetError> {
+    let world = World::new(life.stage, seed);
+    let sight = Learner::new(
+        Memory::None,
+        FEATURES,
+        world.motors(),
+        life.rate,
+        seed ^ 0x5eed,
+    )?;
+    let settings = Settings {
+        look: FEATURES,
+        ring: 0,
+        motors: world.motors(),
+        clones: life.clones,
+        recruit: life.recruit,
+        persist: life.persist,
+        jitter: life.jitter,
+    };
+    let memory = ClonesLearner::new(
+        Clones::new(settings, seed ^ 0x5eed),
+        PROBED_VIEWS * life.clones,
+    );
+    let mut staged = Staged::new(sight, memory, life.mode, life.rule, seed);
+    let as_life = Life {
+        stage: life.stage,
+        memory: Memory::None,
+        ring: false,
+        steps: life.steps,
+        rate: 0.0,
+        window: life.window,
+    };
+    let score = score_in(world, &mut staged, &as_life, seed);
+    Ok(Run {
+        score,
+        wakes: staged.wakes,
+        readings: staged.readings,
+        flats: staged.flats,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn progress_with(errors: impl Iterator<Item = f64>, base: f64) -> Vec<(f64, Option<Label>)> {
+        let mut p = Progress::new(Rule {
+            window: 20,
+            check: 10,
+            hold: 2,
+            ..Rule::default()
+        });
+        errors.filter_map(|e| p.record(e, base)).collect()
+    }
+
+    fn rule(window: usize, check: usize) -> Rule {
+        Rule {
+            window,
+            check,
+            ..Rule::default()
+        }
+    }
+
+    #[test]
+    fn the_default_rule_is_valid() {
+        assert_eq!(Rule::default().validate(), Ok(()));
+    }
+
+    #[test]
+    fn a_check_that_does_not_divide_the_window_is_rejected() {
+        // 1000 / 600 would truncate to 1 block and compare 600-step windows.
+        assert!(rule(1_000, 600).validate().is_err());
+        assert_eq!(rule(1_000, 500).validate(), Ok(()));
+    }
+
+    #[test]
+    fn a_zero_or_oversized_check_is_rejected() {
+        assert!(rule(1_000, 0).validate().is_err());
+        assert!(rule(500, 1_000).validate().is_err());
+    }
+
+    #[test]
+    fn an_improving_region_is_not_flat() {
+        let falling = (0..200).map(|t| 1.0 - t as f64 / 250.0);
+        let out = progress_with(falling, 1.0);
+        assert!(out.iter().all(|(_, flat)| flat.is_none()), "{out:?}");
+    }
+
+    #[test]
+    fn high_steady_error_below_the_control_is_stuck() {
+        let out = progress_with(std::iter::repeat_n(0.5, 200), 1.0);
+        assert_eq!(out.last().and_then(|x| x.1), Some(Label::Stuck));
+    }
+
+    #[test]
+    fn low_steady_error_is_mastered() {
+        let out = progress_with(std::iter::repeat_n(0.1, 200), 1.0);
+        assert_eq!(out.last().and_then(|x| x.1), Some(Label::Mastered));
+    }
+
+    #[test]
+    fn error_at_the_control_is_noise_limited_not_stuck() {
+        let out = progress_with(std::iter::repeat_n(0.97, 200), 1.0);
+        assert_eq!(out.last().and_then(|x| x.1), Some(Label::NoiseLimited));
+    }
+
+    #[test]
+    fn no_label_before_two_windows() {
+        let out = progress_with(std::iter::repeat_n(0.5, 30), 1.0);
+        assert!(out.iter().all(|(_, flat)| flat.is_none()));
+    }
+
+    #[test]
+    fn a_flat_spell_needs_hold_checks_in_a_row() {
+        // Flat for one check, then improving again: never reaches hold = 2.
+        let errors = std::iter::repeat_n(0.8, 40)
+            .chain((0..60).map(|t| 0.8 - t as f64 * 0.005))
+            .chain(std::iter::repeat_n(0.5, 10));
+        let out = progress_with(errors, 1.0);
+        let first = out.iter().position(|x| x.1.is_some());
+        assert!(first.is_some_and(|i| i >= 3), "{first:?}");
+    }
+
+    fn staged(mode: Mode) -> (Staged, World) {
+        let world = World::new(Stage::Matching, 7);
+        let sight = Learner::new(Memory::None, FEATURES, world.motors(), 0.05, 1).unwrap();
+        let settings = Settings {
+            look: FEATURES,
+            ring: 0,
+            motors: world.motors(),
+            clones: 4,
+            recruit: 5.0,
+            persist: 1.0,
+            jitter: 0.001,
+        };
+        let memory = ClonesLearner::new(Clones::new(settings, 1), 8);
+        (Staged::new(sight, memory, mode, Rule::default(), 7), world)
+    }
+
+    #[test]
+    fn a_sleeping_region_is_untouched_and_unconsulted() {
+        let (mut s, _) = staged(Mode::Staged);
+        let before = s.memory.clone();
+        for t in 0..300 {
+            let x: Vec<f64> = (0..FEATURES).map(|i| ((t + i) % 3) as f64).collect();
+            let [h, _, _] = s.foresee(&x, 0, 0);
+            assert!(h.iter().all(|&v| v == 0.0), "memory must not be consulted");
+            Predictor::learn(&mut s, &x, 0, &x);
+        }
+        assert_eq!(s.memory, before);
+        assert!(!s.is_awake(Region::Memory));
+    }
+
+    #[test]
+    fn always_wakes_memory_at_birth_and_logs_it() {
+        let (s, _) = staged(Mode::Always);
+        assert!(s.is_awake(Region::Memory));
+        assert_eq!(
+            s.wakes
+                .iter()
+                .map(|w| (w.region, w.step))
+                .collect::<Vec<_>>(),
+            [(Region::Sight, 0), (Region::Memory, 0)]
+        );
+    }
+
+    #[test]
+    fn pure_noise_wakes_nothing_and_reads_noise_limited() {
+        let (mut s, _) = staged(Mode::Noise);
+        let x = vec![0.0; FEATURES];
+        for _ in 0..6_000 {
+            let _ = s.foresee(&x, 0, 0);
+            Predictor::learn(&mut s, &x, 0, &x);
+        }
+        assert_eq!(s.wakes.len(), 1, "{:?}", s.wakes);
+        assert!(
+            s.flats.iter().all(|f| f.label == Label::NoiseLimited) && !s.flats.is_empty(),
+            "{:?}",
+            s.flats
+        );
+    }
+
+    #[test]
+    fn the_stage_only_moves_forward() {
+        let (mut s, _) = staged(Mode::Staged);
+        let mut last = s.awake;
+        for t in 0..8_000usize {
+            let x: Vec<f64> = (0..FEATURES).map(|i| ((t / 7 + i) % 2) as f64).collect();
+            Predictor::learn(&mut s, &x, 0, &x);
+            assert!(s.awake >= last);
+            last = s.awake;
+        }
+        assert!(s.wakes.windows(2).all(|w| w[0].step <= w[1].step));
+    }
+}

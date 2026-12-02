@@ -35,6 +35,7 @@ pub mod report;
 pub mod retention;
 pub mod rng;
 pub mod sim;
+pub mod staging;
 pub mod world;
 
 use serde::{Deserialize, Serialize};
