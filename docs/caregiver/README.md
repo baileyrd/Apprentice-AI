@@ -69,6 +69,16 @@ Unit tests come first:
 
 Byte-identity with the caregiver off: `tests/golden.rs`, plus `home` and the e-prop bins on spent seeds, against PR #57's head.
 
+## Disclosed: mark 1 counts, not rates
+
+D55 words mark 1 as the needy-step cry *rate* with a paired ratio. The pinned
+text above and `judge` use the needy-step cry *count* (rate × needy steps) with
+the paired typical change, which is the same test (lower end above 0 is a ratio
+above 1). Counts were used because the ignoring arm's rate is about 0, which
+makes a smoothed ratio of rates degenerate. The rates are in the table below
+(attentive 0.251, ignoring 0.000). Nothing was rerun and the verdict is
+unchanged.
+
 ## Results
 
 Judged once, on 200 fresh seeds (901–1000 and 1401–1500), urge 0.5, 4,000 bush-world steps a life. Those seeds are now spent; the next fresh block is 1501+.
@@ -88,7 +98,7 @@ Last-quarter means (200 seeds):
 
 What it shows:
 - **A fresh brain learns that crying brings help.** With help it cries on about a quarter of needy steps by the end of life, 20 cries more than when no one comes, and its energy is about 24 higher with fewer sleeps. Nothing about help was built in; the urge to cry is the same in every arm.
-- **Cries do not come to say which need.** Bits are about 0 in every arm. The variant barely varies, and discomfort is rarely the larger need, so there is little to tell apart. Mark 2 is not met; this is a finding, not something to tune after judging.
+- **This experiment did not establish that cries say which need.** Bits are about 0 in every arm (descriptive), and the interval crosses 0, so the result is unclear, not a measured absence. The variant barely varies and discomfort is rarely the larger need, so there is little to tell apart. Mark 2 is not met; this is a finding, not something to tune after judging.
 - **The blind caregiver cries about as often as the attentive one** (0.293 against 0.251). Telling cries apart is therefore not what keeps the crying going; the delay and the feed are.
 
 **Byte-identity with the caregiver off:** met. Against PR #57's head (6ef1737), `cmp` shows the same output for `home` seeds 1–20 (stdout and CSV), `facing --eprop --ring --stage walking` seeds 1–20 and `hold --stage walking --judge` seeds 101–102. `tests/golden.rs` passes.
