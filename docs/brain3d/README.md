@@ -5,14 +5,17 @@ embedded (D45). **Nano picks the model before step 2 starts.**
 
 ## What the page will show
 
-It reads the three CSVs that `hold --staged` writes (D61; the page defines no
-format of its own):
+**Dependency, not yet built on main.** The input is a *proposed* interface:
+the three CSVs that `staging --out DIR` is meant to write. That producer is
+card #1599 (PR #59, unmerged); D58 and D61 land with it. `hold` has no staged
+mode and nothing on main writes these files yet. This note defines no format
+of its own, and the columns below are those #59's files have:
 
-- `wakes.csv`: `seed,region,step,reason` (`birth`, `stuck`, `mastered`).
-- `readings.csv`: `seed,region,step,error,base_error`.
-- `flats.csv`: `seed,region,step,label` (`noise_limited` rows).
+- `wakes.csv`: `seed,world,region,step,reason` (`birth`, `stuck`, `mastered`).
+- `readings.csv`: `seed,world,region,step,error`.
+- `flats.csv`: `seed,world,region,step,label`.
 
-Regions in v1 are `sight` and `memory` (D58). The rest are planned, not built.
+Regions in v1 are `Sight` and `Memory`. The rest are planned, not built.
 
 ## Candidates (licences read from each source on 2026-12-02; re-check at step 2)
 
