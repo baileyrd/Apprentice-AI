@@ -53,3 +53,24 @@ separate meshes, else our own STL-to-glTF export. Why: CC BY 4.0 needs only a
 credit line, and it names hippocampus and visual cortex as their own
 structures, which are the two v1 regions. BodyParts3D is the fallback if
 file size matters more than detail.
+
+## Step 2: the page (built)
+
+- `tools/brain_mesh.py` makes `src/bin/brain.json` (855 kB) from the Allen
+  annotation volume: one mesh each for sight (occipital gyri), memory
+  (hippocampus), and ghosts for drives, planning and language, plus a faint
+  whole-brain shell. It is a one-off dev script; its Python packages are not
+  repo dependencies.
+- `cargo run --release --bin brain` reads `runs/staging/{wakes,readings,flats}.csv`
+  as `staging --out DIR` writes them (columns `seed,world,region,step,...`;
+  D61's text omitted `world`, the files are the truth) and writes one
+  self-contained `runs/brain.html`. No library, no CDN: a small canvas
+  renderer, drag to turn.
+- A life selector and a step slider colour each region: asleep, awake,
+  mastered, stuck, noise-limited, or not built, with its latest error.
+- Mesh choices (disclosed): the Allen atlas has no calcarine label, so
+  "sight" is the occipital pole and gyri plus the occipital fusiform; the
+  ghosts are coarse on purpose to keep the page small.
+- The page is about 4 MB with the 200-seed CSVs embedded (most of that is
+  `readings.csv` and `flats.csv`); a later change could keep only the lives
+  shown.
