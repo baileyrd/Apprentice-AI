@@ -259,6 +259,8 @@ the diary by seven-eighths, but on today's defaults it costs sleep:
 barren world. The barren cost is new since PR #19, when it cut barren
 sleeps; the cause is unchecked (revisit 1/128 is the obvious change
 since then, not tested here). Reading (D71): mark 1
-missed, so the recommendation is to delete the gate (own PR, outputs
-byte-identical with it off, last commit recorded), with Nano's OK. It
-stays off until he decides.
+missed, so the recommendation was to delete the gate (own PR, outputs
+byte-identical with it off, last commit recorded), with Nano's OK. Nano
+chose instead to keep it as an experiment setting (D73): the code stays
+as is, off by default, and Q7 is closed with these results on record.
+Turning it on or deleting it later needs his OK in its own PR (D1).
