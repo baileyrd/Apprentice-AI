@@ -29,8 +29,8 @@ Regions in v1 are `Sight` and `Memory`. The rest are planned, not built.
 
 | Apprentice module | Brain region | Status |
 |---|---|---|
-| `sight` (facing learner) | occipital / visual cortex | built (D58) |
-| `memory` (episodes, patterns) | hippocampus | built (D58) |
+| `sight` (facing learner) | occipital / visual cortex | built in #59 (D58, unmerged) |
+| `memory` (episodes, patterns) | hippocampus | built in #59 (D58, unmerged) |
 | drives | hypothalamus | not built |
 | planning | prefrontal cortex | not built |
 | language | Broca and Wernicke areas | not built |
