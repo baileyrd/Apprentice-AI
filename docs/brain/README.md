@@ -127,8 +127,8 @@ valence-specific compartments, so the design should not assume strengthening.
 
 ## Needs Nano's sign-off
 
-- Ruling 1 changes how D4 reads. The expert records it as a new decision row;
-  D4 is never edited.
+- Ruling 1 narrows D4; recorded as D44 in `docs/handoff/DECISIONS.md`
+  (D4 itself is not edited).
 - Each build card (#1597-#1601) before it starts.
 - Whether the 3D / six-degrees-of-freedom world is wanted: open, not in scope.
 - Q11 (non-local main learner) is unaffected and still his alone (D35).
