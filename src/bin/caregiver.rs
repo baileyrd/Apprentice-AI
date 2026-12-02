@@ -160,7 +160,7 @@ fn judge(rows: &[(u64, [Report; 3])]) -> Result<(), String> {
     let one = Interval::change(&ignoring, &attentive).map_err(|e| e.to_string())?;
     let raw = mean(attentive.iter().copied()) - mean(ignoring.iter().copied());
     println!(
-        "1 cries on needy steps, attentive vs ignoring: change {:+.3} [{:+.3}, {:+.3}] \
+        "1a needy-step cry count (D55 pins the rate, not evaluated), attentive vs ignoring: change {:+.3} [{:+.3}, {:+.3}] \
          (lower > 0): {}; raw mean {:.1} -> {:.1} ({raw:+.1})",
         one.mid,
         one.lo,
