@@ -1,0 +1,101 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Brain: which regions are awake</title>
+<style>
+body{margin:0;font:14px/1.4 system-ui,sans-serif;background:#10131a;color:#dfe3ec;display:flex;height:100vh}
+#side{width:300px;padding:16px;box-sizing:border-box;overflow:auto;border-right:1px solid #222a38}
+#stage{flex:1;position:relative}canvas{width:100%;height:100%;display:block;cursor:grab}
+h1{font-size:16px;margin:0 0 8px}select,input{width:100%;margin:4px 0 10px}
+.row{display:flex;gap:8px;align-items:center;margin:6px 0}.sw{width:12px;height:12px;border-radius:3px;flex:none}
+label{display:block}small,.dim{color:#8a93a6}footer{margin-top:16px;font-size:12px;color:#8a93a6}
+</style>
+<div id=side>
+<h1>Brain: which regions are awake</h1>
+<small>Each module of the apprentice sits on one region of a human brain. Drag to turn it.</small>
+<label>Life<select id=life></select></label>
+<label>Step <b id=stepv></b><input id=step type=range min=0 value=0></label>
+<div id=regions></div>
+<div id=legend></div>
+<footer>Brain regions from <a href="https://community.brain-map.org/t/allen-human-reference-atlas-3d-2020-new/405" target=_blank rel="noopener noreferrer">Allen Human Reference Atlas &ndash; 3D, 2020 (v1.0.0)</a>,
+&copy; Allen Institute for Brain Science, licensed
+<a href="https://creativecommons.org/licenses/by/4.0/" target=_blank rel="noopener noreferrer">CC BY 4.0</a>
+(<a href="https://creativecommons.org/licenses/by/4.0/legalcode.en" target=_blank rel="noopener noreferrer">licence text</a>).
+Modified: selected structures were smoothed and converted into simplified (coarse-step marching-cubes) meshes with a faint whole-brain shell.
+Occipital gyri stand for sight, the hippocampus for memory. Labels name a signal's role, not a feeling.</footer>
+</div>
+<div id=stage><canvas id=c></canvas></div>
+<script>
+const MESH=/*MESH*/null, CSV=/*CSV*/null;
+const rows=t=>{const [h,...r]=t.trim().split('\n').map(l=>l.split(','));return r.map(a=>Object.fromEntries(h.map((k,i)=>[k,a[i]])))};
+const wakes=rows(CSV.wakes),reads=rows(CSV.readings),flats=rows(CSV.flats);
+const MODULE={Sight:'sight',Memory:'memory'};
+const COLOR={asleep:'#4a5163',awake:'#e8c15a',mastered:'#5bd18a',stuck:'#f08a4b',noise_limited:'#6fa8ff',off:'#56607a'};
+const lives=[...new Set(wakes.map(r=>r.seed+' '+r.world))];
+const $=id=>document.getElementById(id);
+// CSV values are data: only ever set through textContent, never HTML. Colours come from the fixed COLOR table.
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
+const row=(k,title,sub)=>{const d=el('div','row'),sw=el('span','sw'),b=el('div');sw.style.background=COLOR[k];
+  b.append(el('b',0,title));if(sub!==undefined)b.append(el('br'),el('span','dim',sub));d.append(sw,b);return d};
+$('life').replaceChildren(...lives.map(l=>el('option',0,l)));
+const key=r=>r.seed+' '+r.world;
+// vertices as [x,y,z] in mm, centred
+const all=[MESH.shell,...MESH.regions].flatMap(m=>[m.v]);
+let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
+for(let i=0;i<MESH.shell.v.length;i+=3)for(let k=0;k<3;k++){const x=MESH.shell.v[i+k];lo[k]=Math.min(lo[k],x);hi[k]=Math.max(hi[k],x)}
+const ctr=lo.map((a,k)=>(a+hi[k])/2),size=Math.max(...hi.map((a,k)=>a-lo[k]));
+const mk=(m,region)=>({region,v:Float32Array.from(m.v,(x,i)=>x-ctr[i%3]),f:Uint32Array.from(m.f)});
+const parts=[mk(MESH.shell,null),...MESH.regions.map(r=>mk(r,r))];
+let yaw=-Math.PI/2,pitch=0.15;
+const cv=$('c'),g=cv.getContext('2d');
+let state={};
+function stateAt(life,t){
+  const s={};
+  for(const r of MESH.regions){
+    if(!r.module){s[r.name]={k:'off',text:'not built'};continue}
+    const name=Object.keys(MODULE).find(k=>MODULE[k]===r.module);
+    const w=wakes.find(x=>key(x)===life&&x.region===name);
+    if(!w||+w.step>t){s[r.name]={k:'asleep',text:w?`asleep, wakes at step ${w.step}`:'never wakes'};continue}
+    const fl=flats.filter(x=>key(x)===life&&x.region===name&&+x.step<=t).pop();
+    const rd=reads.filter(x=>key(x)===life&&x.region===name&&+x.step<=t).pop();
+    const label=fl?fl.label:'awake',k=Object.hasOwn(COLOR,label)?label:'awake';
+    s[r.name]={k,text:`${label}${rd?`, error ${(+rd.error).toFixed(2)}`:''} (woke at ${w.step}: ${w.reason})`};
+  }
+  return s;
+}
+function ui(){
+  const life=$('life').value,t=+$('step').value;$('stepv').textContent=t;
+  state=stateAt(life,t);
+  $('regions').replaceChildren(...MESH.regions.map(r=>row(state[r.name].k,r.module||r.name,state[r.name].text)));
+  draw();
+}
+function draw(){
+  const W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height=cv.clientHeight*devicePixelRatio;
+  const sc=Math.min(W,H)/size*0.9,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const tris=[];
+  for(const p of parts){
+    const n=p.v.length/3,P=new Float32Array(n*3);
+    for(let i=0;i<n;i++){const x=p.v[3*i],y=p.v[3*i+1],z=p.v[3*i+2];
+      const x1=x*cy-y*sy,y1=x*sy+y*cy;P[3*i]=W/2+x1*sc;P[3*i+1]=H/2-(z*cp-y1*sp)*sc;P[3*i+2]=y1*cp+z*sp}
+    for(let i=0;i<p.f.length;i+=3){const a=3*p.f[i],b=3*p.f[i+1],c=3*p.f[i+2];
+      tris.push({P,a,b,c,d:(P[a+2]+P[b+2]+P[c+2])/3,r:p.region})}
+  }
+  tris.sort((u,v)=>u.d-v.d);
+  g.clearRect(0,0,W,H);
+  for(const t of tris){const {P,a,b,c}=t;
+    const nz=(P[b]-P[a])*(P[c+1]-P[a+1])-(P[b+1]-P[a+1])*(P[c]-P[a]);
+    const lit=0.55+0.45*Math.min(1,Math.abs(nz)/(sc*sc*4));
+    g.globalAlpha=t.r?(state[t.r.name].k==='off'?0.45:0.95*lit):0.07;
+    g.fillStyle=t.r?COLOR[state[t.r.name].k]:'#9fb0cf';
+    g.beginPath();g.moveTo(P[a],P[a+1]);g.lineTo(P[b],P[b+1]);g.lineTo(P[c],P[c+1]);g.fill();
+  }
+  g.globalAlpha=1;
+}
+function setLife(){const m=Math.max(0,...wakes.filter(x=>key(x)===$('life').value).map(x=>+x.step),...reads.filter(x=>key(x)===$('life').value).map(x=>+x.step));$('step').max=m;$('step').value=m;ui()}
+$('life').onchange=setLife;$('step').oninput=ui;
+let drag=null;cv.onpointerdown=e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
+cv.onpointerup=()=>drag=null;
+cv.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*0.01;pitch=Math.max(-1.5,Math.min(1.5,pitch+(e.clientY-drag[1])*0.01));drag=[e.clientX,e.clientY];draw()};
+addEventListener('resize',draw);
+$('legend').replaceChildren(...Object.keys(COLOR).map(k=>row(k,k==='off'?'not built':k.replace('_','-'))));
+setLife();
+</script>

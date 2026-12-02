@@ -1,7 +1,8 @@
 # 3D brain dashboard: step 1, choosing the model
 
-Card #1601. Step 1 is this note only. No code, no dependency, nothing is
-embedded (D45). **Nano picks the model before step 2 starts.**
+Card #1601. Step 1 was this note: no code, no dependency, nothing embedded
+(D45). Nano picked the model (D65, below); step 2, the page, is described at
+the end. The producer, `staging --out DIR`, is on main (PR #59, D66).
 
 ## What the page will show
 
@@ -46,7 +47,7 @@ Labels name a signal's role, not a feeling (D19). Neuromodulator signals
 
 ## Decision
 
-Nano picked the **Allen Human Reference Atlas 3D** (2026-12-02, D65). CC BY 4.0, so the page must credit the Allen Institute. Step 2 is open.
+Nano picked the **Allen Human Reference Atlas 3D** (2026-12-02, D65). CC BY 4.0, so the page must credit the Allen Institute. Step 2 is below.
 
 ## Recommendation (as offered)
 
@@ -55,3 +56,36 @@ separate meshes, else our own STL-to-glTF export. Why: CC BY 4.0 needs only a
 credit line, and it names hippocampus and visual cortex as their own
 structures, which are the two v1 regions. BodyParts3D is the fallback if
 file size matters more than detail.
+
+## Step 2: the page (built)
+
+Reads the producer's output (PR #59, merged); without `runs/staging/*.csv`
+the `brain` bin stops with the missing file's name.
+CSV values are data: the page sets them with `textContent` only, never as
+HTML, and colours come from a fixed palette keyed by label (unknown labels
+read as awake).
+Status colours come only from `flats.csv`; the wake reason is shown as text
+and never as the region's own status.
+
+- `tools/brain_mesh.py` makes `src/bin/brain.json` (855 kB) from the Allen
+  annotation volume: one mesh each for sight (occipital gyri), memory
+  (hippocampus), and ghosts for drives, planning and language, plus a faint
+  whole-brain shell. It is a one-off dev script; its Python packages are not
+  repo dependencies.
+- Attribution (CC BY 4.0): the page footer links the atlas and the licence,
+  names the version, and says the meshes are modified; `src/bin/brain.NOTICE.md`
+  carries the same notice beside `brain.json`. The page loads nothing external;
+  only those links point out.
+- `cargo run --release --bin brain` reads `runs/staging/{wakes,readings,flats}.csv`
+  as `staging --out DIR` writes them (columns `seed,world,region,step,...`;
+  D61's text omitted `world`, the files are the truth) and writes one
+  self-contained `runs/brain.html`. No library, no CDN: a small canvas
+  renderer, drag to turn.
+- A life selector and a step slider colour each region: asleep, awake,
+  mastered, stuck, noise-limited, or not built, with its latest error.
+- Mesh choices (disclosed): the Allen atlas has no calcarine label, so
+  "sight" is the occipital pole and gyri plus the occipital fusiform; the
+  ghosts are coarse on purpose to keep the page small.
+- The page is about 4 MB with the 200-seed CSVs embedded (most of that is
+  `readings.csv` and `flats.csv`); a later change could keep only the lives
+  shown.
