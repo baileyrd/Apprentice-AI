@@ -84,8 +84,10 @@ All four marks met.
 3. **Silence is neutral:** met. Silent gain is exactly 1.0, and 500 steps
    of `advance_modulated` at that gain equal `advance` on the whole network
    (`silent_signals_leave_learning_unchanged`). An apprentice whose signals
-   are scrambled every step makes the same 200 choices
-   (`signals_change_no_choice`).
+   are set loud before every step (bonding and stress survive to the
+   decision) makes the same 200 choices and ends with the same valence
+   (`signals_change_no_choice_and_no_learning`; it fails if choice reads
+   bonding, checked by mutation).
 4. **Byte-identical:** met. These were compared against main 41446a4 with
    `cmp`:
    - `tests/golden.rs` (seed 101) passes unchanged.

@@ -621,20 +621,35 @@ mod tests {
     }
 
     #[test]
-    fn signals_change_no_choice() {
-        // Two apprentices, one with its signals scrambled before every
-        // step, choose the same: nothing reads them yet.
+    fn signals_change_no_choice_and_no_learning() {
+        // Two apprentices; before every step one has loud signals set that
+        // survive `sense` (stress and bonding persist; alarm and reward do
+        // not). They must choose alike and learn alike: nothing reads them.
+        let loud = Signals {
+            reward: -50.0,
+            alarm: 5.0,
+            bonding: 1.0,
+            stress: 1.0,
+        };
         let mut plain = taught(0.5);
         let mut noisy = taught(0.5);
         let mut energy = 60;
-        for t in 0..200u32 {
-            noisy.neuromod.outcome(f64::from(t));
+        for _ in 0..200u32 {
+            noisy.neuromod.set(loud);
             let o = open(energy);
             assert_eq!(plain.act(&o), noisy.act(&o));
+            assert!(
+                noisy.signals().bonding > plain.signals().bonding + 0.5
+                    && noisy.signals().stress >= plain.signals().stress,
+                "the noise must survive to the decision"
+            );
             energy = energy.saturating_sub(1).max(1);
+            noisy.neuromod.set(loud);
             plain.feel(&felt(energy));
             noisy.feel(&felt(energy));
         }
+        assert_eq!(plain.valence, noisy.valence);
+        assert_eq!(plain.volatility, noisy.volatility);
     }
 
     #[test]

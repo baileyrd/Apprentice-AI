@@ -86,6 +86,12 @@ impl Neuromod {
         self.now.stress += rate * (need - self.now.stress);
     }
 
+    /// Overwrites the signals, to test that nothing reads them.
+    #[cfg(test)]
+    pub fn set(&mut self, signals: Signals) {
+        self.now = signals;
+    }
+
     /// An outcome came out `error` from its forecast (`felt − forecast`).
     pub fn outcome(&mut self, error: f64) {
         self.now.reward = error;
