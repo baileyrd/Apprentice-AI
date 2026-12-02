@@ -1,0 +1,26 @@
+1. barren test sleeps/1k, R vs A -87% [-87%, -86%], raw -24.64 [-25.17, -24.11]: met
+2. barren test meals/1k, R vs A +336% [+313%, +361%], raw +53.65 [+52.43, +54.87]: met
+3. R barren test vs first barren world, sleeps/1k -55% [-57%, -52%], raw -4.25 [-4.73, -3.76]: met
+4. R vs A, each at most +10%:
+   bush_sleeps -40% [-45%, -35%], raw -8.34 [-10.56, -6.11]: met
+   raised_bush_sleeps -24% [-27%, -21%], raw -9.43 [-10.79, -8.07]: met
+   raised_barren_sleeps -76% [-77%, -76%], raw -72.81 [-73.93, -71.68]: met
+   home_wrong_100 -8% [-12%, -2%], raw -0.14 [-0.23, -0.06]: met
+5. home-test limit, raw wrong R - A upper 90% -0.06 (at most +0.25): met
+Reported only, R vs A:
+   barren_hopes +1% [-10%, +13%], raw +0.23 [-0.56, +1.03]
+   bush_hopes +17% [-5%, +44%], raw -0.31 [-2.07, +1.45]
+   bush_meals +12% [+6%, +19%], raw +17.66 [+12.31, +23.00]
+   barren_futile -80% [-83%, -77%], raw -9.23 [-10.50, -7.96]
+Means (A, R):
+   barren_sleeps_per_1k: 27.99, 3.35
+   barren_meals_per_1k: 16.81, 70.46
+   first_barren_sleeps: 20.06, 7.59
+   bush_sleeps: 16.20, 7.87
+   raised_bush_sleeps: 33.62, 24.19
+   raised_barren_sleeps: 94.83, 22.02
+   home_wrong_100: 0.46, 0.32
+   barren_hopes: 1.15, 1.38
+   bush_hopes: 4.51, 4.20
+   bush_meals: 274.41, 292.06
+   barren_futile: 11.02, 1.79
