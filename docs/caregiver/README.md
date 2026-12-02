@@ -76,8 +76,9 @@ text above and `judge` use the needy-step cry *count* (rate × needy steps) with
 the paired typical change, which is the same test (lower end above 0 is a ratio
 above 1). Counts were used because the ignoring arm's rate is about 0, which
 makes a smoothed ratio of rates degenerate. The rates are in the table below
-(attentive 0.251, ignoring 0.000). Nothing was rerun and the verdict is
-unchanged.
+(attentive 0.251, ignoring 0.000). Nothing was rerun. Only the count criterion was
+analysed, so the pinned rate criterion (D55) is reported as not evaluated, and
+the historical counts and rates are kept side by side.
 
 ## Results
 
@@ -85,7 +86,8 @@ Judged once, on 200 fresh seeds (901–1000 and 1401–1500), urge 0.5, 4,000 bu
 
 | Mark | Result | Verdict |
 |---|---|---|
-| 1. Needy cries, attentive vs ignoring | typical change +0.922 [+0.631, +1.265]; raw mean 0.2 -> 20.0 (+19.9) | **met** |
+| 1a. Needy-step cry **count**, attentive vs ignoring (the analysis run) | typical change +0.922 [+0.631, +1.265]; raw mean 0.2 -> 20.0 (+19.9) | count criterion met |
+| 1b. Needy-step cry **rate**, paired ratio (what D55 pins) | not run; raw means 0.251 vs 0.000 reported only | **not evaluated**: D55's criterion is not claimed met |
 | 2. Bits, attentive minus blind | −0.0002 [−0.0004, +0.0000]; raw 0.0002 -> 0.0000 | **unclear** (lower end not above 0; upper end rounds to 0.0000) |
 
 Last-quarter means (200 seeds):
@@ -97,8 +99,8 @@ Last-quarter means (200 seeds):
 | Blind | 0.293 | 0.000 | 10.1 | 0.8 | 14.0 | 57.8 |
 
 What it shows:
-- **A fresh brain learns that crying brings help.** With help it cries on about a quarter of needy steps by the end of life, 20 cries more than when no one comes, and its energy is about 24 higher with fewer sleeps. Nothing about help was built in; the urge to cry is the same in every arm.
-- **This experiment did not establish that cries say which need.** Bits are about 0 in every arm (descriptive), and the interval crosses 0, so the result is unclear, not a measured absence. The variant barely varies and discomfort is rarely the larger need, so there is little to tell apart. Mark 2 is not met; this is a finding, not something to tune after judging.
+- **On the count measure, a fresh brain learns that crying brings help (the pinned rate criterion was not evaluated).** With help it cries on about a quarter of needy steps by the end of life, 20 cries more than when no one comes, and its energy is about 24 higher with fewer sleeps. Nothing about help was built in; the urge to cry is the same in every arm.
+- **This experiment did not establish that cries say which need.** Bits are about 0 in every arm (descriptive), and the interval crosses 0, so the result is inconclusive, not a measured absence. The variant barely varies and discomfort is rarely the larger need, so there is little to tell apart. Mark 2 is not met; this is a finding, not something to tune after judging.
 - **The blind caregiver cries about as often as the attentive one** (0.293 against 0.251). Telling cries apart is therefore not what keeps the crying going; the delay and the feed are.
 
 **Byte-identity with the caregiver off:** met. Against PR #57's head (6ef1737), `cmp` shows the same output for `home` seeds 1–20 (stdout and CSV), `facing --eprop --ring --stage walking` seeds 1–20 and `hold --stage walking --judge` seeds 101–102. `tests/golden.rs` passes.
