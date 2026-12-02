@@ -49,7 +49,7 @@ function stateAt(life,t){
     if(!w||+w.step>t){s[r.name]={c:COLOR.asleep,text:w?`asleep, wakes at step ${w.step}`:'never wakes'};continue}
     const fl=flats.filter(x=>key(x)===life&&x.region===name&&+x.step<=t).pop();
     const rd=reads.filter(x=>key(x)===life&&x.region===name&&+x.step<=t).pop();
-    const label=fl?fl.label:(w.reason==='mastered'?'mastered':'awake');
+    const label=fl?fl.label:'awake';
     s[r.name]={c:COLOR[label]||COLOR.awake,text:`${label}${rd?`, error ${(+rd.error).toFixed(2)}`:''} (woke at ${w.step}: ${w.reason})`};
   }
   return s;

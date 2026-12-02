@@ -57,6 +57,11 @@ file size matters more than detail.
 
 ## Step 2: the page (built)
 
+Needs the producer from card #1599 (PR #59, `staging --out DIR`) merged first;
+without `runs/staging/*.csv` the `brain` bin stops with the missing file's name.
+Status colours come only from `flats.csv`; the wake reason is shown as text
+and never as the region's own status.
+
 - `tools/brain_mesh.py` makes `src/bin/brain.json` (855 kB) from the Allen
   annotation volume: one mesh each for sight (occipital gyri), memory
   (hippocampus), and ghosts for drives, planning and language, plus a faint
