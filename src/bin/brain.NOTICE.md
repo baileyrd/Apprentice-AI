@@ -15,4 +15,6 @@ simplified triangle meshes by marching cubes at a coarse step size, and a faint
 whole-brain shell was added. Coordinates are in millimetres, centred. `tools/brain_mesh.py` is the
 exact conversion. The Allen Institute does not endorse this work.
 
-The licence applies to `brain.json` and to `runs/brain.html`, which embeds it.
+CC BY 4.0 covers only the atlas-derived mesh data in `brain.json`, including
+the copy embedded in `runs/brain.html`. It does not cover the rest of this
+repository or the page's own code, which stay under the repository's licence.
