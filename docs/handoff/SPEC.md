@@ -26,7 +26,7 @@ scaffolding helps (D7, D28). README.md has the module map.
 | Early phases | docs/p1, docs/p2, docs/p3 | src/experiment.rs, adaptation.rs, relearn.rs | baileyrd | stable | this one |
 
 ## Live work (Mill Board, project `apprentice_ai`)
-- #631 review revisit default, due 2026-11-21 · #707 wake/sleep consolidation (retention decayed −0.150; stiffness proposed, off, D34)
+- #631 revisit default review done 2026-12-02: kept on (D72) · #707 wake/sleep consolidation (retention decayed −0.150; stiffness proposed, off, D34)
 - #633 local rule that holds a fact across steps (local rules only, GRU+BPTT baseline, D33; non-local main learner is Q11, Nano's call, D35) · #544 network vs table strangers-for-home
 - #444 learning-progress curiosity · #531 network phase (concept layer, network as map prior)
 - #1596 brain architecture (docs/brain, PR #56, D44) · #1597–#1601 build cards approved (D45); #1600 built regardless, step-1 note is a comparison only, needs #1597's reward signal (D49); #1601 step 1 proposes a 3D model, Nano picks before step 2
