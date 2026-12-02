@@ -8,6 +8,7 @@ pub mod agent;
 pub mod apprentice;
 pub mod behavior;
 pub mod body;
+pub mod caregiver;
 pub mod clones;
 pub mod episode;
 pub mod eprop;
