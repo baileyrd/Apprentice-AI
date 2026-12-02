@@ -23,6 +23,7 @@ pub mod memory;
 pub mod mentor;
 pub mod metrics;
 pub mod model;
+pub mod mushroom;
 pub mod network;
 pub mod neuromod;
 pub mod patroller;
