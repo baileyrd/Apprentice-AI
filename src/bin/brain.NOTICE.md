@@ -17,4 +17,4 @@ exact conversion. The Allen Institute does not endorse this work.
 
 CC BY 4.0 covers only the atlas-derived mesh data in `brain.json`, including
 the copy embedded in `runs/brain.html`. It does not cover the rest of this
-repository or the page's own code, which stay under the repository's licence.
+repository or the page's own code.
