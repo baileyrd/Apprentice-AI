@@ -138,7 +138,7 @@ What it shows:
   not by a large margin.
 - **It is far from the oracle** (0.59 against 1.00). Noise (0.3) makes the
   code for one cue overlap its own repeat only 0.52, so about 29% of L
-  presentations still look like R. The mark 1 bar of 0.60 was just missed.
+  presentations still look like R. The point estimate (0.592) is below the 0.60 bar, but 0.60 lies inside the 90% interval, so the verdict is unclear, not missed.
   Nothing was retuned after judging.
 
 **Byte-identity:** met. Against PR #57's head, `cmp` shows the same output
