@@ -71,6 +71,23 @@ impl Default for Rule {
     }
 }
 
+impl Rule {
+    /// Rejects a rule whose `check` does not divide `window`: integer division
+    /// would silently shorten both windows below the requested length.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.check == 0 || self.window < self.check {
+            return Err("--check must be at least 1 and no more than --window".into());
+        }
+        if !self.window.is_multiple_of(self.check) {
+            return Err(format!(
+                "--check {} must divide --window {}",
+                self.check, self.window
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// A region's error against the control, over time.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Progress {
@@ -443,6 +460,32 @@ mod tests {
             ..Rule::default()
         });
         errors.filter_map(|e| p.record(e, base)).collect()
+    }
+
+    fn rule(window: usize, check: usize) -> Rule {
+        Rule {
+            window,
+            check,
+            ..Rule::default()
+        }
+    }
+
+    #[test]
+    fn the_default_rule_is_valid() {
+        assert_eq!(Rule::default().validate(), Ok(()));
+    }
+
+    #[test]
+    fn a_check_that_does_not_divide_the_window_is_rejected() {
+        // 1000 / 600 would truncate to 1 block and compare 600-step windows.
+        assert!(rule(1_000, 600).validate().is_err());
+        assert_eq!(rule(1_000, 500).validate(), Ok(()));
+    }
+
+    #[test]
+    fn a_zero_or_oversized_check_is_rejected() {
+        assert!(rule(1_000, 0).validate().is_err());
+        assert!(rule(500, 1_000).validate().is_err());
     }
 
     #[test]
