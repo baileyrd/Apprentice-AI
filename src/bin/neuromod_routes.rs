@@ -412,14 +412,19 @@ fn judge(seeds: &[u64], m: Modulation, out: &PathBuf) -> Result<(), Error> {
         let (c, raw) = paired(&b, &t)?;
         println!("  {arm} needy-step cries: {}", shown(&c, &raw));
         let waits = |i: usize| -> String {
-            let answered: Vec<f64> = rs.iter().map(|r| r[i].wait).filter(|w| w.is_finite()).collect();
+            let answered: Vec<f64> = rs
+                .iter()
+                .map(|r| r[i].wait)
+                .filter(|w| w.is_finite())
+                .collect();
             if answered.is_empty() {
                 "none answered".into()
             } else {
                 format!("{:.2}", mean(answered.into_iter()))
             }
         };
-        println!("  {arm} wait for help: P {} -> M {} (mean over seeds with a spell answered)", waits(0), waits(1));
+        println!(
+            "  {arm} wait for help: P {} -> M {} (mean over seeds with a spell answered)",
             waits(0),
             waits(1)
         );
