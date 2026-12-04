@@ -35,18 +35,28 @@ default (D1, D20); local only (D2).
 Candidate M = `Drives::modulation: Some(Modulation { valence, cry })` with
 the tuned sensitivities; P = `modulation: None` (today's default).
 
-### Tuning (spent seeds 101–110, before judging)
+### Tuning (before judging)
+
+**Re-pinned 2026-12-04 (Nano, Q20 → D80), before the second tuning run.**
+The first run (101–110, results below) found no candidate because the home
+guard, a ratio on P's near-zero mean (0.10), allowed no extra wrong answer.
+The second run uses spent seeds this card has not looked at, **111–120**,
+and the valence home guard becomes **raw mean `home_wrong_100` M − P ≤
++0.25** (D15's scale). Everything else below is unchanged. The text that
+follows is as first pinned (4d70d15), with these two changes applying.
+
 
 One signal at a time, the others 0, each from {0, 0.25, 1, 4}:
 
 - valence alarm, valence stress (shared life, `life::lives_under`): the
   value with the lowest mean bush test sleeps among those whose mean bush
-  upbringing sleeps and mean `home_wrong_100` are each ≤ 1.10 × P's.
+  upbringing sleeps are ≤ 1.10 × P's and whose mean `home_wrong_100` is
+  ≤ P's + 0.25 (re-pinned; first run: ≤ 1.10 × P's).
 - cry bonding, cry stress (caregiver life, attentive arm, urge 0.5, 4,000
   bush steps): the value with the highest mean last-quarter needy-step cry
   count among those whose mean (sleeps + 1) is ≤ 1.10 × P's.
 - Ties go to the smaller value. M = the four picks together; smoke on
-  101–102. If all four picks are 0 there is no candidate: nothing is
+  101–102. Seeds: 111–120 (re-pinned; first run: 101–110). If all four picks are 0 there is no candidate: nothing is
   judged, no fresh seeds are spent, and the result is written up.
 
 ### Plumbing (spent seeds, no verdict)
