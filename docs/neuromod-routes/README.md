@@ -147,6 +147,36 @@ What it shows, on 10 tuning seeds only (no verdict):
   steps ten times as often (5.1 → 51.7) but slept once more on average; at
   0.25 and 4 it stopped crying when needy.
 
+### Second tuning (D80): candidate M
+
+Judge run 47410274524 (`neuromod_routes`, seeds 111–120, home guard raw
++0.25). Means per seed:
+
+| Shared life | bush test sleeps | bush upbringing sleeps | home wrong (100) | guards |
+|---|---|---|---|---|
+| P | 6.90 | 25.60 | 0.40 | |
+| valence alarm 0.25 | 6.00 | 24.70 | 0.20 | ok |
+| valence alarm 1 | **5.70** | 25.90 | 0.50 | ok |
+| valence alarm 4 | 7.10 | 25.90 | 0.40 | ok |
+| valence stress 0.25 | **5.40** | 26.60 | 0.30 | ok |
+| valence stress 1 | 6.00 | 27.90 | 0.50 | ok |
+| valence stress 4 | 7.10 | 27.20 | 0.20 | ok |
+
+| Caregiver life (attentive) | needy-step cries | sleeps + 1 | guard |
+|---|---|---|---|
+| P | 7.70 | 1.00 | |
+| cry bonding 0.25 | 0.00 | 3.10 | fail |
+| cry bonding 1 | 0.10 | 3.50 | fail |
+| cry bonding 4 | 0.00 | 3.40 | fail |
+| cry stress 0.25 | 2.10 | 1.00 | ok (fewer cries) |
+| cry stress 1 | 2.70 | 3.40 | fail |
+| cry stress 4 | 3.50 | 3.20 | fail |
+
+Picks: valence alarm 1, valence stress 0.25, cry bonding 0, cry stress 0.
+So M = valence {alarm 1, stress 0.25}, cry worth unmodulated (`TUNED`).
+Stress as a valence gain is in M; Q19 (not a role Nano named for stress)
+stays open. Smoke on 101–102 ran clean (no verdict drawn).
+
 ### Plumbing
 
 - U1: met (unit tests in `apprentice`, `routing`).

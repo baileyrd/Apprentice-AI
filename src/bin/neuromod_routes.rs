@@ -48,13 +48,14 @@ const URGE: f64 = 0.5;
 /// may reach (D15).
 const HOME_LIMIT: f64 = 0.25;
 
-/// The tuned candidate M: set from the tuning run, before judging.
+/// The tuned candidate M, from the second tuning run (seeds 111–120, D80;
+/// judge run 47410274524), set before judging.
 const TUNED: Modulation = Modulation {
     valence: Sensitivity {
         reward: 0.0,
-        alarm: 0.0,
+        alarm: 1.0,
         bonding: 0.0,
-        stress: 0.0,
+        stress: 0.25,
     },
     cry: Sensitivity {
         reward: 0.0,
@@ -410,9 +411,15 @@ fn judge(seeds: &[u64], m: Modulation, out: &PathBuf) -> Result<(), Error> {
         let (b, t) = (care(rs, 0, needy_cries), care(rs, 1, needy_cries));
         let (c, raw) = paired(&b, &t)?;
         println!("  {arm} needy-step cries: {}", shown(&c, &raw));
-        let waits = |i: usize| mean(rs.iter().map(|r| r[i].wait).filter(|w| w.is_finite()));
-        println!(
-            "  {arm} wait for help: P {:.2} -> M {:.2} (mean over spells answered)",
+        let waits = |i: usize| -> String {
+            let answered: Vec<f64> = rs.iter().map(|r| r[i].wait).filter(|w| w.is_finite()).collect();
+            if answered.is_empty() {
+                "none answered".into()
+            } else {
+                format!("{:.2}", mean(answered.into_iter()))
+            }
+        };
+        println!("  {arm} wait for help: P {} -> M {} (mean over seeds with a spell answered)", waits(0), waits(1));
             waits(0),
             waits(1)
         );

@@ -3,8 +3,7 @@
 # run it once on GitHub (long runs go there). Output: the `judge`
 # artifact (stdout plus runs/).
 #
-# Neuromod routes, second tuning run (docs/neuromod-routes, D80): seeds
-# 111-120 with the re-pinned home guard. The U2 parity check ran from
-# 051499f (judge run on that commit).
+# Neuromod routes (docs/neuromod-routes, D77, D78, D80): the tuned M
+# against P, once, on 200 fresh seeds 2501-2700.
 set -euo pipefail
-cargo run --release --bin neuromod_routes
+cargo run --release --bin neuromod_routes -- --judge --range 2501-2700 --out runs/neuromod-routes
