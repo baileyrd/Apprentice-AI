@@ -394,8 +394,9 @@ impl<M: WorldModel> Apprentice<M> {
             // Only squares coming back into view: one that never left it
             // says nothing about how fast an unwatched world changes.
             let away = self.last_seen.get(&at).map_or(0, |&last| self.t - last);
-            if away > 1 && self.carries(Route::ForecastToVolatility) {
-                let rate = error(&self.model.predict(at), sensed) / away as f64;
+            if away > 1 {
+                let forecast = self.forecast(Route::ForecastToVolatility, at);
+                let rate = error(&forecast, sensed) / away as f64;
                 self.volatility += self.drives.vigilance * (rate - self.volatility);
             }
             self.last_seen.insert(at, self.t);
@@ -1125,6 +1126,33 @@ mod tests {
         assert_eq!(a.signals().stress, 0.0);
         let a = routed(Table::today().without(Route::ForecastToPlan));
         assert_eq!(a.forecast(Route::ForecastToPlan, ORIGIN), UNIFORM);
+    }
+
+    /// Route 2 cut: a square coming back into view still teaches
+    /// volatility, from the uniform forecast's error, not the model's.
+    #[test]
+    fn route_two_cut_learns_volatility_from_a_uniform_forecast() {
+        let food = obs([Cell::Food; VIEW * VIEW], 50);
+        let back_after = |table: Table| {
+            let mut a = routed(table);
+            for _ in 0..20 {
+                a.act(&food);
+            }
+            assert_ne!(a.model.predict(ORIGIN), UNIFORM, "model learned nothing");
+            let model_error = error(&a.model.predict(ORIGIN), Cell::Food);
+            a.last_seen.clear();
+            a.last_seen.insert(ORIGIN, a.t - 5);
+            let before = a.volatility;
+            a.learn_volatility(&food);
+            (before, a.volatility, model_error, a.drives.vigilance)
+        };
+        let (before, after, _, vigilance) =
+            back_after(Table::today().without(Route::ForecastToVolatility));
+        let uniform_rate = error(&UNIFORM, Cell::Food) / 5.0;
+        assert_eq!(after, before + vigilance * (uniform_rate - before));
+        let (before, after, model_error, vigilance) = back_after(Table::today());
+        assert_eq!(after, before + vigilance * (model_error / 5.0 - before));
+        assert_ne!(model_error, error(&UNIFORM, Cell::Food));
     }
 
     #[test]

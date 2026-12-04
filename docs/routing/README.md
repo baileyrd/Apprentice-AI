@@ -116,3 +116,11 @@ Each off by default, in its own PR, with its own pinned marks (D75):
 No fresh seeds: nothing here is judged on learning. Judging an assembled
 brain on learning is a later card with its own pinned marks (D12–D14) and
 the next fresh block (2501+, D71).
+
+## Results (2026-12-04, PR #64)
+
+1. Met: unit tests pass (`routing`, `apprentice`).
+2. Met: golden hashes unchanged; `gate --judge` on main 0412acd and on the
+   PR head 79db500 printed the same stdout and wrote identical files (judge
+   workflow run 47376783035, "mark 2 met").
+3. Met: `tests/routing.rs` passes.
