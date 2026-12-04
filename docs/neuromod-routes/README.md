@@ -97,3 +97,49 @@ mean gain per learner.
 
 Bin: `src/bin/neuromod_routes.rs`, tuning by default;
 `cargo run --release --bin neuromod_routes -- --judge --range 2501-2700`.
+
+## Results (2026-12-04)
+
+### Tuning: no candidate
+
+Judge run 47403876034 (`neuromod_routes`, seeds 101–110). Means per seed:
+
+| Shared life | bush test sleeps | bush upbringing sleeps | home wrong (100) | guards |
+|---|---|---|---|---|
+| P | 6.20 | 25.80 | 0.10 | |
+| valence alarm 0.25 | 6.70 | 23.70 | 0.20 | fail (home) |
+| valence alarm 1 | 5.60 | 24.70 | 0.50 | fail (home) |
+| valence alarm 4 | 5.50 | 22.40 | 0.50 | fail (home) |
+| valence stress 0.25 | 5.10 | 24.10 | 0.30 | fail (home) |
+| valence stress 1 | 5.50 | 23.60 | 0.40 | fail (home) |
+| valence stress 4 | 6.10 | 23.00 | 0.80 | fail (home) |
+
+| Caregiver life (attentive) | needy-step cries | sleeps + 1 | guard |
+|---|---|---|---|
+| P | 5.10 | 1.40 | |
+| cry bonding 0.25 | 0.00 | 1.90 | fail |
+| cry bonding 1 | 51.70 | 2.20 | fail |
+| cry bonding 4 | 0.00 | 1.80 | fail |
+| cry stress 0.25 | 2.90 | 1.30 | ok (fewer cries) |
+| cry stress 1 | 4.20 | 1.70 | fail |
+| cry stress 4 | 0.00 | 1.60 | fail |
+
+All four picks are 0, so by the pinned rule there is no candidate: nothing
+is judged and seeds 2501–2700 stay unspent. The routes stay off.
+
+What it shows, on 10 tuning seeds only (no verdict):
+
+- Every valence candidate failed on the home guard. P's mean is 0.10
+  (one wrong answer in 10 seeds), so "≤ 1.10 × P" allowed no extra wrong
+  answer at all; the D15 limit, by contrast, is raw +0.25 per test.
+  Upbringing sleeps fell for every candidate (25.8 → 22.4–24.7).
+- Bonding swings cry learning hard: at 1 the apprentice cried on needy
+  steps ten times as often (5.1 → 51.7) but slept once more on average; at
+  0.25 and 4 it stopped crying when needy.
+
+### Plumbing
+
+- U1: met (unit tests in `apprentice`, `routing`).
+- U3: met (`tests/routing.rs`).
+- U2: golden hashes unchanged; the `gate --judge` main-vs-branch diff runs
+  on GitHub via the judge label (pending).
