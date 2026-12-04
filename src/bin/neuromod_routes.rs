@@ -515,7 +515,15 @@ mod tests {
     fn pick_takes_the_best_within_guards_ties_to_smaller() {
         let values = [0.0, 0.25, 1.0, 4.0];
         // Lower is better; 4.0 is best but fails its guard; 0.25 and 1.0 tie.
-        assert_eq!(pick(&values, &[10.0, 8.0, 8.0, 1.0], &[true, true, true, false], true), 0.25);
+        assert_eq!(
+            pick(
+                &values,
+                &[10.0, 8.0, 8.0, 1.0],
+                &[true, true, true, false],
+                true
+            ),
+            0.25
+        );
         // Nothing beats P.
         assert_eq!(pick(&values, &[1.0, 2.0, 3.0, 4.0], &[true; 4], true), 0.0);
         // Higher is better.
