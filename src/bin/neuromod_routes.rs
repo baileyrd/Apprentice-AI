@@ -50,20 +50,7 @@ const HOME_LIMIT: f64 = 0.25;
 
 /// The tuned candidate M, from the second tuning run (seeds 111–120, D80;
 /// judge run 47410274524), set before judging.
-const TUNED: Modulation = Modulation {
-    valence: Sensitivity {
-        reward: 0.0,
-        alarm: 1.0,
-        bonding: 0.0,
-        stress: 0.25,
-    },
-    cry: Sensitivity {
-        reward: 0.0,
-        alarm: 0.0,
-        bonding: 0.0,
-        stress: 0.0,
-    },
-};
+const TUNED: Modulation = Modulation::TUNED;
 
 /// Which of the four tuned sensitivities.
 #[derive(Debug, Clone, Copy)]

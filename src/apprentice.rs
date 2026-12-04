@@ -118,7 +118,7 @@ pub struct Drives {
     /// default, 1/128, was judged in docs/revisit.
     pub revisit: f64,
     /// How the broadcast signals gate its learning (docs/neuromod-routes);
-    /// `None`, the default, learns at the plain rate.
+    /// `None` learns at the plain rate. Default [`Modulation::TUNED`] (D82).
     pub modulation: Option<Modulation>,
 }
 
@@ -133,6 +133,25 @@ pub struct Modulation {
     pub cry: Sensitivity,
 }
 
+impl Modulation {
+    /// The judged setting (D81, on by default per D82): valence hears
+    /// alarm 1.0 and stress 0.25; cry worth is unmodulated.
+    pub const TUNED: Modulation = Modulation {
+        valence: Sensitivity {
+            reward: 0.0,
+            alarm: 1.0,
+            bonding: 0.0,
+            stress: 0.25,
+        },
+        cry: Sensitivity {
+            reward: 0.0,
+            alarm: 0.0,
+            bonding: 0.0,
+            stress: 0.0,
+        },
+    };
+}
+
 impl Default for Drives {
     fn default() -> Self {
         Self {
@@ -145,7 +164,7 @@ impl Default for Drives {
             scale: 25.0,
             optimism: 25.0,
             revisit: 1.0 / 128.0,
-            modulation: None,
+            modulation: Some(Modulation::TUNED),
         }
     }
 }
@@ -795,9 +814,11 @@ mod tests {
         obs([Cell::Empty; VIEW * VIEW], energy)
     }
 
+    /// A plain apprentice: these tests pin learning at the plain rate.
     fn apprentice(curiosity: f64) -> Apprentice {
         let drives = Drives {
             curiosity,
+            modulation: None,
             ..Drives::default()
         };
         Apprentice::new(drives, Rates::default(), 0)
@@ -1287,16 +1308,26 @@ mod tests {
         m.neuromod.set(loud());
         assert_eq!(m.gain(Route::Gain, pick), 1.0 + 4.0 * 0.5 + 4.0 * 0.5);
         for table in [
-            Table::today(),
             Table::today()
-                .with(Route::Gain)
-                .asleep(crate::routing::Region::Neuromod),
+                .without(Route::Gain)
+                .without(Route::GainToCry),
+            Table::today().asleep(crate::routing::Region::Neuromod),
         ] {
             let mut cut = modulated(strong()).routed(table);
             cut.neuromod.set(loud());
             assert_eq!(cut.gain(Route::Gain, pick), 1.0, "{table:?}");
             assert_eq!(cut.gain(Route::GainToCry, |m| m.cry), 1.0, "{table:?}");
         }
+    }
+
+    #[test]
+    fn the_default_is_the_tuned_modulation() {
+        assert_eq!(Drives::default().modulation, Some(Modulation::TUNED));
+        let mut a = Apprentice::new(Drives::default(), Rates::default(), 0);
+        a.neuromod.set(loud());
+        // 1 + 1·0.5 (alarm) + 0.25·0.5 (stress); cry worth unmodulated.
+        assert_eq!(a.gain(Route::Gain, |m| m.valence), 1.625);
+        assert_eq!(a.gain(Route::GainToCry, |m| m.cry), 1.0);
     }
 
     #[test]

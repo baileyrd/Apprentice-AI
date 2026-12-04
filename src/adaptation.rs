@@ -341,9 +341,11 @@ mod tests {
             ..Setup::for_change(Change::Food)
         };
         // Without revisit: a patrolling apprentice sees the food go at once,
-        // so this world holds no stale beliefs to measure.
+        // so this world holds no stale beliefs to measure. Plain rate too:
+        // seed 5 was picked for the plain apprentice's beliefs (D83).
         let drives = Drives {
             revisit: 0.0,
+            modulation: None,
             ..Drives::default()
         };
         let mut curious = Apprentice::new(drives, Rates::default(), 5);

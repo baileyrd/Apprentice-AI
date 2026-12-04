@@ -34,14 +34,19 @@ world's side of the `Agent` port (`Observation`, `Outcome`, `Needs`, `Said`).
 | 17 | Prefrontal | Neuromod | reward (forecast error) | `feel`: `neuromod.outcome` |
 | 18 | Prefrontal | Caregiver | reward, to credit cries | `feel`: `crier.learn` |
 | 19 | Caregiver (outside) | Neuromod | tended | `tended`: `neuromod.bond()` |
+| 20 | Neuromod | Prefrontal | the signals, as a gain on valence learning | `feel`: `gain(Route::Gain)` |
+| 21 | Neuromod | Caregiver | the signals, as a gain on cry-worth learning | `broadcast`: `gain(Route::GainToCry)` |
+
+Routes 20 and 21 came with docs/neuromod-routes (D76) and joined
+`Table::today()` when the gain went on by default (D82, D83).
 
 Hippocampus sits inside the model (`memory.rs` behind `WorldModel`), so its
 routes to Sensory are internal to `M` today and stay so in a first cut.
 
 Two facts the table makes visible:
 
-- **Neuromod sends nothing.** Four signals are computed and no route carries
-  them to a learner (docs/neuromod: "no learner reads them yet").
+- **Neuromod sent nothing** when this table was first drawn. Routes 20 and
+  21 now carry the signals to two learners (docs/neuromod-routes).
 - **Staging and the fast learner are not in this brain.** Staged waking
   (`staging.rs`) runs in the facing world with Sight and Memory; the
   mushroom learner (`mushroom.rs`) runs standalone (Q17). Nothing in the grid
@@ -52,7 +57,7 @@ Two facts the table makes visible:
 - `src/routing.rs`: `Region` (the brain names above), `Route` (one variant
   per row above; `Route::ends` gives its two regions) and `Table` (two bit
   sets: routes listed, regions awake). A route carries when it is listed
-  and both its ends are awake. `Table::today()` lists all 19, all awake;
+  and both its ends are awake. `Table::today()` lists all 21 (19 at first), all awake;
   `without(route)` and `asleep(region)` build the rest.
 - `Apprentice::routed(table)` puts an apprentice behind a table. Without
   one (the default) every route carries, so today's code path is untouched.
@@ -82,6 +87,7 @@ Two facts the table makes visible:
 | 16 Felt | nothing learned from the outcome; no reward sent |
 | 17 Reward, 18 RewardToCry | the signals / the cries get no reward |
 | 19 Tended | no bonding pulse |
+| 20 Gain, 21 GainToCry | that learner learns at the plain rate (gain 1) |
 
 ## Later cards under D74 (not this one)
 
@@ -92,7 +98,8 @@ Each off by default, in its own PR, with its own pinned marks (D75):
 - **Mushroom learner as a region**: needs a cue percept the grid lacks
   (Q17, D62).
 - **Neuromod to learners** (docs/neuromod-routes, D76–D78): routes that carry the four signals into a
-  learner's gain (docs/neuromod's shared rule). Today none does.
+  learner's gain (docs/neuromod's shared rule). Built (PR #66) and on by
+  default (D82).
 
 ## Marks (pinned before any judged run)
 
