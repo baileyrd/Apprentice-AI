@@ -217,5 +217,6 @@ Seeds 2501–2700 are now spent; next fresh 2701+.
 
 - U1: met (unit tests in `apprentice`, `routing`).
 - U3: met (`tests/routing.rs`).
-- U2: golden hashes unchanged; the `gate --judge` main-vs-branch diff runs
-  on GitHub via the judge label (pending).
+- U2: met. Golden hashes unchanged; `gate --judge` on main 7b924c9 and on
+  051499f printed the same stdout and wrote identical files (judge workflow
+  run 47409907643, "U2 met").
