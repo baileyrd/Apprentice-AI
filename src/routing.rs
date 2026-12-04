@@ -68,11 +68,11 @@ pub enum Route {
     RewardToCry,
     /// 19. A caregiver tended to it.
     Tended,
-    /// 20. The broadcast signals, as a gain on learning valence
+    /// Route 20: the broadcast signals, as a gain on learning valence
     /// (docs/neuromod-routes). Not in [`Table::today`].
     Gain,
-    /// 21. The broadcast signals, as a gain on learning cry worth. Not in
-    /// [`Table::today`].
+    /// Route 21: the broadcast signals, as a gain on learning cry worth.
+    /// Not in [`Table::today`].
     GainToCry,
 }
 

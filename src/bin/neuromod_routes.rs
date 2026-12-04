@@ -14,7 +14,7 @@ use std::thread;
 use apprentice::apprentice::{Apprentice, CryDrive, Drives, Modulation};
 use apprentice::caregiver::{self, Arm, Report};
 use apprentice::judge::{Interval, Verdict, seed_list};
-use apprentice::life::{BUSH_STEPS, Life, Setting, bushes, lives_under};
+use apprentice::life::{BUSH_STEPS, Life, Measure, Setting, bushes, lives_under};
 use apprentice::memory::{Memory, Recall};
 use apprentice::model::Rates;
 use apprentice::neuromod::Sensitivity;
@@ -29,6 +29,9 @@ the plain apprentice once, prints each mark's verdict and writes
 DIR/neuromod_routes.csv (default DIR: runs/neuromod-routes).";
 
 type Error = Box<dyn std::error::Error>;
+
+/// A named per-seed measure of a caregiver life.
+type CareMeasure = (&'static str, fn(&Report) -> f64);
 
 /// Sensitivities tried for each signal (D77).
 const GRID: [f64; 3] = [0.25, 1.0, 4.0];
@@ -331,7 +334,7 @@ fn judge(seeds: &[u64], m: Modulation, out: &PathBuf) -> Result<(), Error> {
         down10,
     )?;
     println!("2. each at most +10%:");
-    let guards: [(&str, fn(&Life) -> f64); 4] = [
+    let guards: [Measure; 4] = [
         ("   bush upbringing sleeps", |l| {
             f64::from(l.raised_sleeps(false))
         }),
@@ -373,7 +376,7 @@ fn judge(seeds: &[u64], m: Modulation, out: &PathBuf) -> Result<(), Error> {
     )?;
 
     println!("Reported only, M vs P:");
-    let shared: [(&str, fn(&Life) -> f64); 4] = [
+    let shared: [Measure; 4] = [
         ("bush meals", |l| f64::from(l.bush.meals)),
         ("barren false hopes", |l| f64::from(l.barren.hopes)),
         ("home-test wrong (300 steps)", |l| f64::from(l.home.1)),
@@ -383,7 +386,7 @@ fn judge(seeds: &[u64], m: Modulation, out: &PathBuf) -> Result<(), Error> {
         let (c, raw) = paired(&life(0, f), &life(1, f))?;
         println!("  {name}: {}", shown(&c, &raw));
     }
-    let caring: [(&str, fn(&Report) -> f64); 4] = [
+    let caring: [CareMeasure; 4] = [
         ("whole-life cries", |r| f64::from(r.life_cries)),
         ("meals from the caregiver", |r| f64::from(r.fed)),
         ("bits", |r| r.bits),

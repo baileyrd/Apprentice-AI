@@ -1317,7 +1317,7 @@ mod tests {
         m.pending = Some((Tried::Eat(kind(Cell::Food)), 40.0, ORIGIN));
         m.feel(&felt(64));
         // Forecast 25, felt 24, rate 0.2, gain 5.
-        assert_eq!(m.valence.eat[kind(Cell::Food)], 25.0 + 0.2 * 5.0 * -1.0);
+        assert_eq!(m.valence.eat[kind(Cell::Food)], 25.0 - 0.2 * 5.0);
 
         let negative = Sensitivity {
             alarm: -10.0,
