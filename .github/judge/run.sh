@@ -12,9 +12,11 @@ git worktree add -q ../main FETCH_HEAD
 cargo build --release --bin gate
 mkdir -p runs/main runs/branch
 ../main/target/release/gate --judge --out runs/main > runs/main.txt &
+main=$!
 ./target/release/gate --judge --out runs/branch > runs/branch.txt &
-wait %1
-wait %2
+branch=$!
+wait "$main"
+wait "$branch"
 diff runs/main.txt runs/branch.txt
 diff -r runs/main runs/branch
 echo "mark 2 met: stdout and every output file identical to main ($(git -C ../main rev-parse --short HEAD))"
