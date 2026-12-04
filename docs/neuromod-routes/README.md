@@ -1,0 +1,99 @@
+# Neuromod routes: the broadcast signals reach two learners
+
+Step of D74 (Nano's pick, 2026-12-04: "Neuromod routes"), designed in
+D76–D78. The four signals of docs/neuromod have been computed every step
+and read by nothing. This card routes them into two learners of the grid
+apprentice as a learning-rate gain (the shared rule's `gain`, D47). Off by
+default (D1, D20); local only (D2).
+
+## What hears what (D76)
+
+| Learner | Update | Hears | Route (docs/routing) |
+|---|---|---|---|
+| Valence (`Apprentice::feel`) | `slot += rate × gain × reward` | alarm, stress | 20 `Gain`, Neuromod → Prefrontal |
+| Cry worth (`Crier::learn`) | `neuromod::learn(worth, rate, gain, −reward, trace)` | bonding, stress | 21 `GainToCry`, Neuromod → Caregiver |
+
+- **Reward is not a gain.** Its sensitivity is 0 on both: reward is already
+  each learner's learning signal (routes 17, 18). As a gain it would
+  multiply its own error and could flip the update's sign.
+- **Gain** = `Signals::gain(&Sensitivity)`, floored at 0 at the call site
+  (`Signals::gain` itself is unchanged, so e-prop stays byte-identical).
+- **When it is read:** `Signals` as they stand when the update runs: after
+  this step's `sense`, before this outcome's reward is sent. So alarm is
+  this step's surprise above its usual level, stress this step's slow
+  hunger trace, bonding the caregiver's pulse as it has faded so far.
+- **Switch:** `Drives::modulation: Option<Modulation>`, `None` by default
+  (gain a literal 1.0, today's path). Routes 20 and 21 are new and not in
+  `Table::today()`, which stays today's brain (D75 mark 3). Not carried, or
+  Neuromod asleep: gain 1.0.
+- Stress as a learning gain is not one of Nano's stated roles for it (he
+  said stress escalates the cry); tuning may pick 0 (Q19).
+- Later under D74: lexicon, volatility and world model gains.
+
+## Marks (pinned before any run; D76–D78)
+
+Candidate M = `Drives::modulation: Some(Modulation { valence, cry })` with
+the tuned sensitivities; P = `modulation: None` (today's default).
+
+### Tuning (spent seeds 101–110, before judging)
+
+One signal at a time, the others 0, each from {0, 0.25, 1, 4}:
+
+- valence alarm, valence stress (shared life, `life::lives_under`): the
+  value with the lowest mean bush test sleeps among those whose mean bush
+  upbringing sleeps and mean `home_wrong_100` are each ≤ 1.10 × P's.
+- cry bonding, cry stress (caregiver life, attentive arm, urge 0.5, 4,000
+  bush steps): the value with the highest mean last-quarter needy-step cry
+  count among those whose mean (sleeps + 1) is ≤ 1.10 × P's.
+- Ties go to the smaller value. M = the four picks together; smoke on
+  101–102. If all four picks are 0 there is no candidate: nothing is
+  judged, no fresh seeds are spent, and the result is written up.
+
+### Plumbing (spent seeds, no verdict)
+
+- U1. Unit tests: with `Gain`/`GainToCry` not carried, or Neuromod asleep,
+  the gain is exactly 1.0; with signals silent the update is the plain one,
+  bit for bit; the gain is never below 0.
+- U2. `modulation: None`: byte-identical to main (golden hashes;
+  `gate --judge` on 1–100, 111–210 as docs/routing mark 2; caregiver bin on
+  101–102).
+- U3. `Some` with every sensitivity 0, and `Some(M)` behind
+  `Table::today()`: byte-identical too.
+
+### Judged (once, 200 fresh seeds 2501–2700, both lives on the same seeds)
+
+M vs P paired per seed, D12: ratio (x+1)/(b+1), geometric mean, 90%
+interval, raw differences beside %; verdicts by `Interval::at_most` /
+`at_least`.
+
+Shared life:
+
+1. Headline: bush test sleeps, typical change ≤ −10% (D24).
+2. Each ≤ +10%: bush upbringing sleeps, barren test sleeps, barren
+   upbringing sleeps, home-test wrong at 100 steps.
+3. D15 hard limit: raw paired `home_wrong_100` (wrong answers per home
+   test) M − P, upper end of 90% ≤ +0.25.
+
+Caregiver life (attentive arm, urge 0.5):
+
+4. Headline: last-quarter needy-step cry count, typical change ≥ +10%.
+5. Last-quarter sleeps ≤ +10%.
+
+Reported only: meals, barren false hopes (D23), home at 300 steps,
+whole-life cries, wait for help, bits, energy, the ignoring arm M vs P,
+mean gain per learner.
+
+### Reading
+
+- 2, 3 and 5 all met, and 1 or 4 met → recommend M on by default, in its
+  own PR with Nano's OK (D1), naming which headline was met.
+- 3 missed → stays off (D15 is a hard limit, D69).
+- Any other guard missed → stays off; offer Nano keep-off-as-experiment or
+  delete (own PR, D1).
+- No headline met and nothing missed → stays off as an experiment setting,
+  reported plainly.
+- The run flips and deletes nothing. Any re-run needs fresh seeds (2701+)
+  and Nano's OK.
+
+Bin: `src/bin/neuromod_routes.rs`, tuning by default;
+`cargo run --release --bin neuromod_routes -- --judge --range 2501-2700`.

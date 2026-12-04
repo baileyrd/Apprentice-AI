@@ -91,7 +91,7 @@ Each off by default, in its own PR, with its own pinned marks (D75):
   `asleep` comes from the wake rule (docs/staging), not by hand.
 - **Mushroom learner as a region**: needs a cue percept the grid lacks
   (Q17, D62).
-- **Neuromod to learners**: routes that carry the four signals into a
+- **Neuromod to learners** (docs/neuromod-routes, D76–D78): routes that carry the four signals into a
   learner's gain (docs/neuromod's shared rule). Today none does.
 
 ## Marks (pinned before any judged run)
