@@ -68,11 +68,43 @@ pub enum Route {
     RewardToCry,
     /// 19. A caregiver tended to it.
     Tended,
+    /// 20. The broadcast signals, as a gain on learning valence
+    /// (docs/neuromod-routes). Not in [`Table::today`].
+    Gain,
+    /// 21. The broadcast signals, as a gain on learning cry worth. Not in
+    /// [`Table::today`].
+    GainToCry,
 }
 
 impl Route {
     /// Every route, in docs/routing order.
-    pub const ALL: [Route; 19] = [
+    pub const ALL: [Route; 21] = [
+        Route::View,
+        Route::ForecastToVolatility,
+        Route::Hunger,
+        Route::Surprise,
+        Route::Need,
+        Route::ViewToWords,
+        Route::Word,
+        Route::WordToModel,
+        Route::Meaning,
+        Route::ForecastToPlan,
+        Route::Values,
+        Route::Needs,
+        Route::Cry,
+        Route::Slept,
+        Route::Fed,
+        Route::Felt,
+        Route::Reward,
+        Route::RewardToCry,
+        Route::Tended,
+        Route::Gain,
+        Route::GainToCry,
+    ];
+
+    /// The routes of today's brain: every route but those added after it
+    /// (docs/routing § Today's routes).
+    pub const TODAY: [Route; 19] = [
         Route::View,
         Route::ForecastToVolatility,
         Route::Hunger,
@@ -117,6 +149,8 @@ impl Route {
             Route::Reward => (Prefrontal, Neuromod),
             Route::RewardToCry => (Prefrontal, Caregiver),
             Route::Tended => (Body, Neuromod),
+            Route::Gain => (Neuromod, Prefrontal),
+            Route::GainToCry => (Neuromod, Caregiver),
         }
     }
 
@@ -141,11 +175,20 @@ pub struct Table {
 
 impl Table {
     /// Every route of today's apprentice, every region awake: behaves
-    /// exactly as no table.
+    /// exactly as no table. Routes added since ([`Route::Gain`],
+    /// [`Route::GainToCry`]) are not in it.
     pub fn today() -> Self {
         Self {
-            routes: Route::ALL.iter().fold(0, |m, r| m | r.bit()),
+            routes: Route::TODAY.iter().fold(0, |m, r| m | r.bit()),
             awake: u16::MAX,
+        }
+    }
+
+    /// The same table with `route`.
+    pub fn with(self, route: Route) -> Self {
+        Self {
+            routes: self.routes | route.bit(),
+            ..self
         }
     }
 
@@ -182,15 +225,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn today_carries_every_route() {
+    fn today_carries_todays_routes_only() {
         let t = Table::today();
-        assert!(Route::ALL.iter().all(|&r| t.carries(r)));
+        for r in Route::ALL {
+            assert_eq!(t.carries(r), Route::TODAY.contains(&r), "{r:?}");
+        }
+        assert!(t.with(Route::Gain).carries(Route::Gain));
     }
 
     #[test]
     fn a_removed_route_stops_alone() {
         let t = Table::today().without(Route::Fed);
-        for r in Route::ALL {
+        for r in Route::TODAY {
             assert_eq!(t.carries(r), r != Route::Fed, "{r:?}");
         }
     }
@@ -198,7 +244,7 @@ mod tests {
     #[test]
     fn a_sleeping_region_neither_sends_nor_receives() {
         let t = Table::today().asleep(Region::Neuromod);
-        for r in Route::ALL {
+        for r in Route::TODAY {
             let (from, to) = r.ends();
             let touches = from == Region::Neuromod || to == Region::Neuromod;
             assert_eq!(t.carries(r), !touches, "{r:?}");
@@ -213,6 +259,6 @@ mod tests {
             assert_eq!(m & r.bit(), 0, "{r:?}");
             m | r.bit()
         });
-        assert_eq!(all.count_ones(), 19);
+        assert_eq!(all.count_ones(), 21);
     }
 }

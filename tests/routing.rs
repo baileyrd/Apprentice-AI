@@ -3,13 +3,14 @@
 //! A table missing a route lives differently, so the check is not vacuous.
 
 use apprentice::agent::Agent;
-use apprentice::apprentice::{Apprentice, CryDrive, Drives};
+use apprentice::apprentice::{Apprentice, CryDrive, Drives, Modulation};
 use apprentice::caregiver::{self, Arm};
 use apprentice::episode::{After, Step, run_agent};
 use apprentice::life::{self, Learner};
 use apprentice::memory::{Memory, Recall};
 use apprentice::mentor::{Foretell, Mentor, Teaching};
 use apprentice::model::Rates;
+use apprentice::neuromod::Sensitivity;
 use apprentice::routing::{Region, Route, Table};
 use apprentice::sim::Sim;
 
@@ -17,8 +18,12 @@ use apprentice::sim::Sim;
 const SEED: u64 = 101;
 
 fn learner(table: Option<Table>) -> Learner {
+    learner_with(Drives::default(), table)
+}
+
+fn learner_with(drives: Drives, table: Option<Table>) -> Learner {
     let mind = Apprentice::with_model(
-        Drives::default(),
+        drives,
         Memory::new(Rates::default(), Recall::default()),
         SEED,
     );
@@ -50,7 +55,11 @@ fn mentored(table: Option<Table>) -> String {
 /// A crying apprentice with an attentive caregiver, 1,500 steps: every
 /// moment, the cries' learned worth and the final signals.
 fn raised(table: Option<Table>) -> String {
-    let mut mind = learner(table).crying(CryDrive::default());
+    raised_with(Drives::default(), table)
+}
+
+fn raised_with(drives: Drives, table: Option<Table>) -> String {
+    let mut mind = learner_with(drives, table).crying(CryDrive::default());
     let moments =
         caregiver::raise(&mut mind, life::bushes(), SEED, 1_500, Arm::Attentive).expect("room");
     format!("{:?}", (moments, mind.cry_worth(), mind.signals()))
@@ -82,4 +91,44 @@ fn a_missing_route_or_sleeping_region_changes_the_life() {
         };
         assert_ne!(with, without, "{table:?}");
     }
+}
+
+/// Neuromod routes (docs/neuromod-routes, D76, mark U3).
+fn modulated(m: Modulation) -> Drives {
+    Drives {
+        modulation: Some(m),
+        ..Drives::default()
+    }
+}
+
+fn strong() -> Modulation {
+    Modulation {
+        valence: Sensitivity {
+            alarm: 4.0,
+            stress: 4.0,
+            ..Sensitivity::default()
+        },
+        cry: Sensitivity {
+            bonding: 4.0,
+            stress: 4.0,
+            ..Sensitivity::default()
+        },
+    }
+}
+
+#[test]
+fn zero_sensitivities_change_nothing() {
+    let zero = modulated(Modulation::default());
+    assert_eq!(raised_with(zero, None), raised(None));
+}
+
+#[test]
+fn modulation_behind_todays_table_changes_nothing() {
+    let plain = raised(None);
+    assert_eq!(
+        raised_with(modulated(strong()), Some(Table::today())),
+        plain
+    );
+    // Not vacuous: with the gain routes carried it differs.
+    assert_ne!(raised_with(modulated(strong()), None), plain);
 }
