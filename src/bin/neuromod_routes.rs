@@ -1,7 +1,7 @@
 //! Neuromod routes (docs/neuromod-routes, D76–D78): do the broadcast
 //! signals, as a gain on learning valence and cry worth, help?
 //!
-//! Tuning (default): seeds 101–110, one sensitivity at a time from
+//! Tuning (default): seeds 111–120 (D80), one sensitivity at a time from
 //! {0, 0.25, 1, 4}, picked by the rule pinned in the doc. Judging
 //! (`--judge --range LIST`): the tuned candidate M against the plain
 //! apprentice P, paired per seed, on the shared life and the caregiver life.
@@ -22,7 +22,7 @@ use apprentice::neuromod::Sensitivity;
 const USAGE: &str = "\
 usage: neuromod_routes [--judge --range LIST] [--out DIR]
 
-Without --judge: tunes on seeds 101-110 (docs/neuromod-routes § Tuning) and
+Without --judge: tunes on seeds 111-120 (D80) (docs/neuromod-routes § Tuning) and
 prints each candidate's means and the four picks. With --judge --range LIST
 (e.g. 2501-2700): judges the tuned candidate (TUNED in this file) against
 the plain apprentice once, prints each mark's verdict and writes
@@ -37,6 +37,11 @@ type CareMeasure = (&'static str, fn(&Report) -> f64);
 const GRID: [f64; 3] = [0.25, 1.0, 4.0];
 /// A tuning guard: at most this times P's mean.
 const GUARD: f64 = 1.10;
+/// The valence home guard: at most this many more wrong answers per home
+/// test than P, on average (D80, D15's scale).
+const HOME_GUARD: f64 = 0.25;
+/// Tuning seeds (D80; the first run used 101–110 and found no candidate).
+const TUNING: std::ops::RangeInclusive<u64> = 111..=120;
 /// The cry's innate urge in the caregiver life (D57).
 const URGE: f64 = 0.5;
 /// Raw paired difference in home-test wrong answers the upper 90% bound
@@ -178,7 +183,7 @@ fn columns(k: usize) -> Vec<usize> {
 }
 
 fn tune() -> Result<Modulation, Error> {
-    let seeds: Vec<u64> = (101..=110).collect();
+    let seeds: Vec<u64> = TUNING.collect();
     let values: Vec<f64> = std::iter::once(0.0).chain(GRID).collect();
     let mut m = Modulation::default();
 
@@ -194,7 +199,7 @@ fn tune() -> Result<Modulation, Error> {
     let raised = |l: &Life| f64::from(l.raised_sleeps(false));
     let home = |l: &Life| f64::from(l.home.0);
     println!(
-        "shared life, seeds 101-110: means of bush test sleeps, bush upbringing sleeps, home wrong (100)"
+        "shared life, seeds {TUNING:?}: means of bush test sleeps, bush upbringing sleeps, home wrong (100)"
     );
     for (k, knob) in knobs.iter().enumerate() {
         let idx = columns(k);
@@ -202,7 +207,8 @@ fn tune() -> Result<Modulation, Error> {
         let ok: Vec<bool> = idx
             .iter()
             .map(|&i| {
-                col(i, raised) <= GUARD * col(0, raised) && col(i, home) <= GUARD * col(0, home)
+                col(i, raised) <= GUARD * col(0, raised)
+                    && col(i, home) <= col(0, home) + HOME_GUARD
             })
             .collect();
         for (j, &i) in idx.iter().enumerate() {
@@ -229,7 +235,7 @@ fn tune() -> Result<Modulation, Error> {
     let reports = raise_all(&seeds, &ms, Arm::Attentive)?;
     let col = |i: usize, f: fn(&Report) -> f64| mean(reports.iter().map(|r| f(&r[i])));
     let sleeps = |r: &Report| f64::from(r.sleeps) + 1.0;
-    println!("caregiver life (attentive), seeds 101-110: means of needy-step cries, sleeps + 1");
+    println!("caregiver life (attentive), seeds {TUNING:?}: means of needy-step cries, sleeps + 1");
     for (k, knob) in knobs.iter().enumerate() {
         let idx = columns(k);
         let score: Vec<f64> = idx.iter().map(|&i| col(i, needy_cries)).collect();
