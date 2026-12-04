@@ -35,6 +35,7 @@ pub mod relearn;
 pub mod report;
 pub mod retention;
 pub mod rng;
+pub mod routing;
 pub mod sim;
 pub mod staging;
 pub mod world;

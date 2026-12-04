@@ -30,6 +30,7 @@ use crate::caregiver::CRIES;
 use crate::model::{Belief, KINDS, PredictiveCoding, Rates, WorldModel, error, kind, one_hot};
 use crate::neuromod::{Neuromod, Signals, learn};
 use crate::rng::Rng;
+use crate::routing::{Route, Table};
 use crate::sim::Outcome;
 use crate::world::{Cell, Dir, Pos};
 
@@ -252,6 +253,9 @@ pub struct Apprentice<M = PredictiveCoding> {
     neuromod: Neuromod,
     /// Its cry, if it can cry; `None` everywhere but the caregiver harness.
     crier: Option<Crier>,
+    /// Which routes between regions carry (docs/routing); `None`, the
+    /// default, carries every route.
+    table: Option<Table>,
 }
 
 /// Meaning of a word on its first check, before what was seen is learned.
@@ -282,6 +286,7 @@ impl<M: WorldModel> Apprentice<M> {
             goal: None,
             neuromod: Neuromod::new(),
             crier: None,
+            table: None,
         }
     }
 
@@ -304,6 +309,28 @@ impl<M: WorldModel> Apprentice<M> {
     pub fn crying(mut self, drive: CryDrive) -> Self {
         self.crier = Some(Crier::new(drive));
         self
+    }
+
+    /// The same apprentice, its regions talking only through `table`
+    /// (docs/routing).
+    pub fn routed(mut self, table: Table) -> Self {
+        self.table = Some(table);
+        self
+    }
+
+    /// Whether `route` carries; every route does without a table.
+    fn carries(&self, route: Route) -> bool {
+        self.table.is_none_or(|t| t.carries(route))
+    }
+
+    /// The model's forecast at `at` sent along `route`, or no knowledge
+    /// (uniform) if the route does not carry.
+    fn forecast(&self, route: Route, at: Pos) -> Belief {
+        if self.carries(route) {
+            self.model.predict(at)
+        } else {
+            UNIFORM
+        }
     }
 
     /// Learned worth of each cry variant; empty if it cannot cry.
@@ -367,7 +394,7 @@ impl<M: WorldModel> Apprentice<M> {
             // Only squares coming back into view: one that never left it
             // says nothing about how fast an unwatched world changes.
             let away = self.last_seen.get(&at).map_or(0, |&last| self.t - last);
-            if away > 1 {
+            if away > 1 && self.carries(Route::ForecastToVolatility) {
                 let rate = error(&self.model.predict(at), sensed) / away as f64;
                 self.volatility += self.drives.vigilance * (rate - self.volatility);
             }
@@ -376,12 +403,15 @@ impl<M: WorldModel> Apprentice<M> {
     }
 
     fn hunger(&self, energy: u32) -> f64 {
+        if !self.carries(Route::Hunger) {
+            return 0.0;
+        }
         ((self.drives.setpoint - f64::from(energy)) / self.drives.setpoint).clamp(0.0, 1.0)
     }
 
     /// How much there is to learn by looking at `at`.
     fn novelty(&self, at: Pos) -> f64 {
-        let b = self.model.predict(at);
+        let b = self.forecast(Route::ForecastToPlan, at);
         let unsure = 1.0 - b.iter().map(|p| p * p).sum::<f64>();
         let stale = match self.last_seen.get(&at) {
             Some(&last) => {
@@ -410,9 +440,10 @@ impl<M: WorldModel> Apprentice<M> {
     }
 
     fn utility(&self, at: Pos, hunger: f64) -> f64 {
-        let b = self.model.predict(at);
+        let b = self.forecast(Route::ForecastToPlan, at);
         let mut food = self.food(&b);
-        if let Some(meaning) = self.told.get(&at).and_then(|&w| self.meaning(w)) {
+        let told = self.told.get(&at).and_then(|&w| self.meaning(w));
+        if let Some(meaning) = told.filter(|_| self.carries(Route::Meaning)) {
             food += self.food(&meaning);
         }
         hunger * food / self.drives.scale + self.drives.curiosity * self.novelty(at)
@@ -430,7 +461,7 @@ impl<M: WorldModel> Apprentice<M> {
                 continue;
             }
             let at = obs.offset.step(dir);
-            let cost = self.toll(&self.model.predict(at)) / d.scale;
+            let cost = self.toll(&self.forecast(Route::ForecastToPlan, at)) / d.scale;
             heap.push(Node {
                 cost,
                 steps: 1,
@@ -452,7 +483,7 @@ impl<M: WorldModel> Apprentice<M> {
             }
             for dir in Dir::ALL {
                 let at = n.at.step(dir);
-                let b = self.model.predict(at);
+                let b = self.forecast(Route::ForecastToPlan, at);
                 if done.contains(&at) || b[kind(Cell::Wall)] > 0.5 {
                     continue;
                 }
@@ -468,26 +499,52 @@ impl<M: WorldModel> Apprentice<M> {
         best
     }
 
+    /// Sends the reward for `tried` to the broadcast signals and to the cry.
+    fn broadcast(&mut self, tried: Tried, reward: f64, rate: f64) {
+        if self.carries(Route::Reward) {
+            self.neuromod.outcome(reward);
+        }
+        if !self.carries(Route::RewardToCry) {
+            return;
+        }
+        if let Some(c) = &mut self.crier {
+            c.learn(tried, reward, rate);
+        }
+    }
+
     fn choose(&mut self, obs: &Observation) -> (Action, Tried) {
         let d = self.drives;
         let hunger = self.hunger(obs.energy);
         let here = kind(obs.here());
         let eat = self.valence.eat[here];
         let eat_value = if eat > 0.0 { hunger * eat } else { eat } / d.scale;
-        let plans = self.plan(obs, hunger);
+        // Without learned values the planner has nothing to weigh: every
+        // option but a cry is worth 0 (docs/routing).
+        let valued = self.carries(Route::Values);
+        let plans = if valued {
+            self.plan(obs, hunger)
+        } else {
+            [None; 4]
+        };
+        let worth = |v: f64| if valued { v } else { 0.0 };
         let mut options = vec![
-            (Action::Rest, Tried::Rest, self.valence.rest / d.scale, None),
-            (Action::Eat, Tried::Eat(here), eat_value, None),
+            (
+                Action::Rest,
+                Tried::Rest,
+                worth(self.valence.rest / d.scale),
+                None,
+            ),
+            (Action::Eat, Tried::Eat(here), worth(eat_value), None),
         ];
         for (i, dir) in Dir::ALL.into_iter().enumerate() {
             let target = kind(obs.toward(dir));
             let (value, goal) = match plans[i] {
                 Some((v, at)) => (v, Some(at)),
-                None => (self.valence.enter[target] / d.scale, None),
+                None => (worth(self.valence.enter[target] / d.scale), None),
             };
             options.push((Action::Move(dir), Tried::Enter(target), value, goal));
         }
-        if let Some(c) = &self.crier {
+        if let Some(c) = self.crier.as_ref().filter(|_| self.carries(Route::Cry)) {
             let pull = c.drive.urge * c.now.loudness();
             for v in 0..CRIES {
                 let value = pull + c.worth[usize::from(v)] / d.scale;
@@ -510,9 +567,25 @@ impl<M: WorldModel> Agent for Apprentice<M> {
     fn act(&mut self, obs: &Observation) -> Action {
         self.t += 1;
         self.learn_volatility(obs);
-        self.surprise = self.model.observe(obs);
-        self.neuromod.sense(self.surprise, self.hunger(obs.energy));
-        self.check_told(obs);
+        self.surprise = if self.carries(Route::View) {
+            self.model.observe(obs)
+        } else {
+            0.0
+        };
+        let surprise = if self.carries(Route::Surprise) {
+            self.surprise
+        } else {
+            0.0
+        };
+        let need = if self.carries(Route::Need) {
+            self.hunger(obs.energy)
+        } else {
+            0.0
+        };
+        self.neuromod.sense(surprise, need);
+        if self.carries(Route::ViewToWords) {
+            self.check_told(obs);
+        }
         if let Some(c) = &mut self.crier {
             c.before = c.now;
         }
@@ -522,7 +595,7 @@ impl<M: WorldModel> Agent for Apprentice<M> {
     }
 
     fn feel(&mut self, outcome: &Outcome) {
-        if outcome.slept {
+        if outcome.slept && self.carries(Route::Slept) {
             self.model.sleep();
         }
         let Some((tried, before, at)) = self.pending.take() else {
@@ -532,8 +605,11 @@ impl<M: WorldModel> Agent for Apprentice<M> {
             return; // the energy reset says nothing about the action
         }
         let mut felt = f64::from(outcome.energy) - before;
-        if matches!(tried, Tried::Eat(_)) && felt > 0.0 {
+        if matches!(tried, Tried::Eat(_)) && felt > 0.0 && self.carries(Route::Fed) {
             self.model.fed(at);
+        }
+        if !self.carries(Route::Felt) {
+            return; // nothing felt, nothing learned
         }
         if let Some(c) = &self.crier {
             felt += c.relief();
@@ -546,36 +622,39 @@ impl<M: WorldModel> Agent for Apprentice<M> {
             // A cry is forecast like a rest, and teaches only the cry.
             Tried::Cry(_) => {
                 let reward = felt - self.valence.rest;
-                self.neuromod.outcome(reward);
-                if let Some(c) = &mut self.crier {
-                    c.learn(tried, reward, rate);
-                }
+                self.broadcast(tried, reward, rate);
                 return;
             }
         };
         let reward = felt - *slot;
-        self.neuromod.outcome(reward);
         *slot += rate * reward;
-        if let Some(c) = &mut self.crier {
-            c.learn(tried, reward, rate);
-        }
+        self.broadcast(tried, reward, rate);
     }
 
     fn sense(&mut self, needs: Needs) {
+        if !self.carries(Route::Needs) {
+            return;
+        }
         if let Some(c) = &mut self.crier {
             c.now = needs;
         }
     }
 
     fn tended(&mut self) {
-        self.neuromod.bond();
+        if self.carries(Route::Tended) {
+            self.neuromod.bond();
+        }
     }
 
     /// A mentor says `said` about the square at `at` (relative to the wake
     /// square).
     fn hear(&mut self, at: Pos, said: Said) {
-        self.told.insert(at, said.word);
-        self.model.hear(at, said);
+        if self.carries(Route::Word) {
+            self.told.insert(at, said.word);
+        }
+        if self.carries(Route::WordToModel) {
+            self.model.hear(at, said);
+        }
     }
 
     /// The map it is using names the world it thinks it is in.
@@ -1014,5 +1093,94 @@ mod tests {
         assert_eq!(w.act(&obs(view, 50)), Action::Eat);
         assert!(w.surprise() > 0.0);
         assert_eq!(w.believes(ORIGIN), Some(Cell::Food));
+    }
+
+    // Routing (docs/routing, D74, mark 1): a route that does not carry
+    // delivers nothing; a sleeping region neither sends nor receives.
+
+    use crate::routing::Region;
+
+    fn routed(table: Table) -> Apprentice {
+        taught(0.0).routed(table)
+    }
+
+    fn eat_food(a: &mut Apprentice) {
+        a.pending = Some((Tried::Eat(kind(Cell::Food)), 40.0, ORIGIN));
+        a.feel(&felt(70));
+    }
+
+    #[test]
+    fn uncarried_reads_are_neutral() {
+        let a = routed(Table::today().without(Route::Hunger));
+        assert_eq!(a.hunger(0), 0.0);
+        let mut a = routed(Table::today().without(Route::View));
+        a.act(&obs([Cell::Food; VIEW * VIEW], 50));
+        assert_eq!(a.surprise, 0.0);
+        let mut a = routed(Table::today().without(Route::Surprise));
+        a.act(&obs([Cell::Food; VIEW * VIEW], 50));
+        assert!(a.surprise > 0.0);
+        assert_eq!(a.signals().alarm, 0.0);
+        let mut a = routed(Table::today().without(Route::Need));
+        a.act(&open(5));
+        assert_eq!(a.signals().stress, 0.0);
+        let a = routed(Table::today().without(Route::ForecastToPlan));
+        assert_eq!(a.forecast(Route::ForecastToPlan, ORIGIN), UNIFORM);
+    }
+
+    #[test]
+    fn uncarried_updates_change_nothing() {
+        let mut a = routed(Table::today().without(Route::Felt));
+        let before = a.valence.eat;
+        eat_food(&mut a);
+        assert_eq!(a.valence.eat, before);
+        assert_eq!(a.signals().reward, 0.0);
+
+        let mut a = routed(Table::today().without(Route::Reward));
+        eat_food(&mut a);
+        assert_ne!(a.valence.eat, taught(0.0).valence.eat);
+        assert_eq!(a.signals().reward, 0.0);
+
+        let mut a = routed(Table::today().without(Route::Tended));
+        a.tended();
+        assert_eq!(a.signals().bonding, 0.0);
+
+        let mut a = routed(Table::today().without(Route::Word));
+        let said = Said {
+            voice: crate::body::Voice(0),
+            word: Word(1),
+        };
+        a.hear(ORIGIN, said);
+        assert!(a.told.is_empty());
+
+        let mut a = routed(Table::today().without(Route::Needs)).crying(CryDrive::default());
+        let needs = Needs {
+            hunger: 1.0,
+            discomfort: 1.0,
+            distress: 1.0,
+        };
+        a.sense(needs);
+        assert_eq!(a.crier.as_ref().map(|c| c.now), Some(Needs::default()));
+    }
+
+    #[test]
+    fn a_sleeping_region_hears_nothing() {
+        let mut a = routed(Table::today().asleep(Region::Neuromod));
+        for energy in [5, 4, 3] {
+            a.act(&obs([Cell::Food; VIEW * VIEW], energy));
+            eat_food(&mut a);
+            a.tended();
+        }
+        assert_eq!(a.signals(), Signals::default());
+    }
+
+    #[test]
+    fn without_values_the_planner_has_no_goal() {
+        let starving_on_food = obs([Cell::Food; VIEW * VIEW], 5);
+        let mut cut = routed(Table::today().without(Route::Values));
+        cut.choose(&starving_on_food);
+        assert_eq!(cut.goal, None);
+        let mut plain = taught(0.0);
+        let (_, tried) = plain.choose(&starving_on_food);
+        assert_eq!(tried, Tried::Eat(kind(Cell::Food)));
     }
 }
