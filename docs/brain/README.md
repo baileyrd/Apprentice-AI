@@ -22,7 +22,7 @@ role in the engine, not claims that the apprentice feels anything.
 | Heading ring | innate compass (D27) | `facing.rs` ring | none; stays built in |
 | Prefrontal | plans, drives | `Drives`, `apprentice.rs:95` | none |
 | Language region | words attach to learned concepts | `mentor.rs` words, `Said`/`Voice` (`body.rs`) | frozen LLM behind `Agent` (`agent.rs`, `plug.rs`) |
-| White matter, thalamus | wiring and gating between regions | the `Agent` port and `Memory` gate | one explicit routing table |
+| White matter, thalamus | wiring and gating between regions | the `Agent` port and `Memory` gate; `routing.rs` table (docs/routing, D74) | one explicit routing table |
 | Neuromodulators | broadcast learning signals | `surprise`, valence deltas, `Outcome` | four named signals |
 | Shared rule | local update gated by a signal | `eprop.rs` (traces, broadcast signal) | reused, not rewritten |
 | Caregiver | answers needs | mentor "hints when stuck" (`mentor.rs`) | minimal needs-only caregiver |
