@@ -394,8 +394,9 @@ impl<M: WorldModel> Apprentice<M> {
             // Only squares coming back into view: one that never left it
             // says nothing about how fast an unwatched world changes.
             let away = self.last_seen.get(&at).map_or(0, |&last| self.t - last);
-            if away > 1 && self.carries(Route::ForecastToVolatility) {
-                let rate = error(&self.model.predict(at), sensed) / away as f64;
+            if away > 1 {
+                let forecast = self.forecast(Route::ForecastToVolatility, at);
+                let rate = error(&forecast, sensed) / away as f64;
                 self.volatility += self.drives.vigilance * (rate - self.volatility);
             }
             self.last_seen.insert(at, self.t);
@@ -1125,6 +1126,8 @@ mod tests {
         assert_eq!(a.signals().stress, 0.0);
         let a = routed(Table::today().without(Route::ForecastToPlan));
         assert_eq!(a.forecast(Route::ForecastToPlan, ORIGIN), UNIFORM);
+        let a = routed(Table::today().without(Route::ForecastToVolatility));
+        assert_eq!(a.forecast(Route::ForecastToVolatility, ORIGIN), UNIFORM);
     }
 
     #[test]
