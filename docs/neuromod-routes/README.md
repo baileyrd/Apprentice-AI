@@ -177,6 +177,42 @@ So M = valence {alarm 1, stress 0.25}, cry worth unmodulated (`TUNED`).
 Stress as a valence gain is in M; Q19 (not a role Nano named for stress)
 stays open. Smoke on 101–102 ran clean (no verdict drawn).
 
+### Judged (once, seeds 2501–2700): a headline and every guard met
+
+Judge run 47414665037 (head f614dbe). M = valence {alarm 1, stress 0.25},
+cry worth unmodulated, against P, paired per seed, D12.
+
+| Mark | Typical change [90%] | Raw M − P [90%] | Verdict |
+|---|---|---|---|
+| 1. bush test sleeps ≤ −10% (headline) | −2% [−6%, +2%] | −0.71 [−1.79, +0.36] | missed |
+| 2. bush upbringing sleeps ≤ +10% | +0% [−1%, +2%] | +0.08 [−0.39, +0.55] | met |
+| 2. barren test sleeps ≤ +10% | −2% [−6%, +3%] | −0.04 [−0.38, +0.29] | met |
+| 2. barren upbringing sleeps ≤ +10% | −2% [−4%, +0%] | −0.43 [−1.04, +0.17] | met |
+| 2. home-test wrong (100) ≤ +10% | −3% [−8%, +2%] | −0.04 [−0.13, +0.04] | met |
+| 3. D15: raw home wrong, upper ≤ +0.25 | | −0.045 [−0.128, +0.038] | met |
+| 4. caregiver needy-step cries ≥ +10% (headline) | **+43% [+13%, +82%]** | −6.70 [−23.17, +9.77] | met |
+| 5. caregiver sleeps ≤ +10% | −5% [−11%, +1%] | −0.16 [−0.34, +0.02] | met |
+
+Reading (pinned): 2, 3 and 5 met and headline 4 met → recommend M on by
+default, in its own PR with Nano's OK (D1). This run flips nothing.
+
+Read with care: headline 4's typical change and its raw mean disagree in
+sign. Most seeds never cry when needy (P: 144 of 200 at zero; M: 112). M
+gets more seeds crying for help (76 seeds up, 39 down, 85 equal), which
+the paired ratio counts; the raw mean falls because of four seeds where P
+cried 600–900 times on needy steps and M did not, against two the other
+way. In the shared life M is a small, unclear improvement (bush test
+sleeps −2%), not the −10% asked.
+
+Reported only: bush meals +2%; barren false hopes ±0; home at 300 steps
+−3%; attentive whole-life cries 2,417 → 2,955 and caregiver meals
+34.6 → 38.8, mean energy 73.5 → 77.5; ignoring arm needy-step cries −5%
+[−13%, +3%]; wait for help 9.97 → 9.98. Mean gain per learner was not
+logged (the pinned list named it; left out to keep the apprentice free of
+reporting state).
+
+Seeds 2501–2700 are now spent; next fresh 2701+.
+
 ### Plumbing
 
 - U1: met (unit tests in `apprentice`, `routing`).
