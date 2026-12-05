@@ -782,7 +782,11 @@ mod tests {
 
     /// A view that alternates, so the control has something to miss.
     fn view(t: u64) -> [Cell; 9] {
-        [if t % 2 == 0 { Cell::Empty } else { Cell::Food }; 9]
+        [if t.is_multiple_of(2) {
+            Cell::Empty
+        } else {
+            Cell::Food
+        }; 9]
     }
 
     #[test]
@@ -807,7 +811,7 @@ mod tests {
         for t in 1..=600 {
             // Perfect forecasts: every gated stage is mastered in turn.
             s.saw(t, 0.0, &view(t));
-            s.felt(t, 0.0, if t % 2 == 0 { -1.0 } else { 5.0 });
+            s.felt(t, 0.0, if t.is_multiple_of(2) { -1.0 } else { 5.0 });
             assert!(s.awake() >= last);
             last = s.awake();
         }
