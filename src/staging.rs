@@ -12,14 +12,21 @@
 //!
 //! One [`Progress`] measures every region, so curiosity (#444) can reuse it.
 //! Off by default: only [`live_staged`] uses it.
+//!
+//! [`Stages`] is the same rule in the grid (D85): the brain's regions wake
+//! in four stages (docs/brain § 1), and a sleeping stage's routes carry
+//! nothing (docs/routing). Off by default: only `Apprentice::staged` uses it.
 
 use crate::clones::{Clones, Settings};
 use crate::facing::{
     ClonesLearner, FEATURES, Learner, Life, Memory, PROBED_VIEWS, Predictor, Score, Stage, World,
     score_in,
 };
+use crate::model::{Belief, KINDS, error, one_hot};
 use crate::network::NetError;
 use crate::rng::Rng;
+use crate::routing::{self, Table};
+use crate::world::Cell;
 
 /// Regions, in wake order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -152,10 +159,11 @@ impl Progress {
     }
 }
 
-/// A region waking.
+/// A region waking; `R` names it (a facing-world [`Region`] or a grid
+/// stage's [`Regions`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Wake {
-    pub region: Region,
+pub struct Wake<R = Region> {
+    pub region: R,
     pub step: u64,
     /// What woke it: `None` at birth, else the flat label of the region
     /// beneath.
@@ -164,8 +172,8 @@ pub struct Wake {
 
 /// A region's error at a check.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Reading {
-    pub region: Region,
+pub struct Reading<R = Region> {
+    pub region: R,
     pub step: u64,
     /// Error over the last window, divided by the control's.
     pub error: f64,
@@ -173,10 +181,170 @@ pub struct Reading {
 
 /// A flat label that woke nothing, or that woke the next region.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Flat {
-    pub region: Region,
+pub struct Flat<R = Region> {
+    pub region: R,
     pub step: u64,
     pub label: Label,
+}
+
+/// The regions of one grid stage.
+pub type Regions = &'static [routing::Region];
+
+/// The grid's stages in wake order (docs/brain § 1, D85): senses and
+/// actions, drives, memory, language. Body, Mentor, Neuromod and Caregiver
+/// are outside them, awake from birth.
+pub const STAGES: [Regions; 4] = {
+    use routing::Region::*;
+    [
+        &[Sensory, Motor],
+        &[Prefrontal],
+        &[Hippocampus],
+        &[Language],
+    ]
+};
+
+/// Which error gates a stage: model surprise (stages 1 and 3) or the
+/// valence forecast error (stage 2). The last stage has no gate.
+fn gated_by_surprise(stage: usize) -> Option<bool> {
+    match stage {
+        0 | 2 => Some(true),
+        1 => Some(false),
+        _ => None,
+    }
+}
+
+/// Staged waking in the grid (D85). One [`Progress`] on the top awake
+/// stage; when it goes flat and is mastered or stuck, the next stage wakes
+/// and the progress starts again. Noise-limited wakes nothing.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Stages {
+    rule: Rule,
+    progress: Progress,
+    /// Stages awake, 1 to 4.
+    awake: usize,
+    /// The surprise control: per view square, a running mean of the kind seen.
+    mean: Vec<Belief>,
+    seen: usize,
+    /// The valence control: a running mean of energy felt.
+    felt: f64,
+    felt_seen: usize,
+    pub wakes: Vec<Wake<Regions>>,
+    pub readings: Vec<Reading<Regions>>,
+    pub flats: Vec<Flat<Regions>>,
+}
+
+impl Stages {
+    /// Senses and actions awake at birth; the rest wait.
+    pub fn new(rule: Rule) -> Self {
+        Self::awake_from_birth(rule, 1)
+    }
+
+    /// Every stage awake at birth: the control for what staging costs.
+    pub fn always(rule: Rule) -> Self {
+        Self::awake_from_birth(rule, STAGES.len())
+    }
+
+    fn awake_from_birth(rule: Rule, awake: usize) -> Self {
+        let wakes = STAGES[..awake]
+            .iter()
+            .map(|&region| Wake {
+                region,
+                step: 0,
+                because: None,
+            })
+            .collect();
+        Self {
+            rule,
+            progress: Progress::new(rule),
+            awake,
+            mean: Vec::new(),
+            seen: 0,
+            felt: 0.0,
+            felt_seen: 0,
+            wakes,
+            readings: Vec::new(),
+            flats: Vec::new(),
+        }
+    }
+
+    /// Stages awake, 1 to 4.
+    pub fn awake(&self) -> usize {
+        self.awake
+    }
+
+    /// `table` with every region of a sleeping stage asleep.
+    pub fn gate(&self, table: Table) -> Table {
+        STAGES[self.awake..]
+            .iter()
+            .flat_map(|s| s.iter())
+            .fold(table, |t, &r| t.asleep(r))
+    }
+
+    /// At `step`, the model's `surprise` at `view`: gates stages 1 and 3.
+    pub fn saw(&mut self, step: u64, surprise: f64, view: &[Cell]) {
+        if self.mean.len() != view.len() {
+            self.mean = vec![[0.0; KINDS]; view.len()];
+        }
+        let squares = view.len().max(1) as f64;
+        let base = view
+            .iter()
+            .zip(&self.mean)
+            .map(|(&c, m)| error(m, c))
+            .sum::<f64>()
+            / squares;
+        self.seen += 1;
+        let k = 1.0 / self.seen as f64;
+        for (&c, m) in view.iter().zip(&mut self.mean) {
+            let hot = one_hot(c);
+            for (m, h) in m.iter_mut().zip(hot) {
+                *m += k * (h - *m);
+            }
+        }
+        if gated_by_surprise(self.awake - 1) == Some(true) {
+            self.check(step, surprise, base);
+        }
+    }
+
+    /// At `step`, `felt` energy against a forecast off by `reward`: gates
+    /// stage 2.
+    pub fn felt(&mut self, step: u64, reward: f64, felt: f64) {
+        let base = (felt - self.felt).powi(2);
+        self.felt_seen += 1;
+        self.felt += (felt - self.felt) / self.felt_seen as f64;
+        if gated_by_surprise(self.awake - 1) == Some(false) {
+            self.check(step, reward * reward, base);
+        }
+    }
+
+    fn check(&mut self, step: u64, error: f64, base: f64) {
+        let region = STAGES[self.awake - 1];
+        let Some((e, flat)) = self.progress.record(error, base) else {
+            return;
+        };
+        self.readings.push(Reading {
+            region,
+            step,
+            error: e,
+        });
+        let Some(label) = flat else {
+            return;
+        };
+        self.flats.push(Flat {
+            region,
+            step,
+            label,
+        });
+        if label == Label::NoiseLimited || self.awake == STAGES.len() {
+            return;
+        }
+        self.awake += 1;
+        self.progress = Progress::new(self.rule);
+        self.wakes.push(Wake {
+            region: STAGES[self.awake - 1],
+            step,
+            because: Some(label),
+        });
+    }
 }
 
 /// How the lives differ.
@@ -600,5 +768,72 @@ mod tests {
             last = s.awake;
         }
         assert!(s.wakes.windows(2).all(|w| w[0].step <= w[1].step));
+    }
+
+    /// Grid stages (D85).
+    fn grid_rule() -> Rule {
+        Rule {
+            window: 20,
+            check: 10,
+            hold: 2,
+            ..Rule::default()
+        }
+    }
+
+    /// A view that alternates, so the control has something to miss.
+    fn view(t: u64) -> [Cell; 9] {
+        [if t % 2 == 0 { Cell::Empty } else { Cell::Food }; 9]
+    }
+
+    #[test]
+    fn new_stages_sleep_all_but_the_first() {
+        use routing::Region::*;
+        let t = Stages::new(grid_rule()).gate(Table::today());
+        for r in [Body, Mentor, Sensory, Motor, Neuromod, Caregiver] {
+            assert!(t.is_awake(r), "{r:?}");
+        }
+        for r in [Prefrontal, Hippocampus, Language] {
+            assert!(!t.is_awake(r), "{r:?}");
+        }
+        let always = Stages::always(grid_rule());
+        assert_eq!(always.gate(Table::today()), Table::today());
+        assert_eq!(always.wakes.len(), STAGES.len());
+    }
+
+    #[test]
+    fn stages_wake_in_order_and_only_forward() {
+        let mut s = Stages::new(grid_rule());
+        let mut last = s.awake();
+        for t in 1..=600 {
+            // Perfect forecasts: every gated stage is mastered in turn.
+            s.saw(t, 0.0, &view(t));
+            s.felt(t, 0.0, if t % 2 == 0 { -1.0 } else { 5.0 });
+            assert!(s.awake() >= last);
+            last = s.awake();
+        }
+        assert_eq!(s.awake(), STAGES.len());
+        let woke: Vec<_> = s.wakes.iter().map(|w| w.region).collect();
+        assert_eq!(woke, STAGES.to_vec());
+        assert!(
+            s.wakes[1..]
+                .iter()
+                .all(|w| w.because == Some(Label::Mastered))
+        );
+        assert!(s.wakes.windows(2).all(|w| w[0].step < w[1].step));
+        assert!(s.readings.windows(2).all(|r| r[0].step <= r[1].step));
+        assert!(s.flats.windows(2).all(|f| f[0].step <= f[1].step));
+    }
+
+    #[test]
+    fn pure_noise_wakes_nothing() {
+        let mut s = Stages::new(grid_rule());
+        for t in 1..=600 {
+            // No better than the control: noise-limited, never stuck.
+            s.saw(t, 10.0, &view(t));
+        }
+        assert_eq!(s.awake(), 1);
+        assert_eq!(s.wakes.len(), 1);
+        assert!(!s.flats.is_empty());
+        assert!(s.flats.iter().all(|f| f.label == Label::NoiseLimited));
     }
 }

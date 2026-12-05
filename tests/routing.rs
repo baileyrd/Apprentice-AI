@@ -13,6 +13,7 @@ use apprentice::model::Rates;
 use apprentice::neuromod::Sensitivity;
 use apprentice::routing::{Region, Route, Table};
 use apprentice::sim::Sim;
+use apprentice::staging::{Rule, Stages};
 
 /// Spent seed (smoke range).
 const SEED: u64 = 101;
@@ -36,8 +37,11 @@ fn learner_with(drives: Drives, table: Option<Table>) -> Learner {
 /// A mentor that names and foretells, 600 steps: every step's position and
 /// outcome, the map in use, and the final signals.
 fn mentored(table: Option<Table>) -> String {
+    mentored_mind(learner(table))
+}
+
+fn mentored_mind(mut mind: Learner) -> String {
     let mut sim = Sim::new(life::bushes(), SEED).expect("room");
-    let mut mind = learner(table);
     let teaching = Teaching {
         names: true,
         foretells: Foretell::Truly,
@@ -59,7 +63,11 @@ fn raised(table: Option<Table>) -> String {
 }
 
 fn raised_with(drives: Drives, table: Option<Table>) -> String {
-    let mut mind = learner_with(drives, table).crying(CryDrive::default());
+    raised_mind(learner_with(drives, table))
+}
+
+fn raised_mind(mind: Learner) -> String {
+    let mut mind = mind.crying(CryDrive::default());
     let moments =
         caregiver::raise(&mut mind, life::bushes(), SEED, 1_500, Arm::Attentive).expect("room");
     format!("{:?}", (moments, mind.cry_worth(), mind.signals()))
@@ -145,4 +153,21 @@ fn the_default_lives_as_the_tuned_modulation() {
     let tuned = modulated(Some(Modulation::TUNED));
     assert_eq!(raised(None), raised_with(tuned, None));
     assert_ne!(raised(None), raised_with(modulated(None), None));
+}
+
+/// Staged waking (docs/routing § Staged waking, D85, mark 3): every stage
+/// awake from birth lives exactly as no staging, with or without a table;
+/// staged from birth lives differently.
+#[test]
+fn always_awake_stages_change_nothing() {
+    let always = || Stages::always(Rule::default());
+    let plain_m = mentored(None);
+    let plain_r = raised(None);
+    for table in [None, Some(Table::today())] {
+        assert_eq!(mentored_mind(learner(table).staged(always())), plain_m);
+        assert_eq!(raised_mind(learner(table).staged(always())), plain_r);
+    }
+    let born = || learner(None).staged(Stages::new(Rule::default()));
+    assert_ne!(mentored_mind(born()), plain_m);
+    assert_ne!(raised_mind(born()), plain_r);
 }
