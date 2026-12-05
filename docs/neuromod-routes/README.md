@@ -222,3 +222,11 @@ Seeds 2501–2700 are now spent; next fresh 2701+.
 - U2: met. Golden hashes unchanged; `gate --judge` on main 7b924c9 and on
   051499f printed the same stdout and wrote identical files (judge workflow
   run 47409907643, "U2 met").
+
+## On by default (D82, PR #67)
+
+`Drives::default().modulation` is `Modulation::TUNED`, and `Table::today()`
+carries routes 20 and 21. Reproduction only, no new verdict: `neuromod_routes
+--judge --range 2501-2700` at the flip (e892c9b, judge run 47442398490)
+printed the same marks and wrote the same CSV as the judged run 47414665037
+(only cargo's build lines differ). P stays explicitly `modulation: None`.
