@@ -69,10 +69,9 @@ pub enum Route {
     /// 19. A caregiver tended to it.
     Tended,
     /// Route 20: the broadcast signals, as a gain on learning valence
-    /// (docs/neuromod-routes). Not in [`Table::today`].
+    /// (docs/neuromod-routes, on by default per D82).
     Gain,
     /// Route 21: the broadcast signals, as a gain on learning cry worth.
-    /// Not in [`Table::today`].
     GainToCry,
 }
 
@@ -102,9 +101,9 @@ impl Route {
         Route::GainToCry,
     ];
 
-    /// The routes of today's brain: every route but those added after it
-    /// (docs/routing § Today's routes).
-    pub const TODAY: [Route; 19] = [
+    /// The routes of today's brain (docs/routing § Today's routes): every
+    /// route, since the gain routes went on by default (D82, D83).
+    pub const TODAY: [Route; 21] = [
         Route::View,
         Route::ForecastToVolatility,
         Route::Hunger,
@@ -124,6 +123,8 @@ impl Route {
         Route::Reward,
         Route::RewardToCry,
         Route::Tended,
+        Route::Gain,
+        Route::GainToCry,
     ];
 
     /// Sending and receiving region.
@@ -175,8 +176,7 @@ pub struct Table {
 
 impl Table {
     /// Every route of today's apprentice, every region awake: behaves
-    /// exactly as no table. Routes added since ([`Route::Gain`],
-    /// [`Route::GainToCry`]) are not in it.
+    /// exactly as no table.
     pub fn today() -> Self {
         Self {
             routes: Route::TODAY.iter().fold(0, |m, r| m | r.bit()),
@@ -230,7 +230,9 @@ mod tests {
         for r in Route::ALL {
             assert_eq!(t.carries(r), Route::TODAY.contains(&r), "{r:?}");
         }
-        assert!(t.with(Route::Gain).carries(Route::Gain));
+        let cut = t.without(Route::Gain);
+        assert!(!cut.carries(Route::Gain));
+        assert!(cut.with(Route::Gain).carries(Route::Gain));
     }
 
     #[test]

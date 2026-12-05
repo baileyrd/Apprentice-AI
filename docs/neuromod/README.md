@@ -45,7 +45,8 @@ backprop (D2).
 
 `Signals::gain(sensitivity)` is `1 + Σ sensitivityᵢ · signalᵢ`. With every
 signal silent the gain is exactly 1.0, so learning is the plain rule, not
-switched off (D47). Nothing sets a non-zero sensitivity yet.
+switched off (D47). The grid apprentice's valence learning hears alarm and
+stress by default (`Modulation::TUNED`, docs/neuromod-routes, D82).
 
 `eprop.rs` now updates its traces and weights through these two functions
 ("reused, not rewritten", docs/brain § 4). `Eprop::advance` is

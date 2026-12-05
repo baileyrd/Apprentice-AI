@@ -93,10 +93,10 @@ fn a_missing_route_or_sleeping_region_changes_the_life() {
     }
 }
 
-/// Neuromod routes (docs/neuromod-routes, D76, mark U3).
-fn modulated(m: Modulation) -> Drives {
+/// Neuromod routes (docs/neuromod-routes, D76, mark U3; on by default, D82).
+fn modulated(m: Option<Modulation>) -> Drives {
     Drives {
-        modulation: Some(m),
+        modulation: m,
         ..Drives::default()
     }
 }
@@ -116,19 +116,33 @@ fn strong() -> Modulation {
     }
 }
 
-#[test]
-fn zero_sensitivities_change_nothing() {
-    let zero = modulated(Modulation::default());
-    assert_eq!(raised_with(zero, None), raised(None));
+/// Today's table without the two gain routes (D83).
+fn ungained() -> Table {
+    Table::today()
+        .without(Route::Gain)
+        .without(Route::GainToCry)
 }
 
 #[test]
-fn modulation_behind_todays_table_changes_nothing() {
-    let plain = raised(None);
+fn zero_sensitivities_change_nothing() {
+    let zero = modulated(Some(Modulation::default()));
+    assert_eq!(raised_with(zero, None), raised_with(modulated(None), None));
+}
+
+#[test]
+fn modulation_without_the_gain_routes_changes_nothing() {
+    let plain = raised_with(modulated(None), None);
     assert_eq!(
-        raised_with(modulated(strong()), Some(Table::today())),
+        raised_with(modulated(Some(strong())), Some(ungained())),
         plain
     );
     // Not vacuous: with the gain routes carried it differs.
-    assert_ne!(raised_with(modulated(strong()), None), plain);
+    assert_ne!(raised_with(modulated(Some(strong())), None), plain);
+}
+
+#[test]
+fn the_default_lives_as_the_tuned_modulation() {
+    let tuned = modulated(Some(Modulation::TUNED));
+    assert_eq!(raised(None), raised_with(tuned, None));
+    assert_ne!(raised(None), raised_with(modulated(None), None));
 }

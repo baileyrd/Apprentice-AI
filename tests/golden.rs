@@ -49,7 +49,7 @@ fn whole_life_with_home_test() {
     check(
         "life",
         life::life(Recall::default(), SEED),
-        0x86d8_d0dd_51d0_c62f,
+        0xb41f_f440_0761_647b,
     );
 }
 
@@ -62,12 +62,12 @@ fn adaptation(change: Change, want: u64) {
 
 #[test]
 fn adaptation_walls_move() {
-    adaptation(Change::Walls, 0x6a89_3a7d_7e16_cf4b);
+    adaptation(Change::Walls, 0x5b8b_b5f9_438c_c709);
 }
 
 #[test]
 fn adaptation_food_moves() {
-    adaptation(Change::Food, 0x1eaf_b411_f696_57bd);
+    adaptation(Change::Food, 0xda92_613e_5c8f_655d);
 }
 
 #[test]
@@ -80,7 +80,7 @@ fn relearn_a_b_a() {
     check(
         "relearn",
         relearn::run(&setup, &mut learner()),
-        0x6d3f_c027_f2ce_3e8e,
+        0x12e0_770e_ccbf_5906,
     );
 }
 
@@ -94,7 +94,7 @@ fn lessons_course() {
     check(
         "lessons",
         lessons::study(&mut learner(), &course, SEED),
-        0xbbb0_ca6b_b792_7e88,
+        0x4c7a_4c09_8a99_ded6,
     );
 }
 
@@ -116,7 +116,7 @@ fn mentor_speaks_and_is_heard() {
         log.push((sim.pos(), step.outcome));
     });
     run_agent(&mut sim, &mut mind, &mut [&mut mentor], 600, &mut watch);
-    check("mentor", (log, mind.place()), 0x2c6d_7b7f_5c9e_adf4);
+    check("mentor", (log, mind.place()), 0xf96a_9ccc_79ea_0a21);
 }
 
 /// A fixed reflex agent while a world model watches, episode by episode.
