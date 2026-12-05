@@ -28,7 +28,7 @@ use crate::agent::Agent;
 use crate::body::{Action, Needs, Observation, Said, Word};
 use crate::caregiver::CRIES;
 use crate::model::{Belief, KINDS, PredictiveCoding, Rates, WorldModel, error, kind, one_hot};
-use crate::neuromod::{Neuromod, Signals, learn};
+use crate::neuromod::{Neuromod, Sensitivity, Signals, learn};
 use crate::rng::Rng;
 use crate::routing::{Route, Table};
 use crate::sim::Outcome;
@@ -117,6 +117,20 @@ pub struct Drives {
     /// steps pulls like one never seen. Zero leaves it to volatility. The
     /// default, 1/128, was judged in docs/revisit.
     pub revisit: f64,
+    /// How the broadcast signals gate its learning (docs/neuromod-routes);
+    /// `None`, the default, learns at the plain rate.
+    pub modulation: Option<Modulation>,
+}
+
+/// How strongly each learner's rate follows the broadcast signals
+/// (docs/neuromod-routes, D76). Reward's sensitivity should stay 0: it is
+/// already each learner's learning signal.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Modulation {
+    /// Valence: alarm and stress.
+    pub valence: Sensitivity,
+    /// Cry worth: bonding and stress.
+    pub cry: Sensitivity,
 }
 
 impl Default for Drives {
@@ -131,6 +145,7 @@ impl Default for Drives {
             scale: 25.0,
             optimism: 25.0,
             revisit: 1.0 / 128.0,
+            modulation: None,
         }
     }
 }
@@ -216,15 +231,15 @@ impl Crier {
         self.drive.comfort * (self.before.discomfort - self.now.discomfort)
     }
 
-    /// Credits `reward` to each variant along its trace, after `tried`.
-    fn learn(&mut self, tried: Tried, reward: f64, rate: f64) {
+    /// Credits `reward` to each variant along its trace, after `tried`, at
+    /// `rate × gain`.
+    fn learn(&mut self, tried: Tried, reward: f64, rate: f64, gain: f64) {
         for (v, (worth, trace)) in self.worth.iter_mut().zip(&mut self.traces).enumerate() {
             *trace *= self.drive.keep;
             if tried == Tried::Cry(v as u8) {
                 *trace = 1.0;
             }
-            // Silent broadcast gain: the plain rule (docs/neuromod).
-            learn(worth, rate, 1.0, -reward, *trace);
+            learn(worth, rate, gain, -reward, *trace);
         }
     }
 }
@@ -316,6 +331,16 @@ impl<M: WorldModel> Apprentice<M> {
     pub fn routed(mut self, table: Table) -> Self {
         self.table = Some(table);
         self
+    }
+
+    /// Learning-rate gain from the signals now, along `route` with
+    /// `pick`'s sensitivity; exactly 1.0 without modulation or if the
+    /// route does not carry. Never below 0 (D76).
+    fn gain(&self, route: Route, pick: fn(&Modulation) -> Sensitivity) -> f64 {
+        match self.drives.modulation {
+            Some(m) if self.carries(route) => self.neuromod.signals().gain(&pick(&m)).max(0.0),
+            _ => 1.0,
+        }
     }
 
     /// Whether `route` carries; every route does without a table.
@@ -508,8 +533,9 @@ impl<M: WorldModel> Apprentice<M> {
         if !self.carries(Route::RewardToCry) {
             return;
         }
+        let gain = self.gain(Route::GainToCry, |m| m.cry);
         if let Some(c) = &mut self.crier {
-            c.learn(tried, reward, rate);
+            c.learn(tried, reward, rate, gain);
         }
     }
 
@@ -616,6 +642,9 @@ impl<M: WorldModel> Agent for Apprentice<M> {
             felt += c.relief();
         }
         let rate = self.drives.learning;
+        // Read before the slot is borrowed: the signals as they stand now,
+        // before this outcome's reward is sent (D76).
+        let gain = self.gain(Route::Gain, |m| m.valence);
         let slot = match tried {
             Tried::Enter(k) => &mut self.valence.enter[k],
             Tried::Eat(k) => &mut self.valence.eat[k],
@@ -628,7 +657,8 @@ impl<M: WorldModel> Agent for Apprentice<M> {
             }
         };
         let reward = felt - *slot;
-        *slot += rate * reward;
+        // `rate * 1.0` is `rate` exactly, so the plain path is unchanged.
+        *slot += rate * gain * reward;
         self.broadcast(tried, reward, rate);
     }
 
@@ -1210,5 +1240,113 @@ mod tests {
         let mut plain = taught(0.0);
         let (_, tried) = plain.choose(&starving_on_food);
         assert_eq!(tried, Tried::Eat(kind(Cell::Food)));
+    }
+
+    // Neuromod routes (docs/neuromod-routes, D76, mark U1).
+
+    fn modulated(m: Modulation) -> Apprentice {
+        let drives = Drives {
+            modulation: Some(m),
+            ..Drives::default()
+        };
+        Apprentice::new(drives, Rates::default(), 0)
+    }
+
+    /// Valence hears alarm and stress, cry worth bonding and stress (D76).
+    fn strong() -> Modulation {
+        Modulation {
+            valence: Sensitivity {
+                alarm: 4.0,
+                stress: 4.0,
+                ..Sensitivity::default()
+            },
+            cry: Sensitivity {
+                bonding: 4.0,
+                stress: 4.0,
+                ..Sensitivity::default()
+            },
+        }
+    }
+
+    fn loud() -> Signals {
+        Signals {
+            reward: 0.0,
+            alarm: 0.5,
+            bonding: 1.0,
+            stress: 0.5,
+        }
+    }
+
+    #[test]
+    fn gain_is_one_unless_modulated_and_carried() {
+        let pick = |m: &Modulation| m.valence;
+        let mut plain = apprentice(0.0);
+        plain.neuromod.set(loud());
+        assert_eq!(plain.gain(Route::Gain, pick), 1.0);
+        let mut m = modulated(strong());
+        m.neuromod.set(loud());
+        assert_eq!(m.gain(Route::Gain, pick), 1.0 + 4.0 * 0.5 + 4.0 * 0.5);
+        for table in [
+            Table::today(),
+            Table::today()
+                .with(Route::Gain)
+                .asleep(crate::routing::Region::Neuromod),
+        ] {
+            let mut cut = modulated(strong()).routed(table);
+            cut.neuromod.set(loud());
+            assert_eq!(cut.gain(Route::Gain, pick), 1.0, "{table:?}");
+            assert_eq!(cut.gain(Route::GainToCry, |m| m.cry), 1.0, "{table:?}");
+        }
+    }
+
+    #[test]
+    fn silent_signals_learn_at_the_plain_rate() {
+        let mut plain = apprentice(0.0);
+        let mut m = modulated(strong());
+        for a in [&mut plain, &mut m] {
+            a.pending = Some((Tried::Eat(kind(Cell::Food)), 40.0, ORIGIN));
+            a.feel(&felt(64));
+        }
+        assert_eq!(m.valence, plain.valence);
+    }
+
+    #[test]
+    fn gain_scales_valence_learning_and_never_goes_below_zero() {
+        let mut m = modulated(strong());
+        m.neuromod.set(loud());
+        m.pending = Some((Tried::Eat(kind(Cell::Food)), 40.0, ORIGIN));
+        m.feel(&felt(64));
+        // Forecast 25, felt 24, rate 0.2, gain 5.
+        assert_eq!(m.valence.eat[kind(Cell::Food)], 25.0 - 0.2 * 5.0);
+
+        let negative = Sensitivity {
+            alarm: -10.0,
+            ..Sensitivity::default()
+        };
+        let mut m = modulated(Modulation {
+            valence: negative,
+            cry: negative,
+        });
+        m.neuromod.set(loud());
+        assert_eq!(m.gain(Route::Gain, |m| m.valence), 0.0);
+        m.pending = Some((Tried::Eat(kind(Cell::Food)), 40.0, ORIGIN));
+        m.feel(&felt(64));
+        assert_eq!(m.valence.eat[kind(Cell::Food)], 25.0);
+    }
+
+    #[test]
+    fn bonding_scales_cry_learning() {
+        let cry_once = |m: Modulation| {
+            let mut a = modulated(m).crying(CryDrive::default());
+            a.neuromod.set(loud());
+            a.pending = Some((Tried::Cry(0), 40.0, ORIGIN));
+            a.feel(&felt(45));
+            a.cry_worth()[0]
+        };
+        let plain = cry_once(Modulation::default());
+        let gained = cry_once(strong());
+        // Gain 1 + 4·1 (bonding) + 4·0.5 (stress) = 7.
+        assert!((gained / plain - 7.0).abs() < 1e-12, "{gained} vs {plain}");
+        assert_ne!(plain, 0.0);
     }
 }
