@@ -93,8 +93,8 @@ Two facts the table makes visible:
 
 Each off by default, in its own PR, with its own pinned marks (D75):
 
-- **Staged waking in the grid**: a grid-world `Progress` per region so
-  `asleep` comes from the wake rule (docs/staging), not by hand.
+- **Staged waking in the grid** (D85): built, off by default; see
+  § Staged waking below.
 - **Mushroom learner as a region**: needs a cue percept the grid lacks
   (Q17, D62).
 - **Neuromod to learners** (docs/neuromod-routes, D76–D78): routes that carry the four signals into a
@@ -131,3 +131,53 @@ the next fresh block (2501+, D71).
    PR head 79db500 printed the same stdout and wrote identical files (judge
    workflow run 47376783035, "mark 2 met").
 3. Met: `tests/routing.rs` passes.
+
+## Staged waking (D74 step 3, D85)
+
+`staging::Stages` sets which regions are awake, so `asleep` comes from
+the wake rule (docs/staging), not by hand. Stages, in wake order
+(docs/brain § 1): (1) Sensory + Motor, (2) Prefrontal, (3) Hippocampus,
+(4) Language. Body, Mentor, Neuromod and Caregiver are awake from birth.
+No new regions or routes: a sleeping stage's routes deliver what § What an
+uncarried route delivers says. One more thing a sleeping Prefrontal does:
+it learns no volatility (a cut route 2 alone still does, from a uniform
+forecast, as before).
+
+**Gate.** One `staging::Progress` with `Rule::default()` (#1599, not
+re-tuned) on the top awake stage, restarted when a stage wakes. Error and
+control, measured the same way:
+
+| Top stage | Error | Control |
+|---|---|---|
+| 1 Sensory + Motor | model surprise (`WorldModel::observe`) | per view square, running mean of the kind seen |
+| 2 Prefrontal | reward² (valence forecast error, each felt outcome) | (felt − running mean of felt)² |
+| 3 Hippocampus | model surprise | as stage 1 |
+| 4 Language | none: nothing left to wake | |
+
+Mastered or stuck wakes the next stage; noise-limited wakes nothing. The
+stage update runs last in `act` (surprise) and `feel` (reward), so a stage
+that wakes changes nothing until the next step.
+
+**Switch.** `Apprentice::staged(Stages::new(rule))`; `Stages::always(rule)`
+has every stage awake at step 0. `None` (default) is today's code path.
+Without a table, stages gate `Table::today()`. Turning staging on by default
+is a D1 change in its own PR with Nano's OK.
+
+### Marks (pinned before any run)
+
+Not judged on learning (D74): no fresh seeds; next fresh stays 2701+.
+
+1. Unit tests: a sleeping stage's state stays bit-identical (valence,
+   volatility, words and meanings, no sleep replay) and is not consulted;
+   stages only move forward and the logs stay in step order; pure noise
+   (error equal to its control) wakes nothing.
+   `cargo test --release --lib -- staging apprentice`
+2. Staging off: byte-identical to main, as routing mark 2 (golden hashes;
+   `gate --judge` on spent 1–100, 111–210; smoke 101–102).
+3. `Stages::always` behind `Table::today()` (and with no table):
+   byte-identical to no staging. `cargo test --release --test routing`, the
+   mentor and caregiver lives on seed 101; a staged-from-birth life must
+   differ, so the check is not vacuous.
+
+Reported, not marked: the wake log (D66 format, world `grid`) of staged
+bush lives on spent seeds 101–110, `cargo run --release --bin staged_grid`.
