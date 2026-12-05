@@ -648,6 +648,9 @@ impl<M: WorldModel> Apprentice<M> {
 impl<M: WorldModel> Agent for Apprentice<M> {
     fn act(&mut self, obs: &Observation) -> Action {
         self.t += 1;
+        if let Some(s) = &mut self.stages {
+            s.advance();
+        }
         self.learn_volatility(obs);
         self.surprise = if self.carries(Route::View) {
             self.model.observe(obs)
@@ -673,7 +676,7 @@ impl<M: WorldModel> Agent for Apprentice<M> {
         }
         let (action, tried) = self.choose(obs);
         self.pending = Some((tried, f64::from(obs.energy), obs.offset));
-        // Last, so a stage that wakes now changes nothing until next step.
+        // A stage woken here (or in `feel`) waits for the next `act`.
         if let Some(s) = &mut self.stages {
             s.saw(self.t, self.surprise, &obs.view);
         }

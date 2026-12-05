@@ -155,8 +155,9 @@ control, measured the same way:
 | 4 Language | none: nothing left to wake | |
 
 Mastered or stuck wakes the next stage; noise-limited wakes nothing. The
-stage update runs last in `act` (surprise) and `feel` (reward), so a stage
-that wakes changes nothing until the next step.
+stage update runs last in `act` (surprise) and `feel` (reward), and a stage
+woken there takes effect at the start of the next `act`, so the current
+action and its outcome are routed as they began.
 
 **Switch.** `Apprentice::staged(Stages::new(rule))`; `Stages::always(rule)`
 has every stage awake at step 0. `None` (default) is today's code path.

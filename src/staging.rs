@@ -220,8 +220,11 @@ fn gated_by_surprise(stage: usize) -> Option<bool> {
 pub struct Stages {
     rule: Rule,
     progress: Progress,
-    /// Stages awake, 1 to 4.
+    /// Stages awake, 1 to 4: what [`Stages::gate`] lets through.
     awake: usize,
+    /// Stages woken so far; takes effect at the next [`Stages::advance`],
+    /// so a stage that wakes mid-step changes nothing until the next one.
+    woken: usize,
     /// The surprise control: per view square, a running mean of the kind seen.
     mean: Vec<Belief>,
     seen: usize,
@@ -257,6 +260,7 @@ impl Stages {
             rule,
             progress: Progress::new(rule),
             awake,
+            woken: awake,
             mean: Vec::new(),
             seen: 0,
             felt: 0.0,
@@ -270,6 +274,12 @@ impl Stages {
     /// Stages awake, 1 to 4.
     pub fn awake(&self) -> usize {
         self.awake
+    }
+
+    /// Wakes the stages woken since the last call: call at the start of a
+    /// step.
+    pub fn advance(&mut self) {
+        self.awake = self.woken;
     }
 
     /// `table` with every region of a sleeping stage asleep.
@@ -300,7 +310,7 @@ impl Stages {
                 *m += k * (h - *m);
             }
         }
-        if gated_by_surprise(self.awake - 1) == Some(true) {
+        if gated_by_surprise(self.woken - 1) == Some(true) {
             self.check(step, surprise, base);
         }
     }
@@ -311,13 +321,13 @@ impl Stages {
         let base = (felt - self.felt).powi(2);
         self.felt_seen += 1;
         self.felt += (felt - self.felt) / self.felt_seen as f64;
-        if gated_by_surprise(self.awake - 1) == Some(false) {
+        if gated_by_surprise(self.woken - 1) == Some(false) {
             self.check(step, reward * reward, base);
         }
     }
 
     fn check(&mut self, step: u64, error: f64, base: f64) {
-        let region = STAGES[self.awake - 1];
+        let region = STAGES[self.woken - 1];
         let Some((e, flat)) = self.progress.record(error, base) else {
             return;
         };
@@ -334,13 +344,13 @@ impl Stages {
             step,
             label,
         });
-        if label == Label::NoiseLimited || self.awake == STAGES.len() {
+        if label == Label::NoiseLimited || self.woken == STAGES.len() {
             return;
         }
-        self.awake += 1;
+        self.woken += 1;
         self.progress = Progress::new(self.rule);
         self.wakes.push(Wake {
-            region: STAGES[self.awake - 1],
+            region: STAGES[self.woken - 1],
             step,
             because: Some(label),
         });
@@ -809,9 +819,13 @@ mod tests {
         let mut s = Stages::new(grid_rule());
         let mut last = s.awake();
         for t in 1..=600 {
+            s.advance();
+            let gate = s.gate(Table::today());
             // Perfect forecasts: every gated stage is mastered in turn.
             s.saw(t, 0.0, &view(t));
             s.felt(t, 0.0, if t.is_multiple_of(2) { -1.0 } else { 5.0 });
+            // A stage woken mid-step waits for the next advance.
+            assert_eq!(s.gate(Table::today()), gate);
             assert!(s.awake() >= last);
             last = s.awake();
         }
