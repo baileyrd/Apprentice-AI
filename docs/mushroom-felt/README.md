@@ -164,3 +164,5 @@ Reported, not marked:
   0.88, none at 0. Early futile eats are the cost of the gain.
 - Nano's concern (D89): these marks read one life, not retention or
   adaptation after the world changes.
+
+Next: card #1702 adaptation check, docs/changing-world (D91, D92).
