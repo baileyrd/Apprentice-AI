@@ -23,11 +23,12 @@ use apprentice::sim::{Event, Sim};
 use apprentice::world::Cell;
 
 const USAGE: &str = "\
-usage: mushroom_why [--tune] [--from SEED] [--seeds N] [--steps S] [--window W]
+usage: mushroom_why [--tune | --felt] [--from SEED] [--seeds N] [--steps S] [--window W]
 
 Spent seeds FROM..FROM+N-1 (default 101..110), S bush steps (default 20,000),
 traced in windows of W steps (default 2,000). --tune: docs/mushroom-felt's
-weight tuning (felt teaching, weights 1.0, 0.5, 0.25) instead of the trace.";
+weight tuning (felt teaching, weights 1.0, 0.5, 0.25) instead of the trace.
+--felt: the trace with the on arm taught from felt at weight 1.0 (D88).";
 
 /// The weights tried by `--tune`, largest first (docs/mushroom-felt).
 const WEIGHTS: [f64; 3] = [1.0, 0.5, 0.25];
@@ -38,6 +39,8 @@ struct Args {
     steps: usize,
     window: usize,
     tune: bool,
+    /// Trace the felt-taught mushroom in place of D86's (docs/mushroom-felt).
+    felt: bool,
 }
 
 fn parse() -> Result<Args, String> {
@@ -47,11 +50,16 @@ fn parse() -> Result<Args, String> {
         steps: 20_000,
         window: 2_000,
         tune: false,
+        felt: false,
     };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         if flag == "--tune" {
             a.tune = true;
+            continue;
+        }
+        if flag == "--felt" {
+            a.felt = true;
             continue;
         }
         let value = it.next().ok_or(format!("{flag} needs a value"))?;
@@ -240,7 +248,8 @@ fn report(arm: Arm, trace: &[Window], window: usize, seeds: f64) {
 }
 
 fn run(a: &Args) -> Result<(), String> {
-    let arms = [Arm::Off, Arm::On, Arm::Deaf];
+    let on = if a.felt { Arm::Felt } else { Arm::On };
+    let arms = [Arm::Off, on, Arm::Deaf];
     println!("seed   meals off/on/deaf      sleeps off/on/deaf");
     let mut sums = [[0u64; 2]; 3];
     let mut traces = vec![vec![Window::default(); a.steps.div_ceil(a.window)]; arms.len()];
@@ -271,8 +280,8 @@ fn run(a: &Args) -> Result<(), String> {
         mean(1, 1),
         mean(2, 1)
     );
-    for k in [Arm::Off, Arm::On] {
-        report(k, &traces[k as usize], a.window, n);
+    for (k, &arm) in arms.iter().enumerate().take(2) {
+        report(arm, &traces[k], a.window, n);
     }
     Ok(())
 }
