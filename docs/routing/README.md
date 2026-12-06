@@ -182,3 +182,18 @@ Not judged on learning (D74): no fresh seeds; next fresh stays 2701+.
 
 Reported, not marked: the wake log (D66 format, world `grid`) of staged
 bush lives on spent seeds 101–110, `cargo run --release --bin staged_grid`.
+
+### Results (2026-12-06, PR #68)
+
+1. Met: unit tests pass (`staging`, `apprentice`).
+2. Met: golden hashes unchanged; `gate --judge` on main f5e871c and on
+   head 5866424 printed the same stdout and wrote identical files (judge
+   run 47586553026, "mark 2 met").
+3. Met: `tests/routing` passes (always-awake = no staging, with and
+   without `Table::today()`; staged from birth differs).
+
+Reported (same run, spent 101–110, 20,000 bush steps, staged from birth vs
+always awake): all four stages woke on every seed, every wake `mastered`;
+Prefrontal at 2,500–3,000, Hippocampus 5,504–6,012, Language 8,004–8,512.
+Staged lives slept more and ate less: mean sleeps 113.3 vs 25.7, meals
+1,300 vs 1,490. Not a mark; judging staged learning is a later card.
