@@ -161,10 +161,18 @@ fn live(seed: u64, steps: usize, window: usize, arm: Arm, weight: f64) -> Result
     let mut windows = vec![Window::default(); steps.div_ceil(window)];
     let mut t = 0usize;
     let mut held = approach_sum(&m);
+    let mut before = first.observe().energy;
     let stay = life::live_watched(&mut m, config, seed, steps, |mind, sim, o, _| {
         let w = &mut windows[t / window];
         let (on_food, drive) = next;
-        let reward = mind.signals().reward / Drives::default().scale;
+        // What the mushroom learned from: the forecast error (D86), or the
+        // energy felt for the felt arm (D87).
+        let signal = match arm {
+            Arm::Felt => f64::from(o.energy) - f64::from(before),
+            _ => mind.signals().reward,
+        };
+        before = o.energy;
+        let reward = signal / Drives::default().scale;
         let now = approach_sum(mind);
         let drop = held - now;
         held = now;
