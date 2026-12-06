@@ -3,8 +3,8 @@
 # run it once on GitHub (long runs go there). Output: the `judge`
 # artifact (stdout plus runs/).
 #
-# Card #1702 (docs/changing-world, D92), spent seeds only; the fresh block
-# 2901-3100 is not wired here until Nano OKs it. Earlier runs on this PR:
+# Card #1702 (docs/changing-world, D92): guards on spent seeds, then the
+# fresh block 2901-3100 judged once (Nano's OK, D93). Earlier runs on this PR:
 # #1701 step 1 (47661096717, head 55fbabf), step 2 (47686846108, head 8ec8c1e).
 # Byte-identity guards against main: `adapt --change walls` and
 # `--change food` stdout and output files; `mushroom_felt` smoke on 101-102
@@ -40,3 +40,5 @@ diff runs/felt_base.txt runs/felt_smoke.txt
 diff -r runs/felt_base runs/felt_smoke
 echo "felt guard met: mushroom_felt smoke stdout and CSV identical to 8ec8c1e"
 cat runs/adapt_smoke.txt
+# The judged run: 2901-3100, the only call that prints a reading.
+$B/mushroom_adapt --range 2901-3100 --out runs/adapt_judged | tee runs/adapt_judged.txt

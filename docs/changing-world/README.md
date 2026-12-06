@@ -25,7 +25,7 @@ arm, built as `life::Setting` builds it. Nothing is tuned (no knob).
 
 ## Marks (pinned before any run)
 
-Judged once on 200 fresh seeds **2901–3100**, only with Nano's OK; smoke on
+Judged once on 200 fresh seeds **2901–3100**, Nano's OK given (D93); smoke on
 spent 101–102. D12: paired (x+1)/(b+1), geometric mean, 90% interval, raw
 M − P beside each %. Step counts are after the change. Six guards, no
 headline:
