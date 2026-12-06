@@ -397,7 +397,7 @@ pub struct Setting {
 
 impl Setting {
     /// A fresh apprentice for a life on `seed`.
-    fn mind(self, seed: u64) -> Learner {
+    pub fn mind(self, seed: u64) -> Learner {
         let memory = Memory::new(Rates::default(), self.recall);
         let mind = Apprentice::with_model(self.drives, memory, seed);
         match self.mushroom {

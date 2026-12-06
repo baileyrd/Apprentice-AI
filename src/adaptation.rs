@@ -158,6 +158,16 @@ pub fn cleared(sim: &Sim, mind: &impl Mind, stale: &[Pos]) -> f64 {
 
 /// Lives one life with a change in the middle.
 pub fn run<M: Mind>(setup: &Setup, mind: &mut M) -> Result<Trace, SimError> {
+    run_watched(setup, mind, |_, _, _, _| {})
+}
+
+/// [`run`], calling `watch` after every step with the mind, the world, the
+/// step and the step's index (the change comes before index `warmup`).
+pub fn run_watched<M: Mind>(
+    setup: &Setup,
+    mind: &mut M,
+    watch: impl FnMut(&M, &Sim, &Step, usize),
+) -> Result<Trace, SimError> {
     let mut sim = Sim::new(setup.config.clone(), setup.seed)?;
     let walls = sim.grid().positions_of(Cell::Wall).len();
     let to_move = (walls as f64 * setup.wall_fraction).round() as usize;
@@ -170,6 +180,7 @@ pub fn run<M: Mind>(setup: &Setup, mind: &mut M) -> Result<Trace, SimError> {
         map: Vec::with_capacity(total),
         first_meal: None,
         stale: Vec::new(),
+        watch,
     };
     run_agent(&mut sim, mind, &mut [], setup.warmup, &mut record);
     match setup.change {
@@ -194,7 +205,7 @@ pub fn run<M: Mind>(setup: &Setup, mind: &mut M) -> Result<Trace, SimError> {
 }
 
 /// What [`run`] writes down after each step.
-struct Record<'a> {
+struct Record<'a, W> {
     setup: &'a Setup,
     t: usize,
     metrics: Metrics,
@@ -203,9 +214,10 @@ struct Record<'a> {
     first_meal: Option<usize>,
     /// Food squares believed in when food moved.
     stale: Vec<Pos>,
+    watch: W,
 }
 
-impl<M: Mind> Watch<M> for Record<'_> {
+impl<M: Mind, W: FnMut(&M, &Sim, &Step, usize)> Watch<M> for Record<'_, W> {
     fn after(&mut self, mind: &M, sim: &Sim, step: &Step) {
         let warmup = self.setup.warmup;
         self.metrics.record(&step.outcome);
@@ -217,6 +229,7 @@ impl<M: Mind> Watch<M> for Record<'_> {
             Change::Walls => accuracy(sim, mind),
             Change::Food => cleared(sim, mind, &self.stale),
         });
+        (self.watch)(mind, sim, step, self.t);
         self.t += 1;
     }
 }
