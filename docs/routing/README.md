@@ -95,8 +95,8 @@ Each off by default, in its own PR, with its own pinned marks (D75):
 
 - **Staged waking in the grid** (D85): built, off by default; see
   § Staged waking below.
-- **Mushroom learner as a region**: needs a cue percept the grid lacks
-  (Q17, D62).
+- **Mushroom learner as a region** (D86): built, off by default; see
+  § Mushroom route below.
 - **Neuromod to learners** (docs/neuromod-routes, D76–D78): routes that carry the four signals into a
   learner's gain (docs/neuromod's shared rule). Built (PR #66) and on by
   default (D82).
@@ -197,3 +197,83 @@ always awake): all four stages woke on every seed, every wake `mastered`;
 Prefrontal at 2,500–3,000, Hippocampus 5,504–6,012, Language 8,004–8,512.
 Staged lives slept more and ate less: mean sleeps 113.3 vs 25.7, meals
 1,300 vs 1,490. Not a mark; judging staged learning is a later card.
+
+## Mushroom route (D74 step 4, D86)
+
+The #1600 learner (`src/mushroom.rs`, docs/mushroom) as a region of the
+grid apprentice. No new world and no cue: it reads the current 3×3 view,
+one-hot per square (9 × 4 kinds = 36 features, 0/1, walls included), so it
+can key on the arrangement around a square, which kind-keyed `Valence`
+cannot.
+
+- **What it judges**: eating here. It codes the view seen when `choose`
+  scores `Eat`, and learns only after a tried `Eat`, from that view.
+- **Reward**: the broadcast `Signals.reward` as `Neuromod::outcome` left it
+  after `broadcast` (the valence forecast error for `Eat(kind)`), divided by
+  `Drives::scale`, at rate `Drives::learning`, gain 1.0. A fully forecast
+  meal sends 0 and changes nothing.
+- **Readout**: `weight × drive` (drive in [−1, 1]) added to the `Eat`
+  option's value. Not into `plan`, not into `Valence`.
+- **Region**: `Region::Mushroom`, in staging stage 2 with Prefrontal.
+- **Switch**: `Apprentice::mushroom(Wiring { shape, weight, seed })`;
+  `None` (default) is today's code path. Defaults, not tuned: #1600's shape
+  (5,000 units, 250 active, fan-in 3), weight 1.0; the caller passes
+  `seed` (life seed ^ 0x6b65_6e79). `forget_values` restores a fresh
+  learner.
+
+| # | From | To | What | Not carried |
+|---|---|---|---|---|
+| 22 ViewToMushroom | Body | Mushroom | the view | no code, no learning, drive 0 |
+| 23 RewardToMushroom | Neuromod | Mushroom | reward | weights unchanged |
+| 24 Approach | Mushroom | Motor | approach drive for eating here | drive not added; it still learns |
+
+`Route::ALL` is 24; `Route::TODAY` and `Table::today()` stay the 21 routes
+of today's brain, so 22–24 carry only with no table or a table that lists
+them. Turning the mushroom on by default, or adding 22–24 to `today()`, is
+a D1 change in its own PR with Nano's OK.
+
+### Marks (pinned before any run)
+
+Not judged on learning (D74): no fresh seeds; next fresh stays 2701+.
+
+1. Unit tests, `cargo test --release --lib -- mushroom routing apprentice
+   staging`: `over(.., FEATURES, ..)` equals `new`; reward 0 leaves every
+   weight bit-identical; only active units change and weights stay in
+   [0, 1]; it learns only after `Eat`; each of routes 22–24 cut changes only
+   what its row says; `Mushroom` asleep (staged or by hand) carries none of
+   22–24 and its weights stay bit-identical; weight 0 gives the same actions
+   as no mushroom; `forget_values` restores the fresh learner.
+2. Mushroom off: byte-identical to main 5fd9e07: golden hashes;
+   `gate --judge` stdout and `--out` DIR (spent 1–100, 111–210; smoke
+   101–102); `mushroom --judge` (spent 1701–1900) and `staged_grid` (spent
+   101–110) stdout identical too (they cover `over` and the `STAGES`
+   change). `staged_grid`'s CSV files name stage 2 `Prefrontal+Mushroom`
+   now; that label is the only expected difference there.
+3. Mushroom on behind `Table::today()`: byte-identical to no mushroom,
+   `cargo test --release --test routing`, the mentor and caregiver lives on
+   seed 101; with routes 22–24 added (or no table) the life must differ, so
+   the check is not vacuous.
+
+Reported, not marked: spent 101–110 bush lives, mushroom on (no table) vs
+off: meals, sleeps, `Eat` choices the mushroom term changed, share of
+weights moved. `cargo run --release --bin mushroom_grid`.
+
+### Results (2026-12-06, PR #69)
+
+1. Met: unit tests pass (`mushroom`, `routing`, `apprentice`, `staging`).
+2. Met: golden hashes unchanged; `gate --judge` stdout and every output
+   file, `mushroom --judge` and `staged_grid` stdout identical to main
+   5fd9e07 on head d7d9ad2 (judge run 47597773458, "mark 2 met").
+3. Met: `tests/routing` passes (behind `Table::today()` = no mushroom; with
+   routes 22–24 carried, or no table, the life differs; weight 0 = none).
+
+Reported (same run, spent 101–110, 20,000 bush steps, mushroom on with no
+table vs off): the mushroom as wired starves the apprentice. Mean meals
+789.5 vs 1,489.7 (−700.2, −47%), sleeps 390.7 vs 25.7 (+365.0, ~15×),
+futile eats 4.8 vs 56.7 (−51.9, −92%); weights moved 7.7–11.3%. Worse on
+all 10 seeds. Not a mark. Likely cause, not checked: eat slots start at
++25 (optimism), so meals and empty eats alike come out as negative
+reward; the rule only depresses weights, so approach weights shared by
+look-alike views fall and cannot recover, and with weight 1.0 the drive
+(±1) outweighs the kind slot's eat value (≤ ~1). Shape and weight are
+untuned #1600 defaults (D86).

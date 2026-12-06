@@ -28,6 +28,7 @@ use crate::agent::Agent;
 use crate::body::{Action, Needs, Observation, Said, Word};
 use crate::caregiver::CRIES;
 use crate::model::{Belief, KINDS, PredictiveCoding, Rates, WorldModel, error, kind, one_hot};
+use crate::mushroom::{Wired, Wiring};
 use crate::neuromod::{Neuromod, Sensitivity, Signals, learn};
 use crate::rng::Rng;
 use crate::routing::{Region, Route, Table};
@@ -294,6 +295,9 @@ pub struct Apprentice<M = PredictiveCoding> {
     /// Staged waking (docs/staging, D85): which regions are awake yet;
     /// `None`, the default, has every region awake.
     stages: Option<Stages>,
+    /// The mushroom region (docs/routing § Mushroom route, D86); `None`,
+    /// the default, has none.
+    mushroom: Option<Wired>,
 }
 
 /// Meaning of a word on its first check, before what was seen is learned.
@@ -326,6 +330,7 @@ impl<M: WorldModel> Apprentice<M> {
             crier: None,
             table: None,
             stages: None,
+            mushroom: None,
         }
     }
 
@@ -342,6 +347,9 @@ impl<M: WorldModel> Apprentice<M> {
         self.neuromod = Neuromod::new();
         if let Some(c) = &mut self.crier {
             *c = Crier::new(c.drive);
+        }
+        if let Some(m) = &mut self.mushroom {
+            *m = Wired::new(m.wiring);
         }
     }
 
@@ -364,6 +372,19 @@ impl<M: WorldModel> Apprentice<M> {
     pub fn staged(mut self, stages: Stages) -> Self {
         self.stages = Some(stages);
         self
+    }
+
+    /// The same apprentice with a mushroom region wired by `wiring`
+    /// (docs/routing § Mushroom route, D86). Without a table its routes
+    /// carry; [`Table::today`] does not list them.
+    pub fn mushroom(mut self, wiring: Wiring) -> Self {
+        self.mushroom = Some(Wired::new(wiring));
+        self
+    }
+
+    /// Its mushroom region; `None` if it has none.
+    pub fn wired(&self) -> Option<&Wired> {
+        self.mushroom.as_ref()
     }
 
     /// Its staged waking so far; `None` if not staged.
@@ -594,7 +615,21 @@ impl<M: WorldModel> Apprentice<M> {
         }
     }
 
+    /// The mushroom codes this view for eating here, if the view reaches
+    /// it; its weighted approach drive, if that reaches the planner.
+    /// `None` without a mushroom, so today's path adds nothing.
+    fn approach(&mut self, obs: &Observation) -> Option<f64> {
+        let (sees, drives) = (
+            self.carries(Route::ViewToMushroom),
+            self.carries(Route::Approach),
+        );
+        let m = self.mushroom.as_mut()?;
+        m.see(sees.then_some(obs));
+        Some(if drives { m.approach() } else { 0.0 })
+    }
+
     fn choose(&mut self, obs: &Observation) -> (Action, Tried) {
+        let approach = self.approach(obs);
         let d = self.drives;
         let hunger = self.hunger(obs.energy);
         let here = kind(obs.here());
@@ -616,7 +651,12 @@ impl<M: WorldModel> Apprentice<M> {
                 worth(self.valence.rest / d.scale),
                 None,
             ),
-            (Action::Eat, Tried::Eat(here), worth(eat_value), None),
+            (
+                Action::Eat,
+                Tried::Eat(here),
+                approach.map_or(worth(eat_value), |a| worth(eat_value) + a),
+                None,
+            ),
         ];
         for (i, dir) in Dir::ALL.into_iter().enumerate() {
             let target = kind(obs.toward(dir));
@@ -721,6 +761,12 @@ impl<M: WorldModel> Agent for Apprentice<M> {
             Tried::Cry(_) => felt - self.valence.rest,
         };
         self.broadcast(tried, reward, rate);
+        if matches!(tried, Tried::Eat(_)) && self.carries(Route::RewardToMushroom) {
+            let reward = self.neuromod.signals().reward / self.drives.scale;
+            if let Some(m) = &mut self.mushroom {
+                m.learn(reward, rate);
+            }
+        }
         if let Some(s) = &mut self.stages {
             s.felt(self.t, reward, felt);
         }
@@ -1454,5 +1500,134 @@ mod tests {
         // Gain 1 + 4·1 (bonding) + 4·0.5 (stress) = 7.
         assert!((gained / plain - 7.0).abs() < 1e-12, "{gained} vs {plain}");
         assert_ne!(plain, 0.0);
+    }
+
+    // Mushroom route (docs/routing § Mushroom route, D86, mark 1).
+
+    use crate::mushroom::{Mushroom, Wiring};
+
+    fn small() -> Wiring {
+        Wiring {
+            shape: crate::mushroom::Shape {
+                units: 400,
+                active: 20,
+                fan_in: 3,
+            },
+            ..Wiring::new(101)
+        }
+    }
+
+    /// Every route, the mushroom's included.
+    fn all_routes() -> Table {
+        Table::today()
+            .with(Route::ViewToMushroom)
+            .with(Route::RewardToMushroom)
+            .with(Route::Approach)
+    }
+
+    fn shroomed(table: Option<Table>) -> Apprentice {
+        let a = taught(0.0).mushroom(small());
+        match table {
+            Some(t) => a.routed(t),
+            None => a,
+        }
+    }
+
+    fn learner(a: &Apprentice) -> &Mushroom {
+        &a.wired().expect("wired").learner
+    }
+
+    fn food_view() -> Observation {
+        let mut view = [Cell::Empty; VIEW * VIEW];
+        view[Observation::CENTER] = Cell::Food;
+        view[1] = Cell::Wall;
+        obs(view, 40)
+    }
+
+    /// Sees food underfoot, then is told it ate there and felt +30 (the
+    /// kind slot forecast +24, so the reward is +6).
+    fn ate(a: &mut Apprentice) {
+        a.act(&food_view());
+        eat_food(a);
+    }
+
+    #[test]
+    fn the_mushroom_learns_only_after_eating() {
+        let mut a = shroomed(None);
+        let fresh = learner(&a).clone();
+        a.act(&food_view());
+        a.pending = Some((Tried::Rest, 40.0, ORIGIN));
+        a.feel(&felt(70));
+        assert_eq!(*learner(&a), fresh, "learned from a rest");
+        ate(&mut a);
+        assert_ne!(*learner(&a), fresh, "learned nothing from a meal");
+        let (approach, avoid) = a.wired().expect("wired").weights();
+        assert!(approach.iter().all(|&w| w == 1.0));
+        assert!(avoid.iter().all(|w| (0.0..=1.0).contains(w)));
+        a.act(&food_view());
+        assert!(a.approach(&food_view()).expect("wired") > 0.0);
+    }
+
+    #[test]
+    fn a_forecast_meal_teaches_the_mushroom_nothing() {
+        let mut a = shroomed(None);
+        a.valence.eat[kind(Cell::Food)] = 30.0;
+        let fresh = learner(&a).clone();
+        ate(&mut a);
+        assert_eq!(*learner(&a), fresh);
+    }
+
+    #[test]
+    fn each_mushroom_route_cut_stops_only_its_row() {
+        // 22 cut: no code, no learning, no drive.
+        let mut a = shroomed(Some(all_routes().without(Route::ViewToMushroom)));
+        let fresh = learner(&a).clone();
+        ate(&mut a);
+        assert_eq!(*learner(&a), fresh);
+        assert_eq!(a.approach(&food_view()), Some(0.0));
+        // 23 cut: weights unchanged, but the view is still coded.
+        let mut a = shroomed(Some(all_routes().without(Route::RewardToMushroom)));
+        ate(&mut a);
+        assert_eq!(*learner(&a), fresh);
+        // 24 cut: it still learns, and its drive is not added.
+        let mut a = shroomed(Some(all_routes().without(Route::Approach)));
+        ate(&mut a);
+        assert_ne!(*learner(&a), fresh);
+        assert_eq!(a.approach(&food_view()), Some(0.0));
+        // Behind today's table none of the three carries.
+        let mut a = shroomed(Some(Table::today()));
+        ate(&mut a);
+        assert_eq!(*learner(&a), fresh);
+        assert_eq!(a.approach(&food_view()), Some(0.0));
+    }
+
+    #[test]
+    fn a_sleeping_mushroom_carries_nothing_and_learns_nothing() {
+        use crate::staging::{Rule, Stages};
+        let by_hand = shroomed(Some(all_routes().asleep(Region::Mushroom)));
+        let staged = shroomed(None).staged(Stages::new(Rule::default()));
+        for mut a in [by_hand, staged] {
+            let fresh = learner(&a).clone();
+            ate(&mut a);
+            for r in [
+                Route::ViewToMushroom,
+                Route::RewardToMushroom,
+                Route::Approach,
+            ] {
+                assert!(!a.carries(r), "{r:?}");
+            }
+            assert_eq!(*learner(&a), fresh);
+        }
+    }
+
+    #[test]
+    fn forgetting_values_restores_a_fresh_mushroom() {
+        let mut a = shroomed(None);
+        let fresh = learner(&a).clone();
+        ate(&mut a);
+        assert_ne!(*learner(&a), fresh);
+        a.forget_values();
+        assert_eq!(*learner(&a), fresh);
+        assert_eq!(a.approach(&food_view()), Some(0.0));
     }
 }

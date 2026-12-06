@@ -24,6 +24,8 @@ pub enum Region {
     Motor,
     Neuromod,
     Caregiver,
+    /// The reward-gated fast learner (docs/mushroom, D86).
+    Mushroom,
 }
 
 /// Every channel between regions in `src/apprentice.rs`, numbered as in
@@ -73,11 +75,17 @@ pub enum Route {
     Gain,
     /// Route 21: the broadcast signals, as a gain on learning cry worth.
     GainToCry,
+    /// Route 22: the view, to the mushroom (D86).
+    ViewToMushroom,
+    /// Route 23: reward, to the mushroom.
+    RewardToMushroom,
+    /// Route 24: the mushroom's approach drive for eating here, to the planner.
+    Approach,
 }
 
 impl Route {
     /// Every route, in docs/routing order.
-    pub const ALL: [Route; 21] = [
+    pub const ALL: [Route; 24] = [
         Route::View,
         Route::ForecastToVolatility,
         Route::Hunger,
@@ -99,10 +107,14 @@ impl Route {
         Route::Tended,
         Route::Gain,
         Route::GainToCry,
+        Route::ViewToMushroom,
+        Route::RewardToMushroom,
+        Route::Approach,
     ];
 
     /// The routes of today's brain (docs/routing § Today's routes): every
-    /// route, since the gain routes went on by default (D82, D83).
+    /// route but the mushroom's, which is off by default (D86); the gain
+    /// routes went on by default (D82, D83).
     pub const TODAY: [Route; 21] = [
         Route::View,
         Route::ForecastToVolatility,
@@ -152,6 +164,9 @@ impl Route {
             Route::Tended => (Body, Neuromod),
             Route::Gain => (Neuromod, Prefrontal),
             Route::GainToCry => (Neuromod, Caregiver),
+            Route::ViewToMushroom => (Body, Mushroom),
+            Route::RewardToMushroom => (Neuromod, Mushroom),
+            Route::Approach => (Mushroom, Motor),
         }
     }
 
@@ -230,6 +245,8 @@ mod tests {
         for r in Route::ALL {
             assert_eq!(t.carries(r), Route::TODAY.contains(&r), "{r:?}");
         }
+        assert!(!t.carries(Route::Approach));
+        assert!(t.with(Route::Approach).carries(Route::Approach));
         let cut = t.without(Route::Gain);
         assert!(!cut.carries(Route::Gain));
         assert!(cut.with(Route::Gain).carries(Route::Gain));
@@ -261,6 +278,6 @@ mod tests {
             assert_eq!(m & r.bit(), 0, "{r:?}");
             m | r.bit()
         });
-        assert_eq!(all.count_ones(), 21);
+        assert_eq!(all.count_ones(), 24);
     }
 }
