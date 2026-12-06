@@ -191,13 +191,14 @@ pub struct Flat<R = Region> {
 pub type Regions = &'static [routing::Region];
 
 /// The grid's stages in wake order (docs/brain § 1, D85): senses and
-/// actions, drives, memory, language. Body, Mentor, Neuromod and Caregiver
+/// actions, drives (with the mushroom, a value learner, D86), memory,
+/// language. Body, Mentor, Neuromod and Caregiver
 /// are outside them, awake from birth.
 pub const STAGES: [Regions; 4] = {
     use routing::Region::*;
     [
         &[Sensory, Motor],
-        &[Prefrontal],
+        &[Prefrontal, Mushroom],
         &[Hippocampus],
         &[Language],
     ]

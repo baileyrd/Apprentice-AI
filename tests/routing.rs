@@ -10,6 +10,7 @@ use apprentice::life::{self, Learner};
 use apprentice::memory::{Memory, Recall};
 use apprentice::mentor::{Foretell, Mentor, Teaching};
 use apprentice::model::Rates;
+use apprentice::mushroom::Wiring;
 use apprentice::neuromod::Sensitivity;
 use apprentice::routing::{Region, Route, Table};
 use apprentice::sim::Sim;
@@ -170,4 +171,44 @@ fn always_awake_stages_change_nothing() {
     let born = || learner(None).staged(Stages::new(Rule::default()));
     assert_ne!(mentored_mind(born()), plain_m);
     assert_ne!(raised_mind(born()), plain_r);
+}
+
+/// Mushroom route (docs/routing § Mushroom route, D86, mark 3).
+fn shroomed(table: Option<Table>, weight: f64) -> Learner {
+    learner(table).mushroom(Wiring {
+        weight,
+        ..Wiring::new(SEED)
+    })
+}
+
+fn every_route() -> Table {
+    Table::today()
+        .with(Route::ViewToMushroom)
+        .with(Route::RewardToMushroom)
+        .with(Route::Approach)
+}
+
+#[test]
+fn a_mushroom_behind_todays_table_changes_nothing() {
+    assert_eq!(
+        mentored_mind(shroomed(Some(Table::today()), 1.0)),
+        mentored(None)
+    );
+    assert_eq!(
+        raised_mind(shroomed(Some(Table::today()), 1.0)),
+        raised(None)
+    );
+}
+
+#[test]
+fn a_carried_mushroom_changes_the_life() {
+    let plain = mentored(None);
+    assert_ne!(mentored_mind(shroomed(None, 1.0)), plain);
+    assert_ne!(mentored_mind(shroomed(Some(every_route()), 1.0)), plain);
+}
+
+#[test]
+fn a_mushroom_of_weight_zero_acts_as_none() {
+    assert_eq!(mentored_mind(shroomed(None, 0.0)), mentored(None));
+    assert_eq!(raised_mind(shroomed(None, 0.0)), raised(None));
 }

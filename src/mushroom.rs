@@ -4,11 +4,14 @@
 //! the reward signal fires. Local (D2): each weight reads its own unit's
 //! activity, its own value and the broadcast reward.
 //!
-//! Standalone: a cue-choice task and four arms (the current kind-keyed rule,
-//! a dense local readout, the mushroom, and an oracle table). Nothing is
-//! wired into `Apprentice`; no default changes (D1, D30).
+//! A cue-choice task and four arms (the current kind-keyed rule, a dense
+//! local readout, the mushroom, and an oracle table). In the grid it is a
+//! region behind the routing table, off by default ([`Wired`], D86); no
+//! default changes (D1, D30).
 
+use crate::body::Observation;
 use crate::facing::{FEATURES, NOISE};
+use crate::model::{KINDS, kind};
 use crate::neuromod::{Neuromod, Sensitivity, learn};
 use crate::rng::Rng;
 
@@ -54,14 +57,21 @@ pub struct Mushroom {
 }
 
 impl Mushroom {
-    /// Random fixed projection from `seed`; both readouts start at 1.
+    /// Random fixed projection of the cue task's features from `seed`;
+    /// both readouts start at 1.
     pub fn new(shape: Shape, seed: u64) -> Self {
+        Self::over(shape, FEATURES, seed)
+    }
+
+    /// Random fixed projection of `features` inputs from `seed`; both
+    /// readouts start at 1.
+    pub fn over(shape: Shape, features: usize, seed: u64) -> Self {
         let mut rng = Rng::new(seed);
         let reads = (0..shape.units)
             .map(|_| {
                 let mut chosen: Vec<usize> = vec![];
-                while chosen.len() < shape.fan_in.min(FEATURES) {
-                    let f = rng.below(FEATURES);
+                while chosen.len() < shape.fan_in.min(features) {
+                    let f = rng.below(features);
                     if !chosen.contains(&f) {
                         chosen.push(f);
                     }
@@ -120,6 +130,91 @@ impl Mushroom {
             learn(w, rate, gain, reward.abs(), trace);
             *w = w.max(0.0);
         }
+    }
+}
+
+/// Features of the grid percept: the 3×3 view, one-hot per square.
+pub const VIEW_FEATURES: usize = 9 * KINDS;
+
+/// The grid percept (D86): the view, one-hot per square, walls included.
+pub fn percept(obs: &Observation) -> Vec<f64> {
+    let mut x = vec![0.0; VIEW_FEATURES];
+    for (i, &cell) in obs.view.iter().enumerate() {
+        x[i * KINDS + kind(cell)] = 1.0;
+    }
+    x
+}
+
+/// How the mushroom is wired into the grid apprentice (D86).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Wiring {
+    pub shape: Shape,
+    /// Scale of its approach drive in the `Eat` option's value.
+    pub weight: f64,
+    /// Seed of the fixed projection; the caller's, never the apprentice's rng.
+    pub seed: u64,
+}
+
+impl Wiring {
+    /// #1600's tuned shape, not re-tuned for the grid; weight 1.0. The seed
+    /// is the life seed mixed as the standalone task mixes it.
+    pub fn new(life_seed: u64) -> Self {
+        Self {
+            shape: Shape {
+                units: 5_000,
+                active: 250,
+                fan_in: 3,
+            },
+            weight: 1.0,
+            seed: life_seed ^ 0x6b65_6e79,
+        }
+    }
+}
+
+/// The mushroom as a grid region: the learner and the view it last coded
+/// for eating.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Wired {
+    pub wiring: Wiring,
+    pub learner: Mushroom,
+    /// The percept seen when `Eat` was last scored; `None` if not coded.
+    seen: Option<Vec<f64>>,
+}
+
+impl Wired {
+    /// A fresh learner from `wiring`.
+    pub fn new(wiring: Wiring) -> Self {
+        Self {
+            wiring,
+            learner: Mushroom::over(wiring.shape, VIEW_FEATURES, wiring.seed),
+            seen: None,
+        }
+    }
+
+    /// Codes `obs` for eating here, or forgets the last code if the view
+    /// does not reach it.
+    pub fn see(&mut self, obs: Option<&Observation>) {
+        self.seen = obs.map(percept);
+    }
+
+    /// Weighted approach drive for eating at what it saw; 0 if not coded.
+    pub fn approach(&self) -> f64 {
+        self.seen
+            .as_ref()
+            .map_or(0.0, |x| self.wiring.weight * self.learner.drive(x))
+    }
+
+    /// Learns from `reward` after eating at what it saw. Nothing if it saw
+    /// nothing or the reward is 0.
+    pub fn learn(&mut self, reward: f64, rate: f64) {
+        if let Some(x) = &self.seen {
+            self.learner.learn(x, reward, rate, 1.0);
+        }
+    }
+
+    /// Both readouts, approach then avoid.
+    pub fn weights(&self) -> (&[f64], &[f64]) {
+        (&self.learner.approach, &self.learner.avoid)
     }
 }
 
@@ -233,6 +328,34 @@ mod tests {
 
     fn x() -> Vec<f64> {
         present(&R, &mut Rng::new(1))
+    }
+
+    #[test]
+    fn over_the_cue_features_is_new() {
+        assert_eq!(
+            Mushroom::over(shape(), FEATURES, 7),
+            Mushroom::new(shape(), 7)
+        );
+    }
+
+    #[test]
+    fn the_percept_is_one_hot_per_square() {
+        use crate::world::{Cell, Pos};
+        let mut view = [Cell::Empty; 9];
+        view[0] = Cell::Wall;
+        view[Observation::CENTER] = Cell::Food;
+        view[7] = Cell::Hazard;
+        let obs = Observation {
+            view,
+            energy: 50,
+            offset: Pos { x: 0, y: 0 },
+        };
+        let x = percept(&obs);
+        assert_eq!(x.len(), VIEW_FEATURES);
+        assert_eq!(x.iter().sum::<f64>(), 9.0);
+        for (i, &cell) in obs.view.iter().enumerate() {
+            assert_eq!(x[i * KINDS + kind(cell)], 1.0);
+        }
     }
 
     #[test]
