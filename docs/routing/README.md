@@ -257,3 +257,23 @@ Not judged on learning (D74): no fresh seeds; next fresh stays 2701+.
 Reported, not marked: spent 101–110 bush lives, mushroom on (no table) vs
 off: meals, sleeps, `Eat` choices the mushroom term changed, share of
 weights moved. `cargo run --release --bin mushroom_grid`.
+
+### Results (2026-12-06, PR #69)
+
+1. Met: unit tests pass (`mushroom`, `routing`, `apprentice`, `staging`).
+2. Met: golden hashes unchanged; `gate --judge` stdout and every output
+   file, `mushroom --judge` and `staged_grid` stdout identical to main
+   5fd9e07 on head d7d9ad2 (judge run 47597773458, "mark 2 met").
+3. Met: `tests/routing` passes (behind `Table::today()` = no mushroom; with
+   routes 22–24 carried, or no table, the life differs; weight 0 = none).
+
+Reported (same run, spent 101–110, 20,000 bush steps, mushroom on with no
+table vs off): the mushroom as wired starves the apprentice. Mean meals
+789.5 vs 1,489.7 (−700.2, −47%), sleeps 390.7 vs 25.7 (+365.0, ~15×),
+futile eats 4.8 vs 56.7 (−51.9, −92%); weights moved 7.7–11.3%. Worse on
+all 10 seeds. Not a mark. Likely cause, not checked: eat slots start at
++25 (optimism), so meals and empty eats alike come out as negative
+reward; the rule only depresses weights, so approach weights shared by
+look-alike views fall and cannot recover, and with weight 1.0 the drive
+(±1) outweighs the kind slot's eat value (≤ ~1). Shape and weight are
+untuned #1600 defaults (D86).
