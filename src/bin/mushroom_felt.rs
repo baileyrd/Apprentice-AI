@@ -17,10 +17,11 @@ use apprentice::mushroom::{Graft, Teach};
 const USAGE: &str = "\
 usage: mushroom_felt --range LIST [--out DIR]
 
-Judges M (mushroom taught from felt, weight 1.0) against P (off) on the
-shared life for the seeds in LIST (e.g. 101-102 smoke, 2701-2900 judging),
-prints each mark's verdict and writes DIR/mushroom_felt.csv (default DIR:
-runs/mushroom-felt).";
+Compares M (mushroom taught from felt, weight 1.0) with P (off) on the
+shared life for the seeds in LIST and prints each mark's interval. Only the
+held-out block 2701-2900 is a judgment, with a reading; any other LIST
+(e.g. spent 101-102) is a smoke run with no reading. Writes
+DIR/judgment.csv or DIR/smoke.csv (default DIR: runs/mushroom-felt).";
 
 type Error = Box<dyn std::error::Error>;
 
@@ -29,6 +30,33 @@ const TUNED: Graft = Graft {
     teach: Teach::Felt,
     weight: 1.0,
 };
+
+/// The held-out block D88 judges on, once.
+const JUDGED: std::ops::RangeInclusive<u64> = 2701..=2900;
+
+/// A judgment on exactly `JUDGED`, or a smoke run on anything else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Smoke,
+    Judgment,
+}
+
+impl Mode {
+    fn of(seeds: &[u64]) -> Self {
+        if seeds.iter().copied().eq(JUDGED) {
+            Self::Judgment
+        } else {
+            Self::Smoke
+        }
+    }
+
+    fn csv(self) -> &'static str {
+        match self {
+            Self::Smoke => "smoke.csv",
+            Self::Judgment => "judgment.csv",
+        }
+    }
+}
 
 /// D15: at most +0.25 wrong per home test, raw, upper end.
 const HOME_LIMIT: f64 = 0.25;
@@ -89,10 +117,18 @@ fn reading(v1: Verdict, guards: Verdict, v3: Verdict) -> &'static str {
     if guards == Verdict::Missed {
         return "Reading: a guard missed -> stays off; offer keep-as-experiment or delete";
     }
-    if guards == Verdict::Met && v3 == Verdict::Met && v1 == Verdict::Met {
-        return "Reading: all marks met -> recommend on by default (own PR, Nano's OK)";
+    if guards != Verdict::Met || v3 != Verdict::Met {
+        return "Reading: a guard unclear, none missed -> stays off as an experiment setting";
     }
-    "Reading: not every mark met, nothing missed -> stays off as an experiment setting"
+    match v1 {
+        Verdict::Met => "Reading: all marks met -> recommend on by default (own PR, Nano's OK)",
+        Verdict::Missed => {
+            "Reading: headline missed, guards met -> stays off as an experiment setting"
+        }
+        Verdict::Unclear => {
+            "Reading: headline unclear, guards met -> stays off as an experiment setting"
+        }
+    }
 }
 
 fn judge(seeds: &[u64], out: &PathBuf) -> Result<(), Error> {
@@ -102,7 +138,8 @@ fn judge(seeds: &[u64], out: &PathBuf) -> Result<(), Error> {
     };
     let (first, last) = (seeds[0], seeds[seeds.len() - 1]);
     println!(
-        "M = {TUNED:?}; seeds {first}..{last} ({}), paired M vs P",
+        "{:?}: M = {TUNED:?}; seeds {first}..{last} ({}), paired M vs P",
+        Mode::of(seeds),
         seeds.len()
     );
     let v1 = mark(
@@ -157,9 +194,13 @@ fn judge(seeds: &[u64], out: &PathBuf) -> Result<(), Error> {
         println!("  {name}: {}", shown(&c, &raw));
     }
 
-    println!("{}", reading(v1, worst(v2, v4), v3));
+    let mode = Mode::of(seeds);
+    match mode {
+        Mode::Judgment => println!("{}", reading(v1, worst(v2, v4), v3)),
+        Mode::Smoke => println!("Smoke run, not the judged block {JUDGED:?}: no reading"),
+    }
     fs::create_dir_all(out)?;
-    fs::write(out.join("mushroom_felt.csv"), csv(&lives))?;
+    fs::write(out.join(mode.csv()), csv(&lives))?;
     Ok(())
 }
 
@@ -230,5 +271,25 @@ mod tests {
         assert!(!reading(Unclear, Met, Met).contains("recommend on"));
         assert!(reading(Met, Met, Missed).contains("D15"));
         assert!(reading(Met, Missed, Met).contains("guard missed"));
+    }
+
+    #[test]
+    fn a_missed_headline_reads_as_missed() {
+        let r = reading(Missed, Met, Met);
+        assert!(r.contains("headline missed") && !r.contains("recommend on"));
+        assert!(reading(Unclear, Met, Met).contains("headline unclear"));
+        assert!(!reading(Met, Unclear, Met).contains("recommend on"));
+    }
+
+    #[test]
+    fn only_the_exact_held_out_block_is_a_judgment() {
+        let block: Vec<u64> = JUDGED.collect();
+        assert_eq!(Mode::of(&block), Mode::Judgment);
+        assert_eq!(Mode::of(&[101, 102]), Mode::Smoke);
+        assert_eq!(Mode::of(&block[1..]), Mode::Smoke);
+        let mut more = block.clone();
+        more.push(2901);
+        assert_eq!(Mode::of(&more), Mode::Smoke);
+        assert_ne!(Mode::Smoke.csv(), Mode::Judgment.csv());
     }
 }

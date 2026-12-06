@@ -65,6 +65,9 @@ step.
 ## Step 2: judged once (only with Nano's explicit OK)
 
 - **Seeds**: 200 fresh, 2701–2900, judged once; smoke on spent 101–102.
+  `mushroom_felt --range 2701-2900` is the only call that prints a reading
+  (`judgment.csv`); any other range is a smoke run with no reading
+  (`smoke.csv`). Not wired to the `judge` label until Nano approves Q21.
 - **Lives**: the shared life, `life::lives_under` (as D77), which includes
   the home test. `life::Setting` gains an optional mushroom (`Teach::Felt`,
   the tuned weight, seed = life seed ^ 0x6b65_6e79); `None` is the default.
