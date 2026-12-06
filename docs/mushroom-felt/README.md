@@ -42,12 +42,16 @@ prediction error). Built behind the switch, off, while Nano decides.
    identical to main 7bb580f.
 4. `Felt` behind `Table::today()` equals no mushroom (`tests/routing`), and
    the life differs once routes 22–24 are carried.
-5. The `life::Setting` change: with the mushroom `None`, `neuromod_routes`
-   tuning stdout on 101–110 is identical to main.
+
+Baseline: `.github/judge/run.sh` fetches `origin/main` when it runs and
+prints the commit it compared against on the "mark 2 met" line; main was
+7bb580f when this PR (#71) was opened. The results below name the commit the
+run actually used.
 
 ### Tuning (spent 101–110, disclosed)
 
-`mushroom_why --teach felt` (bush life, 20,000 steps), shape unchanged. The
+`mushroom_why --tune` (bush life, 20,000 steps, teaching from felt), shape
+unchanged. The
 only knob is `weight` ∈ {1.0, 0.5, 0.25}. A weight passes if all hold:
 
 - mean on-arm meals ≥ the off arm's lowest seed's meals;
@@ -66,6 +70,9 @@ step.
   the tuned weight, seed = life seed ^ 0x6b65_6e79); `None` is the default.
 - **Arms**: M = mushroom on (no table) vs P = off, paired per seed, both on
   the head's `Drives::default()`.
+- **Byte-identity for the `Setting` change** (mark 5 of D87, moved here
+  because step 1 does not touch `life::Setting`): with the mushroom `None`,
+  `neuromod_routes` tuning stdout on 101–110 is identical to main.
 - **Reading**: D12 paired ratio (x+1)/(b+1), geometric mean, 90% interval,
   raw differences beside %.
 
