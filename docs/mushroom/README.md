@@ -3,8 +3,9 @@
 Card #1600, fourth build card of `docs/brain`. Nano approved it with #1597–#1601
 (D45) and then ruled "implement 1600 regardless" (D49): it is built whatever
 the comparison below finds. Design D62–D64. It needs only #1597's reward
-signal (`neuromod`, D46). Nothing here is wired into `Apprentice` or flips a
-default (D1, D30); wiring would be a later card with its own PR (Q17).
+signal (`neuromod`, D46). Nothing here flips a
+default (D1, D30). Wiring into `Apprentice`, default off behind the routing
+table, came later: docs/routing § Mushroom route (D74 step 4, D86).
 
 ## Step 1: what the existing value learning already does
 
