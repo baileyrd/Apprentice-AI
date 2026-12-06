@@ -145,6 +145,16 @@ pub fn percept(obs: &Observation) -> Vec<f64> {
     x
 }
 
+/// What the mushroom learns from after a tried `Eat` (docs/mushroom-felt,
+/// D87). Either is divided by `Drives::scale`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Teach {
+    /// The broadcast valence forecast error (D86).
+    Forecast,
+    /// The energy felt, as the valence slot sees it (D87).
+    Felt,
+}
+
 /// How the mushroom is wired into the grid apprentice (D86).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Wiring {
@@ -153,11 +163,14 @@ pub struct Wiring {
     pub weight: f64,
     /// Seed of the fixed projection; the caller's, never the apprentice's rng.
     pub seed: u64,
+    /// What it learns from; `Forecast` by default (D86).
+    pub teach: Teach,
 }
 
 impl Wiring {
-    /// #1600's tuned shape, not re-tuned for the grid; weight 1.0. The seed
-    /// is the life seed mixed as the standalone task mixes it.
+    /// #1600's tuned shape, not re-tuned for the grid; weight 1.0; taught
+    /// by the forecast error (D86). The seed is the life seed mixed as the
+    /// standalone task mixes it.
     pub fn new(life_seed: u64) -> Self {
         Self {
             shape: Shape {
@@ -167,6 +180,26 @@ impl Wiring {
             },
             weight: 1.0,
             seed: life_seed ^ 0x6b65_6e79,
+            teach: Teach::Forecast,
+        }
+    }
+}
+
+/// A mushroom for a life of any seed: what it learns from and its weight;
+/// the shape and seed are `Wiring::new`'s (docs/mushroom-felt, D88).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Graft {
+    pub teach: Teach,
+    pub weight: f64,
+}
+
+impl Graft {
+    /// The wiring for a life on `life_seed`.
+    pub fn wiring(self, life_seed: u64) -> Wiring {
+        Wiring {
+            teach: self.teach,
+            weight: self.weight,
+            ..Wiring::new(life_seed)
         }
     }
 }
@@ -375,6 +408,24 @@ mod tests {
             assert_eq!(changed, on.contains(&u), "unit {u}");
             assert_eq!(m.approach[u], before.approach[u]);
         }
+    }
+
+    #[test]
+    fn a_graft_wires_as_new_but_for_teach_and_weight() {
+        let g = Graft {
+            teach: Teach::Felt,
+            weight: 0.5,
+        };
+        let w = g.wiring(101);
+        assert_eq!((w.teach, w.weight), (Teach::Felt, 0.5));
+        assert_eq!(
+            Wiring {
+                teach: Teach::Forecast,
+                weight: 1.0,
+                ..w
+            },
+            Wiring::new(101)
+        );
     }
 
     #[test]

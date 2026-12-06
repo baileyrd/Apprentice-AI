@@ -224,7 +224,7 @@ cannot.
 | # | From | To | What | Not carried |
 |---|---|---|---|---|
 | 22 ViewToMushroom | Body | Mushroom | the view | no code, no learning, drive 0 |
-| 23 RewardToMushroom | Neuromod | Mushroom | reward | weights unchanged |
+| 23 RewardToMushroom | Neuromod | Mushroom | reward (forecast error; felt with `Teach::Felt`, D87) | weights unchanged |
 | 24 Approach | Mushroom | Motor | approach drive for eating here | drive not added; it still learns |
 
 `Route::ALL` is 24; `Route::TODAY` and `Table::today()` stay the 21 routes

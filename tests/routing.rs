@@ -10,7 +10,7 @@ use apprentice::life::{self, Learner};
 use apprentice::memory::{Memory, Recall};
 use apprentice::mentor::{Foretell, Mentor, Teaching};
 use apprentice::model::Rates;
-use apprentice::mushroom::Wiring;
+use apprentice::mushroom::{Teach, Wiring};
 use apprentice::neuromod::Sensitivity;
 use apprentice::routing::{Region, Route, Table};
 use apprentice::sim::Sim;
@@ -211,4 +211,25 @@ fn a_carried_mushroom_changes_the_life() {
 fn a_mushroom_of_weight_zero_acts_as_none() {
     assert_eq!(mentored_mind(shroomed(None, 0.0)), mentored(None));
     assert_eq!(raised_mind(shroomed(None, 0.0)), raised(None));
+}
+
+/// Teaching from felt (docs/mushroom-felt, D87, step 1 mark 4).
+fn felt(table: Option<Table>) -> Learner {
+    learner(table).mushroom(Wiring {
+        teach: Teach::Felt,
+        ..Wiring::new(SEED)
+    })
+}
+
+#[test]
+fn a_felt_mushroom_behind_todays_table_changes_nothing() {
+    assert_eq!(mentored_mind(felt(Some(Table::today()))), mentored(None));
+    assert_eq!(raised_mind(felt(Some(Table::today()))), raised(None));
+}
+
+#[test]
+fn a_carried_felt_mushroom_changes_the_life() {
+    let plain = mentored(None);
+    assert_ne!(mentored_mind(felt(None)), plain);
+    assert_ne!(mentored_mind(felt(Some(every_route()))), plain);
 }

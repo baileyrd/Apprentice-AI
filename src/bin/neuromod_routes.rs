@@ -86,6 +86,7 @@ fn setting(m: Option<Modulation>) -> Setting {
     Setting {
         recall: Recall::default(),
         drives: drives(m),
+        mushroom: None,
     }
 }
 
