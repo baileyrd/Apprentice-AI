@@ -95,21 +95,6 @@ fn reading(v1: Verdict, guards: Verdict, v3: Verdict) -> &'static str {
     "Reading: not every mark met, nothing missed -> stays off as an experiment setting"
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use Verdict::{Met, Missed, Unclear};
-
-    #[test]
-    fn recommends_on_only_when_every_mark_is_met() {
-        assert!(reading(Met, Met, Met).contains("recommend on"));
-        assert!(!reading(Met, Met, Unclear).contains("recommend on"));
-        assert!(!reading(Unclear, Met, Met).contains("recommend on"));
-        assert!(reading(Met, Met, Missed).contains("D15"));
-        assert!(reading(Met, Missed, Met).contains("guard missed"));
-    }
-}
-
 fn judge(seeds: &[u64], out: &PathBuf) -> Result<(), Error> {
     let lives = lives_under(seeds, &[setting(None), setting(Some(TUNED))])?;
     let arm = |i: usize, f: fn(&Life) -> f64| -> Vec<f64> {
@@ -231,4 +216,19 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use Verdict::{Met, Missed, Unclear};
+
+    #[test]
+    fn recommends_on_only_when_every_mark_is_met() {
+        assert!(reading(Met, Met, Met).contains("recommend on"));
+        assert!(!reading(Met, Met, Unclear).contains("recommend on"));
+        assert!(!reading(Unclear, Met, Met).contains("recommend on"));
+        assert!(reading(Met, Met, Missed).contains("D15"));
+        assert!(reading(Met, Missed, Met).contains("guard missed"));
+    }
 }
