@@ -176,14 +176,17 @@ fn live(seed: u64, steps: usize, window: usize, arm: Arm, weight: f64) -> Result
         let now = approach_sum(mind);
         let drop = held - now;
         held = now;
+        // A sleep reset teaches nothing (`feel` returns early), so the felt
+        // arm leaves it out of the reward statistics; other arms unchanged.
+        let counts = !(arm == Arm::Felt && o.slept);
         match o.event {
-            Event::Ate => {
+            Event::Ate if counts => {
                 w.food_drop += drop;
                 w.food_eats += 1;
                 w.food_neg += u32::from(reward < 0.0);
                 w.food_reward += reward;
             }
-            Event::AteNothing => {
+            Event::AteNothing if counts => {
                 w.empty_drop += drop;
                 w.empty_eats += 1;
                 w.empty_neg += u32::from(reward < 0.0);
