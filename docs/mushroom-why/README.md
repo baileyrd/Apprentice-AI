@@ -65,3 +65,5 @@ reward that can only be negative. Candidate fixes, none tried here:
 The first goes at the cause; the other two only soften it. Any of them is a
 change to D86's wiring and needs its own pinned marks; judging it on
 learning needs fresh seeds (2701+).
+
+Follow-up: card #1701, docs/mushroom-felt (teach from felt, D87/D88).

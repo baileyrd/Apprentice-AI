@@ -1,0 +1,97 @@
+# Teach the mushroom from what was felt (card #1701)
+
+Follow-up to docs/mushroom-why (PR #70): under D86 the mushroom learns from
+the valence forecast error, every eat slot starts at `optimism` 25, so every
+reward it sees is negative, early futile eats cut its approach weights, and
+it starves the apprentice (spent 101–110: meals 1,489.7 → 789.5, sleeps
+25.7 → 390.7). Design D87 (step 1) and D88 (step 2). Mushroom stays off by
+default; nothing here flips a default (D1).
+
+## The candidate (one, D13)
+
+On a tried `Eat` the mushroom learns from **felt / `Drives::scale`**: the
+same `felt` the valence slot uses in `Apprentice::feel` (energy after minus
+before, plus crier relief when a crier is present), at rate
+`Drives::learning`, gain 1.0, no modulation. A meal sends about +0.96, a
+futile eat about −0.04. Felt of exactly 0 changes nothing. It still goes
+through route 23 (`RewardToMushroom`): cut, the weights stay unchanged.
+
+**Switch, not a replacement**: `mushroom::Teach { Forecast, Felt }` as a
+`teach` field on `Wiring`. `Wiring::new` keeps `Forecast`, so D86's path
+stays bit for bit and `mushroom_grid` / `mushroom_why` still reproduce.
+
+Held back: weights relaxing toward 1 (card candidate 2) is a second
+mechanism; it becomes the next step only if tuning finds no candidate, with
+its own marks first. Rejected: waiting for the eat slot to settle (a meal's
+error stays a small negative, so avoid weights would still never move).
+
+Open: Q21 (teaching from felt departs from docs/brain § 3's signed
+prediction error). Built behind the switch, off, while Nano decides.
+
+## Step 1: plumbing and tuning (spent seeds only)
+
+### Marks (pinned before any run)
+
+1. Unit tests: `Felt` sends felt / scale only after a tried `Eat`; route 23
+   cut leaves the weights unchanged under both `Teach` values; `Forecast`
+   equals D86 bit for bit; felt 0 leaves every weight unchanged.
+2. Mushroom off: identical to main 7bb580f, as docs/routing § Mushroom
+   mark 2 (golden hashes; `gate --judge` stdout and `--out` DIR;
+   `mushroom --judge`; `staged_grid`).
+3. With `Teach::Forecast`, `mushroom_grid` and `mushroom_why` stdout are
+   identical to main 7bb580f.
+4. `Felt` behind `Table::today()` equals no mushroom (`tests/routing`), and
+   the life differs once routes 22–24 are carried.
+5. The `life::Setting` change: with the mushroom `None`, `neuromod_routes`
+   tuning stdout on 101–110 is identical to main.
+
+### Tuning (spent 101–110, disclosed)
+
+`mushroom_why --teach felt` (bush life, 20,000 steps), shape unchanged. The
+only knob is `weight` ∈ {1.0, 0.5, 0.25}. A weight passes if all hold:
+
+- mean on-arm meals ≥ the off arm's lowest seed's meals;
+- mean on-arm sleeps ≤ the off arm's highest seed's sleeps;
+- on every seed, some avoid weight is below 1.0 at the end of the life.
+
+Pick the largest weight that passes. If none passes there is no candidate:
+write it up, judge nothing, ask for no seeds; recovery becomes the next
+step.
+
+## Step 2: judged once (only with Nano's explicit OK)
+
+- **Seeds**: 200 fresh, 2701–2900, judged once; smoke on spent 101–102.
+- **Lives**: the shared life, `life::lives_under` (as D77), which includes
+  the home test. `life::Setting` gains an optional mushroom (`Teach::Felt`,
+  the tuned weight, seed = life seed ^ 0x6b65_6e79); `None` is the default.
+- **Arms**: M = mushroom on (no table) vs P = off, paired per seed, both on
+  the head's `Drives::default()`.
+- **Reading**: D12 paired ratio (x+1)/(b+1), geometric mean, 90% interval,
+  raw differences beside %.
+
+Marks:
+
+1. Headline: bush test sleeps ≤ −10% (D24).
+2. Each ≤ +10%: bush upbringing sleeps, barren test sleeps, barren
+   upbringing sleeps, `home_wrong_100`.
+3. D15 hard limit: raw paired `home_wrong_100` M − P, upper end ≤ +0.25.
+4. Bush test meals ≥ −10% (the damage PR #70 found).
+
+Verdicts (as D77): all met → recommend on by default, in its own PR with
+Nano's OK. Mark 3 missed → stays off. Another guard missed → stays off;
+offer keep-as-experiment or delete. Headline not met, guards met → stays off
+as an experiment setting, reported plainly.
+
+Reported, not marked: a `mushroom_why`-style bush life (meals, sleeps,
+eat-on-food %, mean approach and avoid weights, drive on food and on empty
+views), futile eats, share of weights at 0.
+
+Caveat for the headline: in the grid, whether eating pays depends on the
+kind of square underfoot, which valence already learns, so the headline may
+well come out unclear even with every guard met.
+
+If Nano declines the seeds, step 1 ships alone, unjudged and off.
+
+## Results
+
+Not run yet.
