@@ -30,8 +30,9 @@ use crate::caregiver::CRIES;
 use crate::model::{Belief, KINDS, PredictiveCoding, Rates, WorldModel, error, kind, one_hot};
 use crate::neuromod::{Neuromod, Sensitivity, Signals, learn};
 use crate::rng::Rng;
-use crate::routing::{Route, Table};
+use crate::routing::{Region, Route, Table};
 use crate::sim::Outcome;
+use crate::staging::Stages;
 use crate::world::{Cell, Dir, Pos};
 
 /// An agent that also learns a world model, and lets experiments look at
@@ -290,6 +291,9 @@ pub struct Apprentice<M = PredictiveCoding> {
     /// Which routes between regions carry (docs/routing); `None`, the
     /// default, carries every route.
     table: Option<Table>,
+    /// Staged waking (docs/staging, D85): which regions are awake yet;
+    /// `None`, the default, has every region awake.
+    stages: Option<Stages>,
 }
 
 /// Meaning of a word on its first check, before what was seen is learned.
@@ -321,11 +325,13 @@ impl<M: WorldModel> Apprentice<M> {
             neuromod: Neuromod::new(),
             crier: None,
             table: None,
+            stages: None,
         }
     }
 
     /// Wipes its own learned values, as at birth: valence, volatility,
-    /// when it last saw each square, words heard and their meanings.
+    /// when it last saw each square, words heard and their meanings. Which
+    /// stages are awake is development, not a value: it stays.
     pub fn forget_values(&mut self) {
         self.valence = Valence::new(self.drives.optimism);
         self.volatility = 0.0;
@@ -352,6 +358,19 @@ impl<M: WorldModel> Apprentice<M> {
         self
     }
 
+    /// The same apprentice, its regions waking by `stages` (docs/staging,
+    /// D85): a sleeping stage's routes carry nothing. Without a table it is
+    /// gated from [`Table::today`].
+    pub fn staged(mut self, stages: Stages) -> Self {
+        self.stages = Some(stages);
+        self
+    }
+
+    /// Its staged waking so far; `None` if not staged.
+    pub fn stages(&self) -> Option<&Stages> {
+        self.stages.as_ref()
+    }
+
     /// Learning-rate gain from the signals now, along `route` with
     /// `pick`'s sensitivity; exactly 1.0 without modulation or if the
     /// route does not carry. Never below 0 (D76).
@@ -362,9 +381,24 @@ impl<M: WorldModel> Apprentice<M> {
         }
     }
 
-    /// Whether `route` carries; every route does without a table.
+    /// The table its regions talk through now: `table` (or, if staged,
+    /// [`Table::today`]) with every sleeping stage asleep; `None` carries
+    /// every route.
+    fn table(&self) -> Option<Table> {
+        match &self.stages {
+            None => self.table,
+            Some(s) => Some(s.gate(self.table.unwrap_or_else(Table::today))),
+        }
+    }
+
+    /// Whether `route` carries; every route does without a table or stages.
     fn carries(&self, route: Route) -> bool {
-        self.table.is_none_or(|t| t.carries(route))
+        self.table().is_none_or(|t| t.carries(route))
+    }
+
+    /// Whether `region` is awake; every region is without a table or stages.
+    fn is_awake(&self, region: Region) -> bool {
+        self.table().is_none_or(|t| t.is_awake(region))
     }
 
     /// The model's forecast at `at` sent along `route`, or no knowledge
@@ -438,7 +472,9 @@ impl<M: WorldModel> Apprentice<M> {
             // Only squares coming back into view: one that never left it
             // says nothing about how fast an unwatched world changes.
             let away = self.last_seen.get(&at).map_or(0, |&last| self.t - last);
-            if away > 1 {
+            // A sleeping prefrontal learns nothing (D85); a cut route 2
+            // alone still teaches it, from a uniform forecast.
+            if away > 1 && self.is_awake(Region::Prefrontal) {
                 let forecast = self.forecast(Route::ForecastToVolatility, at);
                 let rate = error(&forecast, sensed) / away as f64;
                 self.volatility += self.drives.vigilance * (rate - self.volatility);
@@ -612,6 +648,9 @@ impl<M: WorldModel> Apprentice<M> {
 impl<M: WorldModel> Agent for Apprentice<M> {
     fn act(&mut self, obs: &Observation) -> Action {
         self.t += 1;
+        if let Some(s) = &mut self.stages {
+            s.advance();
+        }
         self.learn_volatility(obs);
         self.surprise = if self.carries(Route::View) {
             self.model.observe(obs)
@@ -637,6 +676,10 @@ impl<M: WorldModel> Agent for Apprentice<M> {
         }
         let (action, tried) = self.choose(obs);
         self.pending = Some((tried, f64::from(obs.energy), obs.offset));
+        // A stage woken here (or in `feel`) waits for the next `act`.
+        if let Some(s) = &mut self.stages {
+            s.saw(self.t, self.surprise, &obs.view);
+        }
         action
     }
 
@@ -664,21 +707,23 @@ impl<M: WorldModel> Agent for Apprentice<M> {
         // Read before the slot is borrowed: the signals as they stand now,
         // before this outcome's reward is sent (D76).
         let gain = self.gain(Route::Gain, |m| m.valence);
-        let slot = match tried {
-            Tried::Enter(k) => &mut self.valence.enter[k],
-            Tried::Eat(k) => &mut self.valence.eat[k],
-            Tried::Rest => &mut self.valence.rest,
-            // A cry is forecast like a rest, and teaches only the cry.
-            Tried::Cry(_) => {
-                let reward = felt - self.valence.rest;
-                self.broadcast(tried, reward, rate);
-                return;
-            }
+        let update = |slot: &mut f64| {
+            let reward = felt - *slot;
+            // `rate * 1.0` is `rate` exactly, so the plain path is unchanged.
+            *slot += rate * gain * reward;
+            reward
         };
-        let reward = felt - *slot;
-        // `rate * 1.0` is `rate` exactly, so the plain path is unchanged.
-        *slot += rate * gain * reward;
+        let reward = match tried {
+            Tried::Enter(k) => update(&mut self.valence.enter[k]),
+            Tried::Eat(k) => update(&mut self.valence.eat[k]),
+            Tried::Rest => update(&mut self.valence.rest),
+            // A cry is forecast like a rest, and teaches only the cry.
+            Tried::Cry(_) => felt - self.valence.rest,
+        };
         self.broadcast(tried, reward, rate);
+        if let Some(s) = &mut self.stages {
+            s.felt(self.t, reward, felt);
+        }
     }
 
     fn sense(&mut self, needs: Needs) {
@@ -1154,6 +1199,36 @@ mod tests {
 
     fn routed(table: Table) -> Apprentice {
         taught(0.0).routed(table)
+    }
+
+    /// Staged from birth (D85): only senses and actions are awake, so the
+    /// sleeping stages learn nothing and are not consulted.
+    #[test]
+    fn sleeping_stages_learn_nothing() {
+        use crate::staging::{Rule, Stages};
+        let mut a = taught(0.0).staged(Stages::new(Rule::default()));
+        let valence = a.valence.clone();
+        eat_food(&mut a);
+        assert_eq!(a.valence, valence, "prefrontal learned asleep");
+        a.hear(ORIGIN, FOOD_WORD);
+        assert!(a.told.is_empty(), "language heard asleep");
+        let food = obs([Cell::Food; VIEW * VIEW], 50);
+        a.last_seen.insert(ORIGIN, 0);
+        a.t = 5;
+        a.act(&food);
+        assert_eq!(a.volatility, 0.0, "volatility learned asleep");
+        assert!(a.lexicon.is_empty());
+        for r in [
+            Route::Values,
+            Route::Hunger,
+            Route::Felt,
+            Route::Slept,
+            Route::Word,
+        ] {
+            assert!(!a.carries(r), "{r:?}");
+        }
+        assert!(a.carries(Route::View) && a.carries(Route::Surprise));
+        assert_ne!(a.surprise, 0.0, "senses should be awake");
     }
 
     fn eat_food(a: &mut Apprentice) {

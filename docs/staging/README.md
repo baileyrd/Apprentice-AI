@@ -9,6 +9,10 @@ with the caller.
 
 ## What is built (`src/staging.rs`)
 
+- **In the grid** (D85, D74 step 3): `Stages` wakes the brain's regions
+  in four stages behind the routing table, off by default; see
+  docs/routing § Staged waking.
+
 - **Two regions in the facing world** (D58): *sight*, a one-step predictor
   with no memory (`facing::Learner`, `Memory::None`), and *memory*, the clone
   learner of docs/hold. Sight is awake at birth. A sleeping region sees
