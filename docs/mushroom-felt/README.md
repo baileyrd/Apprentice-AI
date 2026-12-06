@@ -101,4 +101,26 @@ If Nano declines the seeds, step 1 ships alone, unjudged and off.
 
 ## Results
 
-Not run yet.
+### Step 1 (2026-12-06, judge run 47661096717, head 55fbabf, baseline main 7bb580f)
+
+1. Met: unit tests pass (`mushroom`, `routing`, `apprentice`, `staging`).
+2. Met: golden hashes unchanged; `gate --judge` stdout and every output
+   file, `mushroom --judge` and `staged_grid` stdout identical to main
+   7bb580f ("mark 2 met").
+3. Met: `mushroom_grid` and `mushroom_why` stdout identical to main
+   ("mark 3 met").
+4. Met: `tests/routing` passes.
+
+Tuning (spent 101–110, 20,000 bush steps), read by the pinned rule. Off:
+mean meals 1,489.7, sleeps 25.7; lowest seed meals 1,401, highest seed
+sleeps 83.
+
+| Weight | Mean meals | Mean sleeps | Avoid moved, every seed | Rule |
+|---|---|---|---|---|
+| 1.0 | 1,479.5 (−10.2, −0.7%) | 22.6 (−3.1) | yes | passes |
+| 0.5 | 1,486.4 (−3.3, −0.2%) | 20.6 (−5.1) | yes | passes |
+| 0.25 | 1,481.6 (−8.1, −0.5%) | 22.7 (−3.0) | yes | passes |
+
+**Pick: weight 1.0** (largest that passes). For contrast, D86's forecast
+teaching on the same lives: meals 789.5, sleeps 390.7. Tuning only, not a
+verdict: these are 10 spent seeds.
