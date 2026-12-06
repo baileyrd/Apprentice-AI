@@ -185,6 +185,25 @@ impl Wiring {
     }
 }
 
+/// A mushroom for a life of any seed: what it learns from and its weight;
+/// the shape and seed are `Wiring::new`'s (docs/mushroom-felt, D88).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Graft {
+    pub teach: Teach,
+    pub weight: f64,
+}
+
+impl Graft {
+    /// The wiring for a life on `life_seed`.
+    pub fn wiring(self, life_seed: u64) -> Wiring {
+        Wiring {
+            teach: self.teach,
+            weight: self.weight,
+            ..Wiring::new(life_seed)
+        }
+    }
+}
+
 /// The mushroom as a grid region: the learner and the view it last coded
 /// for eating.
 #[derive(Debug, Clone, PartialEq)]
@@ -389,6 +408,24 @@ mod tests {
             assert_eq!(changed, on.contains(&u), "unit {u}");
             assert_eq!(m.approach[u], before.approach[u]);
         }
+    }
+
+    #[test]
+    fn a_graft_wires_as_new_but_for_teach_and_weight() {
+        let g = Graft {
+            teach: Teach::Felt,
+            weight: 0.5,
+        };
+        let w = g.wiring(101);
+        assert_eq!((w.teach, w.weight), (Teach::Felt, 0.5));
+        assert_eq!(
+            Wiring {
+                teach: Teach::Forecast,
+                weight: 1.0,
+                ..w
+            },
+            Wiring::new(101)
+        );
     }
 
     #[test]

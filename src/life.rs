@@ -15,6 +15,7 @@ use crate::episode::{Port, RunError, Step, Watch, run, run_agent};
 use crate::home::{self, HOME_STEPS, Place, world};
 use crate::memory::{Memory, Recall, Traffic};
 use crate::model::{Rates, WorldModel, kind};
+use crate::mushroom::Graft;
 use crate::sim::{Config, Event, Outcome, Regrowth, Sim, SimError};
 use crate::world::{Cell, Pos};
 
@@ -254,8 +255,7 @@ pub fn raise(
     seed: u64,
     next: &Config,
 ) -> Result<(Learner, [Stay; RAISED]), SimError> {
-    let memory = Memory::new(Rates::default(), setting.recall);
-    let mut mind = Apprentice::with_model(setting.drives, memory, seed);
+    let mut mind = setting.mind(seed);
     let (last, other) = if next.regrowth == Regrowth::Anywhere {
         (bushes(), barren())
     } else {
@@ -330,8 +330,7 @@ fn add(a: Traffic, b: Traffic) -> Traffic {
 fn home_test(setting: Setting, seed: u64) -> Result<((u32, u32), u32), SimError> {
     let (mut wrong, mut strangers) = ((0, 0), 0);
     for place in trial_places() {
-        let memory = Memory::new(Rates::default(), setting.recall);
-        let mut mind = Apprentice::with_model(setting.drives, memory, seed);
+        let mut mind = setting.mind(seed);
         let answers = home_trial(&mut mind, place, seed)?.unwrap_or(Answers {
             asked: false,
             last: false,
@@ -392,6 +391,20 @@ pub type Measure = (&'static str, fn(&Life) -> f64);
 pub struct Setting {
     pub recall: Recall,
     pub drives: Drives,
+    /// A mushroom region (docs/mushroom-felt, D88); `None` is today's path.
+    pub mushroom: Option<Graft>,
+}
+
+impl Setting {
+    /// A fresh apprentice for a life on `seed`.
+    fn mind(self, seed: u64) -> Learner {
+        let memory = Memory::new(Rates::default(), self.recall);
+        let mind = Apprentice::with_model(self.drives, memory, seed);
+        match self.mushroom {
+            Some(g) => mind.mushroom(g.wiring(seed)),
+            None => mind,
+        }
+    }
 }
 
 impl From<Recall> for Setting {
@@ -399,6 +412,7 @@ impl From<Recall> for Setting {
         Self {
             recall,
             drives: Drives::default(),
+            mushroom: None,
         }
     }
 }

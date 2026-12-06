@@ -72,7 +72,8 @@ step.
   the head's `Drives::default()`.
 - **Byte-identity for the `Setting` change** (mark 5 of D87, moved here
   because step 1 does not touch `life::Setting`): with the mushroom `None`,
-  `neuromod_routes` tuning stdout on 101–110 is identical to main.
+  `neuromod_routes` default tuning stdout (spent 111–120, D80) is
+  identical to main.
 - **Reading**: D12 paired ratio (x+1)/(b+1), geometric mean, 90% interval,
   raw differences beside %.
 
