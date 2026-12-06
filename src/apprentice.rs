@@ -28,7 +28,7 @@ use crate::agent::Agent;
 use crate::body::{Action, Needs, Observation, Said, Word};
 use crate::caregiver::CRIES;
 use crate::model::{Belief, KINDS, PredictiveCoding, Rates, WorldModel, error, kind, one_hot};
-use crate::mushroom::{Wired, Wiring};
+use crate::mushroom::{Teach, Wired, Wiring};
 use crate::neuromod::{Neuromod, Sensitivity, Signals, learn};
 use crate::rng::Rng;
 use crate::routing::{Region, Route, Table};
@@ -762,9 +762,13 @@ impl<M: WorldModel> Agent for Apprentice<M> {
         };
         self.broadcast(tried, reward, rate);
         if matches!(tried, Tried::Eat(_)) && self.carries(Route::RewardToMushroom) {
-            let reward = self.neuromod.signals().reward / self.drives.scale;
+            let forecast = self.neuromod.signals().reward;
             if let Some(m) = &mut self.mushroom {
-                m.learn(reward, rate);
+                let signal = match m.wiring.teach {
+                    Teach::Forecast => forecast,
+                    Teach::Felt => felt,
+                };
+                m.learn(signal / self.drives.scale, rate);
             }
         }
         if let Some(s) = &mut self.stages {
@@ -1629,5 +1633,76 @@ mod tests {
         a.forget_values();
         assert_eq!(*learner(&a), fresh);
         assert_eq!(a.approach(&food_view()), Some(0.0));
+    }
+
+    // Teaching from felt (docs/mushroom-felt, D87, step 1 mark 1).
+
+    fn taught_by(teach: crate::mushroom::Teach, table: Option<Table>) -> Apprentice {
+        let a = taught(0.0).mushroom(Wiring { teach, ..small() });
+        match table {
+            Some(t) => a.routed(t),
+            None => a,
+        }
+    }
+
+    /// A fresh learner taught `reward` once at the food view, by hand.
+    fn by_hand(reward: f64) -> Mushroom {
+        let mut m = Mushroom::over(small().shape, crate::mushroom::VIEW_FEATURES, small().seed);
+        m.learn(&crate::mushroom::percept(&food_view()), reward, 0.2, 1.0);
+        m
+    }
+
+    #[test]
+    fn felt_teaching_sends_felt_over_scale_after_eating() {
+        use crate::mushroom::Teach;
+        let mut a = taught_by(Teach::Felt, None);
+        ate(&mut a); // felt +30
+        assert_eq!(*learner(&a), by_hand(30.0 / a.drives.scale));
+        let mut a = taught_by(Teach::Forecast, None);
+        ate(&mut a); // forecast +24, so +6
+        assert_eq!(*learner(&a), by_hand(6.0 / a.drives.scale));
+    }
+
+    #[test]
+    fn felt_teaching_learns_only_after_eating() {
+        let mut a = taught_by(crate::mushroom::Teach::Felt, None);
+        let fresh = learner(&a).clone();
+        a.act(&food_view());
+        a.pending = Some((Tried::Rest, 40.0, ORIGIN));
+        a.feel(&felt(70));
+        assert_eq!(*learner(&a), fresh);
+    }
+
+    #[test]
+    fn felt_teaching_learns_from_a_forecast_meal() {
+        let mut a = taught_by(crate::mushroom::Teach::Felt, None);
+        a.valence.eat[kind(Cell::Food)] = 30.0;
+        let fresh = learner(&a).clone();
+        ate(&mut a);
+        assert_ne!(*learner(&a), fresh);
+        let (approach, avoid) = a.wired().expect("wired").weights();
+        assert!(avoid.iter().any(|&w| w < 1.0));
+        assert!(approach.iter().all(|&w| w == 1.0));
+    }
+
+    #[test]
+    fn felt_zero_teaches_nothing() {
+        let mut a = taught_by(crate::mushroom::Teach::Felt, None);
+        let fresh = learner(&a).clone();
+        a.act(&food_view());
+        a.pending = Some((Tried::Eat(kind(Cell::Food)), 40.0, ORIGIN));
+        a.feel(&felt(40));
+        assert_eq!(*learner(&a), fresh);
+    }
+
+    #[test]
+    fn a_cut_reward_route_teaches_nothing_either_way() {
+        use crate::mushroom::Teach;
+        for teach in [Teach::Forecast, Teach::Felt] {
+            let mut a = taught_by(teach, Some(all_routes().without(Route::RewardToMushroom)));
+            let fresh = learner(&a).clone();
+            ate(&mut a);
+            assert_eq!(*learner(&a), fresh, "{teach:?}");
+        }
     }
 }

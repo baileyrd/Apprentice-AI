@@ -145,6 +145,16 @@ pub fn percept(obs: &Observation) -> Vec<f64> {
     x
 }
 
+/// What the mushroom learns from after a tried `Eat` (docs/mushroom-felt,
+/// D87). Either is divided by `Drives::scale`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Teach {
+    /// The broadcast valence forecast error (D86).
+    Forecast,
+    /// The energy felt, as the valence slot sees it (D87).
+    Felt,
+}
+
 /// How the mushroom is wired into the grid apprentice (D86).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Wiring {
@@ -153,11 +163,14 @@ pub struct Wiring {
     pub weight: f64,
     /// Seed of the fixed projection; the caller's, never the apprentice's rng.
     pub seed: u64,
+    /// What it learns from; `Forecast` by default (D86).
+    pub teach: Teach,
 }
 
 impl Wiring {
-    /// #1600's tuned shape, not re-tuned for the grid; weight 1.0. The seed
-    /// is the life seed mixed as the standalone task mixes it.
+    /// #1600's tuned shape, not re-tuned for the grid; weight 1.0; taught
+    /// by the forecast error (D86). The seed is the life seed mixed as the
+    /// standalone task mixes it.
     pub fn new(life_seed: u64) -> Self {
         Self {
             shape: Shape {
@@ -167,6 +180,7 @@ impl Wiring {
             },
             weight: 1.0,
             seed: life_seed ^ 0x6b65_6e79,
+            teach: Teach::Forecast,
         }
     }
 }
