@@ -160,14 +160,13 @@ fn live(seed: u64, steps: usize, window: usize, arm: Arm) -> Result<Life, String
         }
         w.sleeps += u32::from(o.slept);
         t += 1;
-        if t % window == 0 || t == steps {
-            if let Some(wired) = mind.wired() {
-                let (ap, av) = wired.weights();
-                let n = ap.len().max(1) as f64;
-                w.approach += ap.iter().sum::<f64>() / n;
-                w.avoid += av.iter().sum::<f64>() / n;
-                w.dead += ap.iter().filter(|&&x| x == 0.0).count() as f64 / n;
-            }
+        let end = t.is_multiple_of(window) || t == steps;
+        if let (true, Some(wired)) = (end, mind.wired()) {
+            let (ap, av) = wired.weights();
+            let n = ap.len().max(1) as f64;
+            w.approach += ap.iter().sum::<f64>() / n;
+            w.avoid += av.iter().sum::<f64>() / n;
+            w.dead += ap.iter().filter(|&&x| x == 0.0).count() as f64 / n;
         }
         next = ahead(mind, &sim.observe());
     })
