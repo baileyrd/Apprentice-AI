@@ -89,10 +89,25 @@ fn reading(v1: Verdict, guards: Verdict, v3: Verdict) -> &'static str {
     if guards == Verdict::Missed {
         return "Reading: a guard missed -> stays off; offer keep-as-experiment or delete";
     }
-    if guards == Verdict::Met && v1 == Verdict::Met {
+    if guards == Verdict::Met && v3 == Verdict::Met && v1 == Verdict::Met {
         return "Reading: all marks met -> recommend on by default (own PR, Nano's OK)";
     }
-    "Reading: headline not met, nothing missed -> stays off as an experiment setting"
+    "Reading: not every mark met, nothing missed -> stays off as an experiment setting"
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use Verdict::{Met, Missed, Unclear};
+
+    #[test]
+    fn recommends_on_only_when_every_mark_is_met() {
+        assert!(reading(Met, Met, Met).contains("recommend on"));
+        assert!(!reading(Met, Met, Unclear).contains("recommend on"));
+        assert!(!reading(Unclear, Met, Met).contains("recommend on"));
+        assert!(reading(Met, Met, Missed).contains("D15"));
+        assert!(reading(Met, Missed, Met).contains("guard missed"));
+    }
 }
 
 fn judge(seeds: &[u64], out: &PathBuf) -> Result<(), Error> {
