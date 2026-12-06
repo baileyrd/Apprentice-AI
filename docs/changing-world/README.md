@@ -68,4 +68,36 @@ smoke on 101–102 identical.
 
 ## Results
 
-Not run yet.
+### Judged once (2026-12-06, judge run 47699888739, head 11b6f61, seeds 2901-3100)
+
+Guards met first: `adapt --change walls|food` stdout and files identical to
+main 7bb580f; `mushroom_felt` smoke on 101-102 (stdout and CSV) identical to
+8ec8c1e; `mushroom_adapt` smoke ran with no reading. These are spent-seed
+guards, separate from the judgment below.
+
+M = felt mushroom (weight 1.0) vs P = off, paired, D12 90% intervals.
+
+| Mark | Typical change [90%] | Raw M - P [90%] | Verdict |
+|---|---|---|---|
+| 1. F steps to adapt <= +10% | +2.0% [-2.0%, +6.2%] | +7.81 [-7.24, +22.86] | met |
+| 2. F sleeps 1-2,000 <= +10% | -0.2% [-7.5%, +7.6%] | +0.08 [-0.24, +0.40] | met |
+| 3. F meals 1-2,000 >= -10% | -4.1% [-4.5%, -3.6%] | -6.01 [-6.70, -5.33] | met |
+| 4. F sleeps 8,001-10,000 <= +10% | -4.4% [-12.2%, +4.0%] | -0.20 [-0.49, +0.09] | met |
+| 5. W steps to adapt <= +10% | -21.6% [-31.8%, -9.8%] | -627.50 [-1000.73, -254.28] | met |
+| 6. W sleeps 1-2,000 <= +10% | -25.3% [-32.6%, -17.1%] | -1.23 [-1.85, -0.61] | met |
+
+**Reading (pinned): all six met -> the concern is not borne out; the flip
+may be offered**, in its own PR with Nano's OK (D1). This run flips nothing.
+
+Reported, not marked:
+
+- Futile eats are still high early after the food change (+5,471%, raw
+  +149 in steps 1-2,000), but fade; by steps 6,001-10,000 the raw
+  difference is below zero (-1.2, -3.8).
+- Walls never adapted: P 21 / M 9 of 200. Food: 0 / 0.
+- Food steps by map alone +25.7% (raw +4.8); walls by map alone -28.4%.
+- M weights stay high after the change: food approach 0.904 -> 0.880,
+  avoid 0.878 -> 0.840; none at 0.
+- Food meals 1-2,000 are lower by about 4% (met, but not zero).
+
+Seeds 2901-3100 are now spent; next fresh 3101+ (D93).
