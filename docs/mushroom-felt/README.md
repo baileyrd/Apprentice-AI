@@ -128,3 +128,39 @@ sleeps 83.
 **Pick: weight 1.0** (largest that passes). For contrast, D86's forecast
 teaching on the same lives: meals 789.5, sleeps 390.7. Tuning only, not a
 verdict: these are 10 spent seeds.
+
+### Step 2 (2026-12-06, judge run 47686846108, head 8ec8c1e, baseline main 7bb580f)
+
+Judged once on fresh 2701–2900 (now spent; next fresh 2901+, D90). M =
+felt teaching, weight 1.0; P = off; paired per seed, D12 90% intervals.
+
+- Mark 5 met: `neuromod_routes` tuning stdout identical to main 7bb580f.
+- Smoke on spent 101–102 ran; no reading (not the judged block).
+
+| Mark | Typical change [90%] | Raw M − P [90%] | Verdict |
+|---|---|---|---|
+| 1. Bush test sleeps ≤ −10% | −22.3% [−26.4%, −18.0%] | −2.39 [−3.72, −1.06] | met |
+| 2. Bush upbringing sleeps ≤ +10% | −0.9% [−3.0%, +1.2%] | −0.14 [−0.65, +0.36] | met |
+| 2. Barren test sleeps ≤ +10% | −30.5% [−34.0%, −26.8%] | −1.86 [−2.13, −1.59] | met |
+| 2. Barren upbringing sleeps ≤ +10% | −4.5% [−6.8%, −2.1%] | −0.84 [−1.38, −0.31] | met |
+| 2. Home-test wrong (100) ≤ +10% | +0.3% [−4.5%, +5.4%] | +0.02 [−0.06, +0.10] | met |
+| 3. D15 raw home-test wrong ≤ +0.25 | | +0.020 [−0.061, +0.101] | met |
+| 4. Bush test meals ≥ −10% | +2.3% [−2.5%, +7.2%] | −0.28 [−2.91, +2.34] | met |
+
+**Reading (pinned): all marks met → recommend on by default**, in its own
+PR with Nano's OK (D1). This run flips nothing; a pass is not that OK (D89).
+
+Reported, not marked:
+
+- Barren meals +1.3% [+0.7%, +1.8%] (raw +1.90); home-test wrong at 300
+  steps +3.0% (raw +0.06 [−0.02, +0.14]); barren false hopes +21.3%
+  [+5.4%, +39.6%] (raw +0.66 [−0.27, +1.58]).
+- **Bush futile eats ~20×** (raw +40.2 [+36.4, +44.1] per life). The felt
+  trace (spent 101–110) shows why: in the first 2,000 steps it tries to eat
+  on empty squares 4,573 times (vs 288 off), because a futile eat costs only
+  −0.04 against a meal's +0.96. Those fade fast (406, then 112, then ~15
+  per 2,000 steps), and once settled it eats on food 100% of the time
+  (off: 85–93%) with drive on food ≈ +1.0. Approach weights 0.91, avoid
+  0.88, none at 0. Early futile eats are the cost of the gain.
+- Nano's concern (D89): these marks read one life, not retention or
+  adaptation after the world changes.
