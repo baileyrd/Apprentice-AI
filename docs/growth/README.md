@@ -34,7 +34,7 @@ the bin not run, nothing changes anywhere.
 
 - **Snapshots**, every 25 steps: the real world, the believed map
   (`Memory::explain`: most likely kind, its source and how sure), position,
-  energy, share of the world seen, share of seen squares believed right,
+  energy, share of the world's squares that have been in view in this world, share of those believed right,
   diary length (`Memory::diary_len`), maps made and the one in use, memory
   traffic since birth, meals and sleeps, wall bumps since the last snapshot.
 - **Consolidations**: each step on which memory consolidated (a sleep, a nap
