@@ -49,6 +49,9 @@ before life step `step` (counted from birth, 0 to 7,999). Every value is
 checked before the life starts: costs and counts must be whole and not
 negative, densities and rates from 0 to 1, curiosity not negative, and
 energy on waking no more than the most it can hold.
+Every accepted value can be lived: a step's move and hazard costs add
+without overflow (a sum past the largest energy just empties it), and a
+bush delay too long to count to means the bush never comes back.
 `--dials A.json --dials B.json` plays two files side by side; one file plays
 against the defaults.
 

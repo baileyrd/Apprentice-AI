@@ -319,7 +319,9 @@ impl Dials {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::body::Action;
     use crate::life::bushes;
+    use crate::world::Dir;
 
     #[test]
     fn default_dials_are_todays_defaults() {
@@ -350,6 +352,46 @@ mod tests {
         );
         assert!(d.with(Dial::StartEnergy, 101.0).is_err());
         assert_eq!(d.with(Dial::Curiosity, 0.0).map(|d| d.curiosity), Ok(0.0));
+    }
+
+    #[test]
+    fn the_largest_accepted_costs_and_delay_run_without_overflow() {
+        let top = Dials {
+            move_cost: u32::MAX,
+            hazard_cost: u32::MAX,
+            bush_delay: u64::MAX,
+            ..Dials::default()
+        };
+        assert_eq!(top.check(), Ok(top), "accepted from the start");
+        let mut turned = Dials::default();
+        let base = Setting::from(Recall::default());
+        let mut mind = turned.setting(base).mind(1);
+        let mut sim = Sim::new(Dials::default().world(bushes()), 1).expect("world");
+        for (dial, value) in [
+            (Dial::MoveCost, u32::MAX as f64),
+            (Dial::HazardCost, u32::MAX as f64),
+            (Dial::BushDelay, u64::MAX as f64),
+        ] {
+            let change = Change {
+                step: 0,
+                dial,
+                value,
+            };
+            turned
+                .turn(change, &mut mind, Some(&mut sim))
+                .expect("accepted as a turn");
+        }
+        assert_eq!(turned, top);
+        let mut sim = Sim::new(top.world(bushes()), 1).expect("world");
+        let moves = [Dir::North, Dir::East, Dir::South, Dir::West];
+        for i in 0..2_000 {
+            let act = if i % 3 == 0 {
+                Action::Eat
+            } else {
+                Action::Move(moves[i / 3 % 4])
+            };
+            sim.step(act);
+        }
     }
 
     #[test]
