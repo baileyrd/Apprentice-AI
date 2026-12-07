@@ -282,17 +282,20 @@ impl Dials {
         }
     }
 
-    /// Makes the change in a life under way: stakes and drives at once,
-    /// world difficulty when the next world is built (by [`Dials::world`]).
+    /// Makes the change in a life under way: stakes and drives at once
+    /// (in `sim`, if a world is being lived), world difficulty when the
+    /// next world is built (by [`Dials::world`]).
     pub fn turn(
         &mut self,
         change: Change,
         mind: &mut Learner,
-        sim: &mut Sim,
+        sim: Option<&mut Sim>,
     ) -> Result<Turned, BadValue> {
         let from = self.get(change.dial);
         *self = self.with(change.dial, change.value)?;
-        sim.set_physiology(self.physiology());
+        if let Some(sim) = sim {
+            sim.set_physiology(self.physiology());
+        }
         let drives = mind.drives_mut();
         drives.curiosity = self.curiosity;
         drives.revisit = self.revisit;
@@ -348,7 +351,9 @@ mod tests {
             dial: Dial::HazardCost,
             value: 30.0,
         };
-        let turned = dials.turn(change, &mut mind, &mut sim).expect("valid");
+        let turned = dials
+            .turn(change, &mut mind, Some(&mut sim))
+            .expect("valid");
         assert_eq!((turned.from, turned.to), (10.0, 30.0));
         assert_eq!(sim.config().physiology.hazard_cost, 30);
         let curious = Change {
@@ -356,7 +361,9 @@ mod tests {
             dial: Dial::Curiosity,
             value: 0.0,
         };
-        dials.turn(curious, &mut mind, &mut sim).expect("valid");
+        dials
+            .turn(curious, &mut mind, Some(&mut sim))
+            .expect("valid");
         assert_eq!(mind.drives_mut().curiosity, 0.0);
     }
 }

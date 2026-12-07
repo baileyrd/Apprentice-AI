@@ -221,7 +221,7 @@ function track() {
 const CH = [];
 function charts() {
   const box = document.getElementById('charts');
-  const maxE = Math.max(...runs.map(r => r.growth.dials.max_energy));
+  const maxE = Math.max(...runs.flatMap(r => [r.growth.dials.max_energy, ...r.growth.changes.filter(t => t.dial === 'max_energy').map(t => t.to)]));
   const specs = [
     ['Energy', `mean over each ${'{E}'} steps; it sleeps and wakes at its start when energy runs out`, r => r.growth.snapshots.map(s => [s.step, s.mean_energy]), v => fmt(Math.round(v)), maxE],
     ['Model error ("surprise")', `mean error of its predictions per view, over each ${'{E}'} steps`, r => r.growth.snapshots.map(s => [s.step, s.surprise]), v => v.toFixed(2)],
@@ -234,7 +234,7 @@ function charts() {
   specs.forEach(([name, , get, f, fixed, dots], i) => {
     const el = document.getElementById('ch' + i), svg = el.querySelector('svg'), tip = el.querySelector('.tip');
     const series = runs.map(get);
-    const max = fixed || Math.max(dots || f === fmt ? 1 : 0.01, ...series.flat().map(p => p[1] ?? 0));
+    const max = Math.max(fixed || (dots || f === fmt ? 1 : 0.01), ...series.flat().map(p => p[1] ?? 0));
     const c = { draw() {
       const W = svg.clientWidth, H = svg.clientHeight, L = 44, R = 8, T = 8, B = 22;
       const x = st => L + st / last * (W - L - R), y = v => T + (1 - v / max) * (H - T - B);

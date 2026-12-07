@@ -441,7 +441,16 @@ pub fn grow(plan: &Plan, seed: u64) -> Result<(Growth, Vec<Stay>), GrowError> {
             .filter(|c| (begun..begun + steps).contains(&c.step))
             .copied()
             .collect();
-        let mut stops: Vec<usize> = here.iter().map(|c| c.step - begun).collect();
+        // A change at a world's first step is made before the world is
+        // built, so its layout takes effect in that world.
+        for &c in here.iter().filter(|c| c.step == begun) {
+            turned.push(dials.turn(c, &mut mind, None)?);
+        }
+        let mut stops: Vec<usize> = here
+            .iter()
+            .filter(|c| c.step > begun)
+            .map(|c| c.step - begun)
+            .collect();
         stops.dedup();
         let name = match config.regrowth {
             Regrowth::Anywhere => "barren",
@@ -453,7 +462,7 @@ pub fn grow(plan: &Plan, seed: u64) -> Result<(Growth, Vec<Stay>), GrowError> {
         let mut failed = None;
         let tune = |stop: usize, m: &mut Learner, sim: &mut Sim| {
             for &c in here.iter().filter(|c| c.step - begun == stop) {
-                match dials.turn(c, m, sim) {
+                match dials.turn(c, m, Some(&mut *sim)) {
                     Ok(t) => turned.push(t),
                     Err(e) => failed = Some(e),
                 }
@@ -488,7 +497,7 @@ pub fn grow(plan: &Plan, seed: u64) -> Result<(Growth, Vec<Stay>), GrowError> {
 mod tests {
     use super::*;
     use crate::dials::Dial;
-    use crate::life::{live, raise};
+    use crate::life::{WORLD_STEPS, live, raise};
 
     const SEED: u64 = 101;
 
@@ -594,5 +603,19 @@ mod tests {
         assert!(matches!(bad, Err(GrowError::Dial(_))));
         let late = grow(&turned(LIFE_STEPS, Dial::Decay, 0.1), SEED);
         assert!(matches!(late, Err(GrowError::Late(LIFE_STEPS))));
+    }
+
+    #[test]
+    fn a_layout_change_at_a_world_boundary_shapes_that_world() {
+        let start = RAISED * WORLD_STEPS;
+        let (g, _) = grow(&turned(start, Dial::FoodCount, 1.0), SEED).expect("world");
+        let first = g
+            .snapshots
+            .iter()
+            .find(|s| s.world == RAISED)
+            .expect("snapshot");
+        let food = first.real.chars().filter(|&c| c == '*').count();
+        assert!(food <= 1, "{food} food squares");
+        assert_eq!(g.changes.first().map(|t| t.step), Some(start));
     }
 }
