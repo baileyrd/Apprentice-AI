@@ -6,6 +6,9 @@
 //! For the off and on arms it traces, per window of steps: the reward the mushroom
 //! learned from on each eat (split by food or nothing underfoot), its mean
 //! weights, and its drive when standing on food, with how often it ate there.
+//!
+//! `--tune` instead runs card #1701's pinned tuning (docs/mushroom-felt,
+//! D87): the mushroom taught from felt at each weight, against off.
 
 use std::process::ExitCode;
 
@@ -14,22 +17,30 @@ use apprentice::body::Observation;
 use apprentice::life::{self, Learner};
 use apprentice::memory::{Memory, Recall};
 use apprentice::model::Rates;
-use apprentice::mushroom::{Wiring, percept};
+use apprentice::mushroom::{Teach, Wiring, percept};
 use apprentice::routing::{Route, Table};
 use apprentice::sim::{Event, Sim};
 use apprentice::world::Cell;
 
 const USAGE: &str = "\
-usage: mushroom_why [--from SEED] [--seeds N] [--steps S] [--window W]
+usage: mushroom_why [--tune | --felt] [--from SEED] [--seeds N] [--steps S] [--window W]
 
 Spent seeds FROM..FROM+N-1 (default 101..110), S bush steps (default 20,000),
-traced in windows of W steps (default 2,000).";
+traced in windows of W steps (default 2,000). --tune: docs/mushroom-felt's
+weight tuning (felt teaching, weights 1.0, 0.5, 0.25) instead of the trace.
+--felt: the trace with the on arm taught from felt at weight 1.0 (D88).";
+
+/// The weights tried by `--tune`, largest first (docs/mushroom-felt).
+const WEIGHTS: [f64; 3] = [1.0, 0.5, 0.25];
 
 struct Args {
     from: u64,
     seeds: u64,
     steps: usize,
     window: usize,
+    tune: bool,
+    /// Trace the felt-taught mushroom in place of D86's (docs/mushroom-felt).
+    felt: bool,
 }
 
 fn parse() -> Result<Args, String> {
@@ -38,9 +49,19 @@ fn parse() -> Result<Args, String> {
         seeds: 10,
         steps: 20_000,
         window: 2_000,
+        tune: false,
+        felt: false,
     };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
+        if flag == "--tune" {
+            a.tune = true;
+            continue;
+        }
+        if flag == "--felt" {
+            a.felt = true;
+            continue;
+        }
         let value = it.next().ok_or(format!("{flag} needs a value"))?;
         let bad = |e: std::num::ParseIntError| format!("{flag}: {e}");
         match flag.as_str() {
@@ -63,6 +84,8 @@ enum Arm {
     On,
     /// On, route 23 cut: it sees and drives, but never learns.
     Deaf,
+    /// On, taught from felt (D87) at the life's weight.
+    Felt,
 }
 
 /// One window of the "on" trace, summed over seeds.
@@ -96,9 +119,11 @@ struct Life {
     meals: u32,
     sleeps: u32,
     windows: Vec<Window>,
+    /// Some avoid weight ended below 1.0.
+    avoid_moved: bool,
 }
 
-fn mind(seed: u64, arm: Arm) -> Learner {
+fn mind(seed: u64, arm: Arm, weight: f64) -> Learner {
     let model = Memory::new(Rates::default(), Recall::default());
     let a: Learner = Apprentice::with_model(Drives::default(), model, seed);
     match arm {
@@ -109,6 +134,11 @@ fn mind(seed: u64, arm: Arm) -> Learner {
                 .with(Route::ViewToMushroom)
                 .with(Route::Approach),
         ),
+        Arm::Felt => a.mushroom(Wiring {
+            weight,
+            teach: Teach::Felt,
+            ..Wiring::new(seed)
+        }),
     }
 }
 
@@ -123,29 +153,40 @@ fn approach_sum(mind: &Learner) -> f64 {
     mind.wired().map_or(0.0, |m| m.weights().0.iter().sum())
 }
 
-fn live(seed: u64, steps: usize, window: usize, arm: Arm) -> Result<Life, String> {
-    let mut m = mind(seed, arm);
+fn live(seed: u64, steps: usize, window: usize, arm: Arm, weight: f64) -> Result<Life, String> {
+    let mut m = mind(seed, arm, weight);
     let config = life::bushes();
     let first = Sim::new(life::bushes(), seed).map_err(|e| e.to_string())?;
     let mut next = ahead(&m, &first.observe());
     let mut windows = vec![Window::default(); steps.div_ceil(window)];
     let mut t = 0usize;
     let mut held = approach_sum(&m);
+    let mut before = first.observe().energy;
     let stay = life::live_watched(&mut m, config, seed, steps, |mind, sim, o, _| {
         let w = &mut windows[t / window];
         let (on_food, drive) = next;
-        let reward = mind.signals().reward / Drives::default().scale;
+        // What the mushroom learned from: the forecast error (D86), or the
+        // energy felt for the felt arm (D87).
+        let signal = match arm {
+            Arm::Felt => f64::from(o.energy) - f64::from(before),
+            _ => mind.signals().reward,
+        };
+        before = o.energy;
+        let reward = signal / Drives::default().scale;
         let now = approach_sum(mind);
         let drop = held - now;
         held = now;
+        // A sleep reset teaches nothing (`feel` returns early), so the felt
+        // arm leaves it out of the reward statistics; other arms unchanged.
+        let counts = !(arm == Arm::Felt && o.slept);
         match o.event {
-            Event::Ate => {
+            Event::Ate if counts => {
                 w.food_drop += drop;
                 w.food_eats += 1;
                 w.food_neg += u32::from(reward < 0.0);
                 w.food_reward += reward;
             }
-            Event::AteNothing => {
+            Event::AteNothing if counts => {
                 w.empty_drop += drop;
                 w.empty_eats += 1;
                 w.empty_neg += u32::from(reward < 0.0);
@@ -171,10 +212,14 @@ fn live(seed: u64, steps: usize, window: usize, arm: Arm) -> Result<Life, String
         next = ahead(mind, &sim.observe());
     })
     .map_err(|e| e.to_string())?;
+    let avoid_moved = m
+        .wired()
+        .is_some_and(|w| w.weights().1.iter().any(|&x| x < 1.0));
     Ok(Life {
         meals: stay.meals,
         sleeps: stay.sleeps,
         windows,
+        avoid_moved,
     })
 }
 
@@ -214,14 +259,15 @@ fn report(arm: Arm, trace: &[Window], window: usize, seeds: f64) {
 }
 
 fn run(a: &Args) -> Result<(), String> {
-    let arms = [Arm::Off, Arm::On, Arm::Deaf];
+    let on = if a.felt { Arm::Felt } else { Arm::On };
+    let arms = [Arm::Off, on, Arm::Deaf];
     println!("seed   meals off/on/deaf      sleeps off/on/deaf");
     let mut sums = [[0u64; 2]; 3];
     let mut traces = vec![vec![Window::default(); a.steps.div_ceil(a.window)]; arms.len()];
     for seed in a.from..a.from + a.seeds {
         let mut row = vec![];
         for (k, &arm) in arms.iter().enumerate() {
-            let l = live(seed, a.steps, a.window, arm)?;
+            let l = live(seed, a.steps, a.window, arm, 1.0)?;
             sums[k][0] += u64::from(l.meals);
             sums[k][1] += u64::from(l.sleeps);
             for (s, w) in traces[k].iter_mut().zip(&l.windows) {
@@ -245,8 +291,59 @@ fn run(a: &Args) -> Result<(), String> {
         mean(1, 1),
         mean(2, 1)
     );
-    for k in [Arm::Off, Arm::On] {
-        report(k, &traces[k as usize], a.window, n);
+    for (k, &arm) in arms.iter().enumerate().take(2) {
+        report(arm, &traces[k], a.window, n);
+    }
+    Ok(())
+}
+
+/// Card #1701's pinned tuning (docs/mushroom-felt § Tuning): the largest
+/// weight whose mean meals reach the off arm's lowest seed, whose mean sleeps
+/// stay within its highest seed, and whose avoid weights moved on every seed.
+fn tune(a: &Args) -> Result<(), String> {
+    println!("seed   off meals/sleeps   felt meals/sleeps/avoid moved at weight {WEIGHTS:?}");
+    let mut off = vec![];
+    let mut on: Vec<Vec<Life>> = WEIGHTS.iter().map(|_| vec![]).collect();
+    for seed in a.from..a.from + a.seeds {
+        let o = live(seed, a.steps, a.window, Arm::Off, 1.0)?;
+        print!("{seed:>4}  {:>6}/{:<6}", o.meals, o.sleeps);
+        for (k, &w) in WEIGHTS.iter().enumerate() {
+            let l = live(seed, a.steps, a.window, Arm::Felt, w)?;
+            print!("  {:>6}/{:<5}/{}", l.meals, l.sleeps, l.avoid_moved);
+            on[k].push(l);
+        }
+        println!();
+        off.push(o);
+    }
+    let floor = off.iter().map(|l| l.meals).min().unwrap_or(0);
+    let ceiling = off.iter().map(|l| l.sleeps).max().unwrap_or(0);
+
+    let mean = |ls: &[Life], f: fn(&Life) -> u32| {
+        ls.iter().map(|l| f64::from(f(l))).sum::<f64>() / ls.len().max(1) as f64
+    };
+    println!(
+        "off: mean meals {:.1}, mean sleeps {:.1}; lowest seed meals {floor}, \
+         highest seed sleeps {ceiling}",
+        mean(&off, |l| l.meals),
+        mean(&off, |l| l.sleeps)
+    );
+    let mut pick = None;
+    for (k, &w) in WEIGHTS.iter().enumerate() {
+        let (meals, sleeps) = (mean(&on[k], |l| l.meals), mean(&on[k], |l| l.sleeps));
+        let moved = on[k].iter().all(|l| l.avoid_moved);
+        let pass = meals >= f64::from(floor) && sleeps <= f64::from(ceiling) && moved;
+        println!(
+            "weight {w}: mean meals {meals:.1}, mean sleeps {sleeps:.1}, \
+             avoid moved on every seed {moved}: {}",
+            if pass { "passes" } else { "fails" }
+        );
+        if pass && pick.is_none() {
+            pick = Some(w);
+        }
+    }
+    match pick {
+        Some(w) => println!("pick: weight {w}"),
+        None => println!("pick: none passes, no candidate"),
     }
     Ok(())
 }
@@ -270,7 +367,7 @@ fn add(s: &mut Window, w: &Window) {
 }
 
 fn main() -> ExitCode {
-    match parse().and_then(|a| run(&a)) {
+    match parse().and_then(|a| if a.tune { tune(&a) } else { run(&a) }) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("{e}\n\n{USAGE}");

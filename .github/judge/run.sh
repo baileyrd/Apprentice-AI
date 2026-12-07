@@ -3,38 +3,42 @@
 # run it once on GitHub (long runs go there). Output: the `judge`
 # artifact (stdout plus runs/).
 #
-# Mushroom route mark 2 (docs/routing § Mushroom route, D86): with no
-# mushroom, the PR #19 lives on the spent seeds 1-100, 111-210 are
-# byte-identical to main, and so are the stdouts of `mushroom --judge`
-# (spent 1701-1900) and `staged_grid` (spent 101-110). Fails on any diff.
-# Then the reported (not marked) bush lives, mushroom on vs off, on spent
-# seeds 101-110.
+# Card #1702 (docs/changing-world, D92): guards on spent seeds, then the
+# fresh block 2901-3100 judged once (Nano's OK, D93). Earlier runs on this PR:
+# #1701 step 1 (47661096717, head 55fbabf), step 2 (47686846108, head 8ec8c1e).
+# Byte-identity guards against main: `adapt --change walls` and
+# `--change food` stdout and output files; `mushroom_felt` smoke on 101-102
+# against 8ec8c1e (the head judged in run 47686846108).
+# Then the `mushroom_adapt` smoke on spent 101-102 (no reading).
 set -euo pipefail
 git fetch --depth=1 origin main
 git worktree add -q ../main FETCH_HEAD
-(cd ../main && cargo build --release --bin gate --bin mushroom --bin staged_grid)
-cargo build --release --bin gate --bin mushroom --bin staged_grid --bin mushroom_grid
-mkdir -p runs/main runs/branch
-../main/target/release/gate --judge --out runs/main > runs/main.txt &
-main=$!
-./target/release/gate --judge --out runs/branch > runs/branch.txt &
-branch=$!
-../main/target/release/staged_grid --out runs/sg_main > runs/sg_main.txt &
-sg_main=$!
-./target/release/staged_grid --out runs/sg_branch > runs/sg_branch.txt &
-sg_branch=$!
-./target/release/mushroom_grid > runs/mushroom_grid.txt &
-grid=$!
-../main/target/release/mushroom --judge > runs/mushroom_main.txt
-./target/release/mushroom --judge > runs/mushroom_branch.txt
-wait "$main"
-wait "$branch"
-wait "$sg_main"
-wait "$sg_branch"
-diff runs/main.txt runs/branch.txt
-diff -r runs/main runs/branch
-diff runs/mushroom_main.txt runs/mushroom_branch.txt
-diff runs/sg_main.txt runs/sg_branch.txt
-echo "mark 2 met: gate stdout and every output file, mushroom --judge and staged_grid stdout identical to main ($(git -C ../main rev-parse --short HEAD))"
-wait "$grid"
-cat runs/mushroom_grid.txt
+(cd ../main && cargo build --release --bin adapt)
+# mushroom_felt baseline: the head judged in run 47686846108.
+git fetch --depth=1 origin 8ec8c1e0bbfaa62c81f8204e00758a6d233ec7e3
+git worktree add -q ../felt 8ec8c1e0bbfaa62c81f8204e00758a6d233ec7e3
+(cd ../felt && cargo build --release --bin mushroom_felt)
+cargo build --release --bin adapt --bin mushroom_felt --bin mushroom_adapt
+mkdir -p runs
+M=../main/target/release
+B=./target/release
+pids=()
+for c in walls food; do
+  $M/adapt --change $c --out runs/adapt_main_$c > runs/adapt_main_$c.txt & pids+=($!)
+  $B/adapt --change $c --out runs/adapt_branch_$c > runs/adapt_branch_$c.txt & pids+=($!)
+done
+../felt/target/release/mushroom_felt --range 101-102 --out runs/felt_base > runs/felt_base.txt & pids+=($!)
+$B/mushroom_felt --range 101-102 --out runs/felt_smoke > runs/felt_smoke.txt & pids+=($!)
+$B/mushroom_adapt --range 101-102 --out runs/adapt_smoke > runs/adapt_smoke.txt & pids+=($!)
+for p in "${pids[@]}"; do wait "$p"; done
+for c in walls food; do
+  diff runs/adapt_main_$c.txt runs/adapt_branch_$c.txt
+  diff -r runs/adapt_main_$c runs/adapt_branch_$c
+done
+echo "adapt guards met: walls and food stdout and files identical to main ($(git -C ../main rev-parse --short HEAD))"
+diff runs/felt_base.txt runs/felt_smoke.txt
+diff -r runs/felt_base runs/felt_smoke
+echo "felt guard met: mushroom_felt smoke stdout and CSV identical to 8ec8c1e"
+cat runs/adapt_smoke.txt
+# The judged run: 2901-3100, the only call that prints a reading.
+$B/mushroom_adapt --range 2901-3100 --out runs/adapt_judged | tee runs/adapt_judged.txt
