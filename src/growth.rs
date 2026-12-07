@@ -1,5 +1,6 @@
 //! Growth: the apprentice's mind over a life, as snapshots for the mind
-//! development timeline (card #446, D96).
+//! development timeline (card #446, D96), lived under any dials and dial
+//! changes (card #445, D98).
 //!
 //! A [`Recorder`] is shown the mind after each step, by shared reference,
 //! and never changes it: a watched life is the same life (D30). Every
@@ -11,17 +12,21 @@
 //! Labels say what the mind holds or did, never what it feels (D19).
 
 use std::collections::HashSet;
+use std::fmt;
 
 use serde::Serialize;
 
+use crate::apprentice::Mind;
 use crate::body::{Observation, VIEW};
+use crate::dials::{BadValue, Change, Dials, Turned};
 use crate::life::{
-    BUSH_STEPS, Learner, RAISED, Setting, Stay, bushes, live_watched, raise_watched, test_offset,
+    BUSH_STEPS, Learner, RAISED, Setting, Stay, WORLD_STEPS, bushes, live_tuned, test_offset,
+    upbringing,
 };
 use crate::memory::{Memory, Source};
 use crate::model::{Belief, most_likely};
-use crate::sim::{Event, Outcome, Sim, SimError};
-use crate::world::{Cell, Pos};
+use crate::sim::{Event, Outcome, Regrowth, Sim, SimError};
+use crate::world::{Cell, Layout, Pos};
 
 /// Steps between snapshots.
 pub const EVERY: usize = 25;
@@ -50,6 +55,10 @@ pub struct Snapshot {
     pub x: i32,
     pub y: i32,
     pub energy: u32,
+    /// Means over the steps since the last snapshot: energy, and surprise at
+    /// each view (the model's error, 0 to 2).
+    pub mean_energy: f64,
+    pub surprise: f64,
     /// Share of the grid's squares seen in this world.
     pub coverage: f64,
     /// Share of seen grid squares believed right; `None` before any is seen.
@@ -119,6 +128,9 @@ pub struct Growth {
     pub every: usize,
     /// Each world's first step and name.
     pub worlds: Vec<(usize, &'static str)>,
+    /// Dials at birth, and each change made, in step order.
+    pub dials: Dials,
+    pub changes: Vec<Turned>,
     pub snapshots: Vec<Snapshot>,
     pub consolidations: Vec<Consolidation>,
     pub firsts: Vec<First>,
@@ -152,6 +164,9 @@ pub struct Recorder {
     firsts: Vec<First>,
     /// Replayed and taught counts after the last step.
     traffic: (u64, u64),
+    /// Sums since the last snapshot.
+    energy: u64,
+    surprise: f64,
 }
 
 impl Recorder {
@@ -163,6 +178,8 @@ impl Recorder {
         }
         let memory = mind.model();
         self.t += 1;
+        self.energy += u64::from(outcome.energy);
+        self.surprise += mind.surprise();
         self.view(sim, at);
         self.count(outcome, at);
         self.consolidate(memory, outcome);
@@ -259,9 +276,13 @@ impl Recorder {
             sleeps: self.sleeps,
             meals: self.meals,
             bumps: self.bumps,
+            mean_energy: round(self.energy as f64 / EVERY as f64, 10.0),
+            surprise: round(self.surprise / EVERY as f64, 10_000.0),
             ..snapshot
         });
         self.bumps = 0;
+        self.energy = 0;
+        self.surprise = 0.0;
     }
 }
 
@@ -303,6 +324,8 @@ fn snapshot(
         x: sim.pos().x,
         y: sim.pos().y,
         energy: 0,
+        mean_energy: 0.0,
+        surprise: 0.0,
         coverage: share(seen, sim.grid().width() * sim.grid().height()),
         accuracy: (seen > 0).then(|| share(right, seen)),
         diary: memory.diary_len(),
@@ -320,7 +343,12 @@ fn snapshot(
 
 /// `part / whole`, to three decimals (keeps the JSON small).
 fn share(part: i32, whole: i32) -> f64 {
-    (f64::from(part) / f64::from(whole) * 1000.0).round() / 1000.0
+    round(f64::from(part) / f64::from(whole), 1000.0)
+}
+
+/// `x` rounded to steps of `1 / per`.
+fn round(x: f64, per: f64) -> f64 {
+    (x * per).round() / per
 }
 
 /// Grid squares plus a one-square border, row by row.
@@ -356,49 +384,148 @@ pub fn sureness(b: &Belief) -> char {
     char::from_digit(level, 10).unwrap_or('0')
 }
 
-/// The bush test's life on `seed` under `setting`, watched: four upbringing
+/// One run: what it is lived with at birth, and the dials turned mid-life.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Plan {
+    /// Everything the dials leave alone (the mushroom, other drives).
+    pub base: Setting,
+    pub dials: Dials,
+    /// Changes in any order; applied in step order, before that step.
+    pub changes: Vec<Change>,
+}
+
+impl Plan {
+    /// Today's defaults with nothing turned.
+    pub fn plain(base: Setting) -> Self {
+        Self {
+            base,
+            dials: Dials::default(),
+            changes: Vec::new(),
+        }
+    }
+}
+
+/// Why a run could not be lived.
+#[derive(Debug)]
+pub enum GrowError {
+    Sim(SimError),
+    Dial(BadValue),
+    /// A change after the life ends, at this step.
+    Late(usize),
+}
+
+impl From<SimError> for GrowError {
+    fn from(e: SimError) -> Self {
+        Self::Sim(e)
+    }
+}
+
+impl From<BadValue> for GrowError {
+    fn from(e: BadValue) -> Self {
+        Self::Dial(e)
+    }
+}
+
+impl fmt::Display for GrowError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Sim(e) => write!(f, "{e}"),
+            Self::Dial(e) => write!(f, "{e}"),
+            Self::Late(step) => write!(f, "a change at step {step} comes after the life ends"),
+        }
+    }
+}
+
+impl std::error::Error for GrowError {}
+
+/// Steps in the whole life.
+pub const LIFE_STEPS: usize = RAISED * WORLD_STEPS + BUSH_STEPS;
+
+/// The bush test's life on `seed` under `plan`, watched: four upbringing
 /// worlds (bush, barren, bush, barren) then a new bush world, as in
-/// [`crate::life::life`]. Also returns each world's stay.
-pub fn grow(setting: Setting, seed: u64) -> Result<(Growth, Vec<Stay>), SimError> {
-    let mut rec = Recorder::default();
-    let next = bushes();
-    let (mut mind, raised) = raise_watched(setting, seed, &next, |w, m, s, o, p| {
-        rec.watch(w, m, s, o, p)
-    })?;
-    let test_seed = seed + test_offset(&next);
-    let test = live_watched(
-        &mut mind,
-        next.clone(),
-        test_seed,
-        BUSH_STEPS,
-        |m, s, o, p| rec.watch(RAISED, m, s, o, p),
-    )?;
-    let sim = Sim::new(next, test_seed)?;
-    let names = ["bush", "barren", "bush", "barren"];
-    let mut worlds: Vec<(usize, &'static str)> = names
+/// [`crate::life::life`]. Also returns each world's stay. With
+/// [`Plan::plain`] it is that life exactly.
+pub fn grow(plan: &Plan, seed: u64) -> Result<(Growth, Vec<Stay>), GrowError> {
+    let mut changes = plan.changes.clone();
+    changes.sort_by_key(|c| c.step);
+    let mut dials = plan.dials.check()?;
+    // Every change is checked before the life starts, so a turn never fails.
+    changes
         .iter()
-        .enumerate()
-        .map(|(i, n)| (i * crate::life::WORLD_STEPS, *n))
-        .collect();
-    worlds.push((RAISED * crate::life::WORLD_STEPS, "new bush"));
+        .try_fold(dials, |d, c| d.with(c.dial, c.value))?;
+    if let Some(late) = changes.iter().find(|c| c.step >= LIFE_STEPS) {
+        return Err(GrowError::Late(late.step));
+    }
+    let next = bushes();
+    let mut worlds = upbringing(seed, &next).to_vec();
+    worlds.push((next.clone(), seed + test_offset(&next)));
+    let mut mind = dials.setting(plan.base).mind(seed);
+    let (mut rec, mut turned, mut stays, mut marks) =
+        (Recorder::default(), Vec::new(), Vec::new(), Vec::new());
+    let mut begun = 0;
+    for (w, (config, world_seed)) in worlds.into_iter().enumerate() {
+        let steps = if w < RAISED { WORLD_STEPS } else { BUSH_STEPS };
+        let here: Vec<Change> = changes
+            .iter()
+            .filter(|c| (begun..begun + steps).contains(&c.step))
+            .copied()
+            .collect();
+        // A change at a world's first step is made before the world is
+        // built, so its layout takes effect in that world.
+        for &c in here.iter().filter(|c| c.step == begun) {
+            turned.push(dials.turn(c, &mut mind, None)?);
+        }
+        let mut stops: Vec<usize> = here
+            .iter()
+            .filter(|c| c.step > begun)
+            .map(|c| c.step - begun)
+            .collect();
+        stops.dedup();
+        let name = match config.regrowth {
+            Regrowth::Anywhere => "barren",
+            Regrowth::InPlace { .. } if w == RAISED => "new bush",
+            Regrowth::InPlace { .. } => "bush",
+        };
+        marks.push((begun, name));
+        let world = dials.world(config);
+        let mut failed = None;
+        let tune = |stop: usize, m: &mut Learner, sim: &mut Sim| {
+            for &c in here.iter().filter(|c| c.step - begun == stop) {
+                match dials.turn(c, m, Some(&mut *sim)) {
+                    Ok(t) => turned.push(t),
+                    Err(e) => failed = Some(e),
+                }
+            }
+        };
+        let watch = |m: &Learner, s: &Sim, o: &Outcome, p: Pos| rec.watch(w, m, s, o, p);
+        stays.push(live_tuned(
+            &mut mind, world, world_seed, steps, &stops, tune, watch,
+        )?);
+        if let Some(e) = failed {
+            return Err(e.into());
+        }
+        begun += steps;
+    }
+    let grid = Layout::default();
     let growth = Growth {
         seed,
-        width: sim.grid().width() + 2,
-        height: sim.grid().height() + 2,
+        width: grid.width + 2,
+        height: grid.height + 2,
         every: EVERY,
-        worlds,
+        worlds: marks,
+        dials: plan.dials,
+        changes: turned,
         snapshots: rec.snapshots,
         consolidations: rec.consolidations,
         firsts: rec.firsts,
     };
-    let mut stays = raised.to_vec();
-    stays.push(test);
     Ok((growth, stays))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dials::Dial;
     use crate::life::{WORLD_STEPS, live, raise};
 
     const SEED: u64 = 101;
@@ -406,7 +533,7 @@ mod tests {
     #[test]
     fn watching_leaves_the_life_unchanged() {
         let setting = Setting::from(crate::memory::Recall::default());
-        let (_, watched) = grow(setting, SEED).expect("world");
+        let (_, watched) = grow(&Plan::plain(setting), SEED).expect("world");
         let next = bushes();
         let (mut mind, raised) = raise(setting, SEED, &next).expect("world");
         let test = live(
@@ -424,9 +551,8 @@ mod tests {
     #[test]
     fn snapshots_are_regular_and_firsts_come_once_per_world() {
         let setting = Setting::from(crate::memory::Recall::default());
-        let (g, stays) = grow(setting, SEED).expect("world");
-        let steps = RAISED * WORLD_STEPS + BUSH_STEPS;
-        assert_eq!(g.snapshots.len(), steps / EVERY);
+        let (g, stays) = grow(&Plan::plain(setting), SEED).expect("world");
+        assert_eq!(g.snapshots.len(), LIFE_STEPS / EVERY);
         assert!(
             g.snapshots
                 .iter()
@@ -447,7 +573,7 @@ mod tests {
     #[test]
     fn a_return_meal_follows_a_first_meal() {
         let setting = Setting::from(crate::memory::Recall::default());
-        let (g, _) = grow(setting, SEED).expect("world");
+        let (g, _) = grow(&Plan::plain(setting), SEED).expect("world");
         for back in g
             .firsts
             .iter()
@@ -465,5 +591,60 @@ mod tests {
     fn sureness_spans_uniform_to_certain() {
         assert_eq!(sureness(&[0.25; 4]), '0');
         assert_eq!(sureness(&[1.0, 0.0, 0.0, 0.0]), '9');
+    }
+
+    fn turned(step: usize, dial: Dial, value: f64) -> Plan {
+        Plan {
+            changes: vec![Change { step, dial, value }],
+            ..Plan::plain(Setting::from(crate::memory::Recall::default()))
+        }
+    }
+
+    #[test]
+    fn stopping_to_turn_a_dial_to_its_own_value_changes_nothing() {
+        let plain = Plan::plain(Setting::from(crate::memory::Recall::default()));
+        let (_, base) = grow(&plain, SEED).expect("world");
+        let (g, same) = grow(&turned(2_500, Dial::HazardCost, 10.0), SEED).expect("world");
+        assert_eq!(format!("{base:?}"), format!("{same:?}"));
+        assert_eq!(g.changes.len(), 1);
+    }
+
+    #[test]
+    fn a_turned_dial_is_logged_and_changes_the_life() {
+        let plain = Plan::plain(Setting::from(crate::memory::Recall::default()));
+        let (_, base) = grow(&plain, SEED).expect("world");
+        let (g, harsh) = grow(&turned(4_500, Dial::FoodValue, 5.0), SEED).expect("world");
+        let turn = g.changes.first().copied();
+        assert_eq!(
+            turn.map(|t| (t.step, t.from, t.to)),
+            Some((4_500, 25.0, 5.0))
+        );
+        assert_eq!(
+            format!("{:?}", &base[..RAISED]),
+            format!("{:?}", &harsh[..RAISED])
+        );
+        assert!(harsh[RAISED].meals > 0 && harsh[RAISED].sleeps > base[RAISED].sleeps);
+    }
+
+    #[test]
+    fn bad_or_late_changes_are_refused_before_the_life() {
+        let bad = grow(&turned(10, Dial::Decay, 2.0), SEED);
+        assert!(matches!(bad, Err(GrowError::Dial(_))));
+        let late = grow(&turned(LIFE_STEPS, Dial::Decay, 0.1), SEED);
+        assert!(matches!(late, Err(GrowError::Late(LIFE_STEPS))));
+    }
+
+    #[test]
+    fn a_layout_change_at_a_world_boundary_shapes_that_world() {
+        let start = RAISED * WORLD_STEPS;
+        let (g, _) = grow(&turned(start, Dial::FoodCount, 1.0), SEED).expect("world");
+        let first = g
+            .snapshots
+            .iter()
+            .find(|s| s.world == RAISED)
+            .expect("snapshot");
+        let food = first.real.chars().filter(|&c| c == '*').count();
+        assert!(food <= 1, "{food} food squares");
+        assert_eq!(g.changes.first().map(|t| t.step), Some(start));
     }
 }
