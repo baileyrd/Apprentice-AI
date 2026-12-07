@@ -1,18 +1,18 @@
 # Conversation: what "simple conversation" means and how to judge it (card #1225)
 
 Status: **draft spec for Nano's review. Nothing is built, nothing is
-recorded as a decision except Q27 (D128) and Q28 (D126), no seeds are
+recorded as a decision except Q27 (D129) and Q28 (D128), no seeds are
 allocated.** When Nano approves, the expert records the D# rows and the work
 splits into build cards under #1140, one per exchange. Answered: Q27, a
-frozen LLM is the verbal region (D128); Q28, the person feeds or soothes it
-after a task (D126). Open: Q29 (does D4 lift for these cards). Thresholds below are a draft shape; they are Nano's to set.
+frozen LLM is the verbal region (D129); Q28, the person feeds or soothes it
+after a task (D128). Open: Q29 (does D4 lift for these cards). Thresholds below are a draft shape; they are Nano's to set.
 
 ## Why
 
 Rung 4 of the design sketch's ladder: "It can exchange grounded words with a
 person." The north star is "a non-transformer AI model you can talk to, give
 tasks, and study as a mind". The learner is non-transformer; its verbal
-region is a frozen pretrained LLM (D128, Nano: "the rest continues as a
+region is a frozen pretrained LLM (D129, Nano: "the rest continues as a
 normal brain learning and developing through neural connections"). This spec turns that into exchanges that can be
 scripted, scored and judged like every other phase (D12–D14).
 
@@ -46,7 +46,7 @@ The Person is a harness that drives `Sim` and the agent between steps, as
 for foreign agents (docs/port). New `Agent` hooks have default no-ops (D56);
 the plug wire protocol is unchanged in v1.
 
-**The verbal region: a frozen LLM (D128).** It sits on the hear/say
+**The verbal region: a frozen LLM (D129).** It sits on the hear/say
 boundary, outside the learner, and translates between text and word units,
 both ways. Its weights never change, and it never sees the world, maps,
 concepts or the brain's internals (D16).
@@ -91,10 +91,10 @@ variant (docs/brain § 5, D51, D53).
 existing reward signal (a signed forecast error, D46). E4 needs a reason to
 go to a non-food target, and nothing today makes the person's response
 worth going for. A built-in "approval word" would break D18 (words have no
-built-in meaning). Q28, answered (a) by D126 (Nano, 2026-12-07):
+built-in meaning). Q28, answered (a) by D128 (Nano, 2026-12-07):
 
 - **(a)** the person feeds or soothes it when the task is done (existing
-  caregiver remedies, D51); reward stays "need met". Chosen (D126).
+  caregiver remedies, D51); reward stays "need met". Chosen (D128).
 - **(b)** the person's response (the bonding pulse) becomes rewarding in
   itself, a new route from bonding to value; supersedes D76's "bonding as a
   gain only".
@@ -189,14 +189,14 @@ Under #1140, each with a prompt in the card style, each off by default:
    leak-control checks.
 3. E2 `Action::Say` and production.
 4. E3 food word out of view.
-5. E4 tasks, with D126's reward (feed or soothe after; Q28).
+5. E4 tasks, with D128's reward (feed or soothe after; Q28).
 6. Transfer marks, after M5.
 
 ## Open questions
 
 - **Q27** (n): frozen LLM or not? Answered: a frozen LLM is the verbal
-  region; the rest learns locally (D128 [stated], Nano 2026-12-07).
+  region; the rest learns locally (D129 [stated], Nano 2026-12-07).
 - **Q28** (n): what rewards taking a task (E4)? Answered: (a), the person
-  feeds or soothes it after (D126 [stated], 2026-12-07).
+  feeds or soothes it after (D128 [stated], 2026-12-07).
 - **Q29** (n): does D4 lift for the rung-4 build cards, or do they wait on
   #531 and M4/M5? Interim: they wait.
