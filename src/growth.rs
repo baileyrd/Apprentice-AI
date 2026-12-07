@@ -178,14 +178,14 @@ impl Recorder {
     }
 
     /// Notes the squares in view where it stood and where it stands now.
+    /// Counts the 3x3 view the apprentice sensed at `at`, before acting.
+    /// The destination's view is counted when it is sensed, on the next step.
     fn view(&mut self, sim: &Sim, at: Pos) {
-        for centre in [at, sim.pos()] {
-            for i in 0..VIEW * VIEW {
-                let (dx, dy) = Observation::view_delta(i);
-                let p = centre.shift(dx, dy);
-                if sim.grid().in_bounds(p) {
-                    self.here.viewed.insert(p);
-                }
+        for i in 0..VIEW * VIEW {
+            let (dx, dy) = Observation::view_delta(i);
+            let p = at.shift(dx, dy);
+            if sim.grid().in_bounds(p) {
+                self.here.viewed.insert(p);
             }
         }
     }
