@@ -69,7 +69,7 @@ carries.
 Bin: `cargo run --release --bin seasons -- --seeds 101-110 --length 250
 --out runs/seasons`. Prints each arm, the marks (a preview unless the seeds
 are the judging block, which is unset), and the viability check; writes
-`seasons.csv` (one row per seed and arm).
+`seasons.csv` (one row per seed and arm; CSV only, D141).
 
 ## Marks (D137), pinned before any run
 
@@ -90,14 +90,26 @@ something besides the map carries it. (a) or (b) missed: today's apprentice
 holds no seasonal rule yet. That is a result, not a cue to change the world
 or the marks. No default change follows from any outcome.
 
-## Tuning (D138)
+## Tuning (D138, yardstick corrected by D140)
 
 One knob: season length ∈ {150, 250, 400}, on spent 101–110 (smoke on
-101–102). Picked by viability, never by the marked gap: keep 250 unless a
-newborn in the unseen seasons world sleeps per 1,000 steps at or above a
-newborn in the `life::barren()` world (same seeds and steps); then the
-shortest longer length that passes; if none passes, keep 250 and report it.
-Learner settings are not tuned.
+101–102). Picked by viability, never by the marked gap: a length is viable
+if a newborn's mean sleeps per 1,000 steps in the unseen seasons world is at
+most **2×** a newborn's in the unseen `life::bushes()` world (same seeds
+101–110, same 6,000 steps, same seed offset). Keep 250 if viable, else the
+shortest longer length that is; if none is, keep 250 and report "for a
+newborn the seasons world is more than twice as hard as bushes at every
+tested length". Learner settings are not tuned.
+
+**Disclosure.** D138 first pinned the yardstick as a newborn in
+`life::barren()`. That world regrows eaten food at once elsewhere
+(`Regrowth::Anywhere`), so it is an easy world, not a starving one (D24).
+D140 replaced it after the 101–102 smoke had been seen (seasons newborn
+10.92 sleeps/1k, barren newborn 3.92, no bushes figure yet) and before any
+101–110 tuning row was read. The GitHub grid was started under D138's line;
+its barren line is context only. The bushes yardstick on 101–110 was run
+locally (newborn, Recall::default()): **1.83 sleeps/1k**, so the line is
+3.67; barren newborn 3.37 (context).
 
 ### Smoke, 101–102, length 250
 
@@ -111,8 +123,7 @@ Learner settings are not tuned.
 | F | 41.5 | 21.7 | 0.17 | 9.83 |
 | N | 42.5 | 28.0 | 0.00 | 10.92 |
 
-Barren newborn 3.92 sleeps/1k: not viable by D138's line. Two seeds only;
-not a reading.
+Two seeds only; not a reading.
 
 ### Tuning grid, 101–110
 

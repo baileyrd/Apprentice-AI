@@ -2,8 +2,8 @@
 //! #1708, D133–D139): four seasons worlds, then an unseen seasons world,
 //! seven arms per seed. Prints each arm's meals and anticipation, the three
 //! pinned marks (a preview on spent seeds, never a verdict), and the
-//! tuning's viability check: does a newborn in the unseen world sleep less
-//! than a newborn in a barren world?
+//! tuning's viability check (D140): does a newborn in the unseen world sleep
+//! at most twice as much as a newborn in a bushes world?
 
 use std::fs;
 use std::num::NonZeroU64;
@@ -33,7 +33,9 @@ const TRANSFER: f64 = 0.10;
 const ANTICIPATE: f64 = -0.10;
 /// Mark (c): E vs M meals within ±10%.
 const MAP_BAND: f64 = 0.10;
-/// Steps of the unseen world and of the barren reference.
+/// Viable: a newborn sleeps at most this many times a bushes newborn (D140).
+const VIABLE: f64 = 2.0;
+/// Steps of the unseen world and of the newborn references.
 const STEPS: usize = 6_000;
 
 type Error = Box<dyn std::error::Error>;
@@ -152,15 +154,15 @@ fn mean(xs: &[f64]) -> f64 {
     xs.iter().sum::<f64>() / xs.len() as f64
 }
 
-/// Sleeps per 1,000 steps of a newborn in a barren world on each seed's
-/// unseen-world seed: the tuning's viability line (D138).
-fn barren_level(seeds: &[u64]) -> Result<f64, SimError> {
+/// Mean sleeps per 1,000 steps of a newborn living `world` on each seed's
+/// unseen-world seed: the tuning's viability yardstick (D140).
+fn newborn_level(world: &Config, seeds: &[u64]) -> Result<f64, SimError> {
     let offset = life::test_offset(&life::seasons());
     let setting = Setting::from(Recall::default());
     let mut sleeps = Vec::with_capacity(seeds.len());
     for &seed in seeds {
         let mut mind: Learner = setting.mind(seed);
-        let stay = life::live(&mut mind, life::barren(), seed + offset, STEPS)?;
+        let stay = life::live(&mut mind, world.clone(), seed + offset, STEPS)?;
         sleeps.push(f64::from(stay.sleeps) * 1_000.0 / STEPS as f64);
     }
     Ok(mean(&sleeps))
@@ -256,13 +258,17 @@ fn execute(args: &Args) -> Result<(), Error> {
         .map(|r| f64::from(r.row.arms[at(Arm::Newborn)].sleeps))
         .collect::<Vec<_>>();
     let n_level = mean(&newborn) * 1_000.0 / STEPS as f64;
-    let barren = barren_level(&args.seeds)?;
-    let viable = if n_level < barren {
+    let bushes = newborn_level(&life::bushes(), &args.seeds)?;
+    let barren = newborn_level(&life::barren(), &args.seeds)?;
+    let viable = if n_level <= VIABLE * bushes {
         "viable"
     } else {
         "not viable"
     };
-    println!("viability: newborn sleeps/1k {n_level:.2} vs barren newborn {barren:.2}: {viable}");
+    println!(
+        "viability (D140): newborn sleeps/1k {n_level:.2} vs {VIABLE}x bushes newborn {bushes:.2}: \
+         {viable} (barren newborn {barren:.2}, context only)"
+    );
     fs::create_dir_all(&args.out)?;
     fs::write(args.out.join("seasons.csv"), csv(&rows))?;
     Ok(())
