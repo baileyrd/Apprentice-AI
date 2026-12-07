@@ -1,10 +1,10 @@
 # Walls: the stage after walking (card #1164)
 
-Status: design and marks pinned before any run (D13). Design rows D96–D101.
+Status: design and marks pinned before any run (D13). Design rows D105–D110.
 Built and tuned on spent seeds only; **not judged**. The judging run waits
 until #633 accepts a learner (#1184 reports met) and Nano OKs the fresh
-block (D96, D99). On tuning seeds the provisional learner does **not** meet
-the walls marks (§ Changes before judging). Open: Q23 (edge rule), Q22
+block (D105, D108). On tuning seeds the provisional learner does **not** meet
+the walls marks (§ Changes before judging). Open: Q24 (edge rule), Q23
 (cost and chooser).
 
 ## Why
@@ -14,7 +14,7 @@ those squares, then walls. Bumping costs nothing at first; a cost comes only
 once bumps are predicted (D11), so "notice" is separated from "avoid". This
 stage is the "notice" half.
 
-## The world (D97)
+## The world (D106)
 
 `Stage::Walls` in `src/facing.rs`; Turning, Matching and Walking stay
 byte-identical (D30).
@@ -34,11 +34,11 @@ byte-identical (D30).
 - **A bump** is a forward that does not move it while walls are up.
 - **Touch.** The percept carries 2 extra raw numbers from birth, in every
   phase of this world, so its width never changes: on the step after a bump a
-  per-seed random pattern of ±2 (D100) plus the usual noise (0.3), otherwise
+  per-seed random pattern of ±2 (D109) plus the usual noise (0.3), otherwise
   zeros plus noise. Nothing says which motor is forward. The view does not
   change on a bump. Percept = look (8) + touch (2) + ring (4).
 
-## The life (D98)
+## The life (D107)
 
 One life, one learner carried across, ring on:
 
@@ -60,7 +60,7 @@ copy every time. Each is run after B and after C.
 - **Walking test:** 2,000 steps with the walking driver, walls up; scored on
   non-stare steps except bumps, look part only.
 
-**Learner (provisional, D96):** the clone learner with view-change credit
+**Learner (provisional, D105):** the clone learner with view-change credit
 (`src/clones.rs`, D40) at docs/hold's settings (clones 16, recruit 5,
 persist 1, jitter 0.001), plugged in through `Predictor` as in `hold`. For a
 frozen copy, "memory zeroed" means the belief restarts uniform over the
@@ -108,22 +108,22 @@ non-bump steps of C's last window), bumps per 1,000 steps of C, the
 end-of-B walking marks (one-ahead, two-ahead, after stares, last 100 scored
 steps of B).
 
-## Later, not run here: bumps avoided (D11, Q22)
+## Later, not run here: bumps avoided (D11, Q23)
 
 Once bump prediction (mark 1) is met, D11 adds a cost to bumping, and the
 mark becomes: bumps per 1,000 steps fall with the cost on, paired against
 cost off. That needs a chooser that picks motors from its forecasts and the
 cost; the facing harness has a random driver and no energy. Whether to build
-cost and chooser is Q22, asked with this card's result.
+cost and chooser is Q23, asked with this card's result.
 
 ## Changes before judging, disclosed
 
 Everything here ran on spent tuning seeds 201–210 only, clone learner at
-docs/hold's settings (not retuned, D101). Columns: seeds passing mark 1
+docs/hold's settings (not retuned, D110). Columns: seeds passing mark 1
 (bump one-ahead) and mark 2 (walls world), range of bump one-ahead and of C
 one-ahead, mean drops (after B − after C) with 90% interval.
 
-**Touch strength (D100).** At ±1 a bump is squared distance 2 from no touch,
+**Touch strength (D109).** At ±1 a bump is squared distance 2 from no touch,
 under recruit 5, so bump percepts mostly merge into the plain look and touch
 is nearly invisible (false touch 0, bump one-ahead 0.37–0.65 at C 400k).
 Touch on 8 numbers separates bumps but 16 noisy look numbers make early
@@ -131,7 +131,7 @@ prototypes recruit duplicate looks: B one-ahead fell to 0.79–0.90 on 6/10.
 **Picked ±2 on 2 numbers** (squared distance 8): B unchanged, one-ahead
 0.94–1.00 as at ±1.
 
-**C's length (D101 grid, touch ±2, world as pinned).**
+**C's length (D110 grid, touch ±2, world as pinned).**
 
 | C steps | Mark 1 | Mark 2 | Bump one-ahead | C one-ahead | Turning drop | Walking drop |
 |---|---|---|---|---|---|---|
@@ -140,7 +140,7 @@ prototypes recruit duplicate looks: B one-ahead fell to 0.79–0.90 on 6/10.
 | 1,200,000 | 7/10 | 3/10 | 0.92–0.99 | 0.89–0.97 | 0.000 held | +0.053 [+0.039, +0.067] unclear |
 | 2,000,000 | 10/10 | 7/10 | 0.96–1.00 | 0.92–0.99 | 0.000 held | +0.049 [+0.035, +0.064] unclear |
 
-**Stop rule met (D101): no C up to 2M passes marks 1 and 2 on 10/10, so C
+**Stop rule met (D110): no C up to 2M passes marks 1 and 2 on 10/10, so C
 stays at the pinned 400,000 and the result is: the provisional learner does
 not meet the walls marks on tuning seeds.** Not a reason to retune it.
 
@@ -157,20 +157,22 @@ What the misses are (C 1.2M, seeds 201–202, last 20,000 steps):
   (e.g. 0.97 → 0.92), although it is run with walls up: learning walls costs
   some walking.
 
-**Edge-rule variant (Q23, not adopted).** Making the dark edge a wall with
+**Edge-rule variant (Q24, not adopted).** Making the dark edge a wall with
 touch from birth, so only the look-alike box wall is new at C (touch ±2, C
 400k): mark 1 7/10 (0.92–1.00), mark 2 4/10 (C one-ahead 0.87–0.96),
 walking drop −0.031 [−0.038, −0.023] held. But bumps then happen in B, which
 gets harder (B one-ahead 0.85–0.95), and walls come before the walls stage
 (D10). Kept as pinned unless Nano picks it.
 
-## Seeds (D99)
+## Seeds (D108)
 
-Tune on spent 201–210, smoke on spent 101–102. Judge once on fresh
-3301–3500, reserved not allocated: spent only after #633 accepts a learner
-and Nano OKs the block. 3101–3300 are left for #1184, which judges first.
+Tune on spent 201–210, smoke on spent 101–102. Judge once on 200 fresh
+seeds, reserved not allocated: spent only after #633 accepts a learner and
+Nano OKs the block. #1184 judges first, on the next fresh block it is given;
+#1164 takes the 200 after that (3501–3700 if #1184 takes 3301–3500).
+3101–3300 are spent (card #544, PR #73), so next fresh is 3301+.
 
-## Layout (D99)
+## Layout (D108)
 
 World in `src/facing.rs` (`Stage::Walls`, touch); curriculum in
 `src/walls.rs`; bin `cargo run --release --bin walls -- --from F --seeds N`.

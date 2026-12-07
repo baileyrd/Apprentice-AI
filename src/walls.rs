@@ -29,7 +29,7 @@ pub struct Life {
 }
 
 impl Life {
-    /// The pinned life (D98) at docs/hold's learner settings (D40).
+    /// The pinned life (D107) at docs/hold's learner settings (D40).
     pub const PINNED: Life = Life {
         turning: 20_000,
         walking: 400_000,

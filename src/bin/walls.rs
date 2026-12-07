@@ -13,7 +13,7 @@ usage: walls [--from SEED] [--seeds N] [--turning S] [--walking S] [--walls S]
 
 Seeds FROM..FROM+N-1 (default 101..102, smoke; tune on --from 201 --seeds 10).
 Prints each seed, then the marks. A reading is printed only for the judging
-block 3301-3500 (D99), which may be run only once Nano has OK'd it.";
+block, which is not allocated yet (D108): it is set here once Nano OKs it.";
 
 const PASS_ONE: f64 = 0.95;
 const PASS_TWO: f64 = 0.90;
@@ -21,8 +21,8 @@ const PASS_LONG: f64 = 0.90;
 const PASS_SHARE: f64 = 0.95;
 /// Marks 3 and 4: largest drop that counts as held.
 const HELD_DROP: f64 = 0.05;
-/// The judging block (D99).
-const JUDGED: std::ops::RangeInclusive<u64> = 3301..=3500;
+/// The judging block (D108): none until Nano OKs one, so no run reads.
+const JUDGED: Option<std::ops::RangeInclusive<u64>> = None;
 
 struct Args {
     seeds: Vec<u64>,
@@ -147,7 +147,8 @@ fn judge(a: &Args, results: &[Walled]) -> Result<(), JudgeError> {
         "4 walking drop:    {}  (held if top <= {HELD_DROP}): {v4}",
         show(&m4)
     );
-    let judged = a.seeds.len() == 200 && a.seeds.iter().all(|s| JUDGED.contains(s));
+    let judged = JUDGED
+        .is_some_and(|block| a.seeds.len() == 200 && a.seeds.iter().all(|s| block.contains(s)));
     if !judged {
         println!("reading: none (not the judging block {JUDGED:?})");
         return Ok(());
