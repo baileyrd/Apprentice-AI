@@ -62,7 +62,7 @@ struct Measure {
     of: fn(&Unseen) -> f64,
 }
 
-const MEASURES: [Measure; 6] = [
+const MEASURES: [Measure; 7] = [
     Measure {
         name: "meals_first_1k",
         better: Better::Higher,
@@ -87,6 +87,11 @@ const MEASURES: [Measure; 6] = [
         name: "sleeps_final_per_1k",
         better: Better::Lower,
         of: |u| u.sleeps_final_per_1k,
+    },
+    Measure {
+        name: "sleeps",
+        better: Better::Lower,
+        of: |u| f64::from(u.sleeps),
     },
     Measure {
         name: "meals",
