@@ -51,7 +51,7 @@ fn budget(stage: Stage) -> usize {
     match stage {
         Stage::Turning => 8_000,
         Stage::Matching => 20_000,
-        Stage::Walking => 40_000,
+        Stage::Walking | Stage::Walls => 40_000,
     }
 }
 
@@ -133,7 +133,7 @@ fn passes(stage: Stage, s: &Score) -> bool {
     let at_least = |x: Option<f64>, mark: f64| x.is_some_and(|x| x >= mark);
     let long = match stage {
         Stage::Turning => true,
-        Stage::Matching | Stage::Walking => at_least(s.after_stare, PASS_LONG),
+        Stage::Matching | Stage::Walking | Stage::Walls => at_least(s.after_stare, PASS_LONG),
     };
     at_least(s.one, PASS_ONE) && at_least(s.two, PASS_TWO) && long
 }

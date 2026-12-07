@@ -170,6 +170,42 @@ impl Clones {
         self.view = Some(view);
     }
 
+    /// Restarts the belief on `percept`, learning nothing: uniform over
+    /// its view's clones, or empty if it shows no known view. For a frozen
+    /// copy whose memory is zeroed (docs/walls).
+    pub fn restart(&mut self, percept: &[f64]) {
+        self.view = self.known(percept);
+        self.belief = match self.view {
+            Some(v) => self.uniform(v),
+            None => vec![0.0; self.size()],
+        };
+    }
+
+    /// Fired `motor`, then saw `next`: moves the belief on as
+    /// [`Clones::step`] does, learning nothing (no count, prototype, look
+    /// or view changes). A percept showing no known view leaves the
+    /// forecast as the belief.
+    pub fn track(&mut self, motor: usize, next: &[f64]) {
+        let forecast = self.forecast(&self.belief, motor);
+        self.view = self.known(next);
+        self.belief = match self.view {
+            Some(v) => self.narrow(forecast, v),
+            None => forecast,
+        };
+    }
+
+    /// The known view of `percept`: nearest look within `recruit`, with
+    /// its ring unit. Changes nothing.
+    fn known(&self, percept: &[f64]) -> Option<usize> {
+        let (sense, ring) = percept.split_at(self.s.look);
+        let (look, d) = self.nearest(sense)?;
+        if d > self.s.recruit {
+            return None;
+        }
+        let unit = active(ring);
+        self.views.iter().position(|&v| v == (look, unit))
+    }
+
     /// The view of `percept`, recruiting a look or a view if new; trains
     /// the matched look.
     fn observe(&mut self, percept: &[f64]) -> usize {
@@ -348,6 +384,24 @@ mod tests {
         assert_eq!(c.views(), 2);
         let p = c.expected(c.belief());
         assert_eq!(&p[2..], &[0.0, 1.0]);
+    }
+
+    #[test]
+    fn track_moves_the_belief_and_learns_nothing() {
+        let mut c = Clones::new(settings(), 1);
+        c.step(0, &[1.0, 1.0]);
+        c.step(0, &[-1.0, 1.0]);
+        let mut frozen = c.clone();
+        frozen.restart(&[1.0, 1.0]);
+        let before = frozen.clone();
+        frozen.track(0, &[-1.0, 1.0]);
+        assert_eq!(frozen.counts, before.counts);
+        assert_eq!(frozen.looks, before.looks);
+        assert_eq!(frozen.views, before.views);
+        let on: f64 = frozen.belief()[c.span(1)].iter().sum();
+        assert!((on - 1.0).abs() < 1e-12);
+        frozen.track(0, &[9.0, 9.0]);
+        assert_eq!(frozen.views(), 2);
     }
 
     #[test]

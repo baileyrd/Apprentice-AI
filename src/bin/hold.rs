@@ -45,7 +45,7 @@ fn budget(stage: Stage) -> usize {
     match stage {
         Stage::Turning => 8_000,
         Stage::Matching => 20_000,
-        Stage::Walking => 400_000,
+        Stage::Walking | Stage::Walls => 400_000,
     }
 }
 
@@ -181,7 +181,7 @@ fn show(i: &Interval) -> String {
 /// docs/facing judged it.
 fn baseline(stage: Stage, seeds: &[u64]) -> Result<(&'static str, Vec<Score>), String> {
     match stage {
-        Stage::Walking => {
+        Stage::Walking | Stage::Walls => {
             let life = EpropLife {
                 stage,
                 steps: 400_000,

@@ -38,6 +38,7 @@ pub mod rng;
 pub mod routing;
 pub mod sim;
 pub mod staging;
+pub mod walls;
 pub mod world;
 
 use serde::{Deserialize, Serialize};
