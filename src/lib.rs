@@ -14,6 +14,7 @@ pub mod episode;
 pub mod eprop;
 pub mod experiment;
 pub mod facing;
+pub mod growth;
 pub mod gru;
 pub mod home;
 pub mod judge;

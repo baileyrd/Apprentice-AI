@@ -255,6 +255,18 @@ pub fn raise(
     seed: u64,
     next: &Config,
 ) -> Result<(Learner, [Stay; RAISED]), SimError> {
+    raise_watched(setting, seed, next, |_, _, _, _, _| {})
+}
+
+/// [`raise`], with `watch` shown each upbringing world's index (from 0),
+/// then the mind, the world, the outcome and where it stood, as in
+/// [`live_watched`].
+pub fn raise_watched(
+    setting: Setting,
+    seed: u64,
+    next: &Config,
+    mut watch: impl FnMut(usize, &Learner, &Sim, &Outcome, Pos),
+) -> Result<(Learner, [Stay; RAISED]), SimError> {
     let mut mind = setting.mind(seed);
     let (last, other) = if next.regrowth == Regrowth::Anywhere {
         (bushes(), barren())
@@ -268,7 +280,14 @@ pub fn raise(
         } else {
             other.clone()
         };
-        *slot = live(&mut mind, config, seed + 100 * i, WORLD_STEPS)?;
+        let world = i as usize;
+        *slot = live_watched(
+            &mut mind,
+            config,
+            seed + 100 * i,
+            WORLD_STEPS,
+            |m, s, o, p| watch(world, m, s, o, p),
+        )?;
     }
     Ok((mind, raised))
 }
