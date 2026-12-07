@@ -28,7 +28,7 @@ use crate::agent::Agent;
 use crate::body::{Action, Needs, Observation, Said, Word};
 use crate::caregiver::CRIES;
 use crate::model::{Belief, KINDS, PredictiveCoding, Rates, WorldModel, error, kind, one_hot};
-use crate::mushroom::{Teach, Wired, Wiring};
+use crate::mushroom::{Graft, Teach, Wired, Wiring};
 use crate::neuromod::{Neuromod, Sensitivity, Signals, learn};
 use crate::rng::Rng;
 use crate::routing::{Region, Route, Table};
@@ -295,8 +295,8 @@ pub struct Apprentice<M = PredictiveCoding> {
     /// Staged waking (docs/staging, D85): which regions are awake yet;
     /// `None`, the default, has every region awake.
     stages: Option<Stages>,
-    /// The mushroom region (docs/routing § Mushroom route, D86); `None`,
-    /// the default, has none.
+    /// The mushroom region (docs/routing § Mushroom route, D86);
+    /// [`Graft::FELT`] by default (D94), `None` without one.
     mushroom: Option<Wired>,
 }
 
@@ -330,7 +330,7 @@ impl<M: WorldModel> Apprentice<M> {
             crier: None,
             table: None,
             stages: None,
-            mushroom: None,
+            mushroom: Some(Wired::new(Graft::FELT.wiring(seed))),
         }
     }
 
@@ -379,6 +379,13 @@ impl<M: WorldModel> Apprentice<M> {
     /// carry; [`Table::today`] does not list them.
     pub fn mushroom(mut self, wiring: Wiring) -> Self {
         self.mushroom = Some(Wired::new(wiring));
+        self
+    }
+
+    /// The same apprentice with no mushroom region: today's path before
+    /// D94, which plain baselines name explicitly.
+    pub fn without_mushroom(mut self) -> Self {
+        self.mushroom = None;
         self
     }
 
@@ -1598,11 +1605,13 @@ mod tests {
         ate(&mut a);
         assert_ne!(*learner(&a), fresh);
         assert_eq!(a.approach(&food_view()), Some(0.0));
-        // Behind today's table none of the three carries.
-        let mut a = shroomed(Some(Table::today()));
-        ate(&mut a);
-        assert_eq!(*learner(&a), fresh);
-        assert_eq!(a.approach(&food_view()), Some(0.0));
+        // Behind today's table all three carry, as with every route (D95).
+        let mut today = shroomed(Some(Table::today()));
+        let mut every = shroomed(Some(all_routes()));
+        ate(&mut today);
+        ate(&mut every);
+        assert_eq!(learner(&today), learner(&every));
+        assert_ne!(*learner(&today), fresh);
     }
 
     #[test]

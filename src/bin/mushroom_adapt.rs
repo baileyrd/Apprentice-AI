@@ -28,10 +28,7 @@ DIR/judgment.csv or DIR/smoke.csv (default DIR: runs/changing-world).";
 type Error = Box<dyn std::error::Error>;
 
 /// The candidate judged on #1701 (docs/mushroom-felt).
-const TUNED: Graft = Graft {
-    teach: Teach::Felt,
-    weight: 1.0,
-};
+const TUNED: Graft = Graft::FELT;
 
 /// The held-out block D92 judges on, once.
 const JUDGED: std::ops::RangeInclusive<u64> = 2901..=3100;

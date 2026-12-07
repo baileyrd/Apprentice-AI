@@ -194,6 +194,13 @@ pub struct Graft {
 }
 
 impl Graft {
+    /// The default mushroom: taught from felt help, weight 1.0, the arm
+    /// judged on 2701-2900 and 2901-3100 (D88, D92); on by default (D94).
+    pub const FELT: Self = Self {
+        teach: Teach::Felt,
+        weight: 1.0,
+    };
+
     /// The wiring for a life on `life_seed`.
     pub fn wiring(self, life_seed: u64) -> Wiring {
         Wiring {

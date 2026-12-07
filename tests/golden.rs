@@ -3,6 +3,10 @@
 //! Refactors of the agent port and the step loop (docs/port) must leave
 //! every byte of these unchanged. A hash is of the `Debug` text, which prints
 //! floats exactly, so any change in behaviour shows.
+//!
+//! Re-pinned once for D94 (felt-taught mushroom on by default); with
+//! `Graft::FELT` off in `Apprentice::with_model` and `Setting::from` the
+//! hashes before it come back.
 
 use apprentice::adaptation::{self, Change};
 use apprentice::agent::Agent;
@@ -49,7 +53,7 @@ fn whole_life_with_home_test() {
     check(
         "life",
         life::life(Recall::default(), SEED),
-        0xb41f_f440_0761_647b,
+        0x2808_c323_6566_9d6e,
     );
 }
 
@@ -62,12 +66,12 @@ fn adaptation(change: Change, want: u64) {
 
 #[test]
 fn adaptation_walls_move() {
-    adaptation(Change::Walls, 0x5b8b_b5f9_438c_c709);
+    adaptation(Change::Walls, 0xf7b8_9123_f888_7c67);
 }
 
 #[test]
 fn adaptation_food_moves() {
-    adaptation(Change::Food, 0xda92_613e_5c8f_655d);
+    adaptation(Change::Food, 0xc38c_745d_3514_6dc5);
 }
 
 #[test]
@@ -80,7 +84,7 @@ fn relearn_a_b_a() {
     check(
         "relearn",
         relearn::run(&setup, &mut learner()),
-        0x12e0_770e_ccbf_5906,
+        0x5aa6_22a9_e4b7_12ad,
     );
 }
 
@@ -94,7 +98,7 @@ fn lessons_course() {
     check(
         "lessons",
         lessons::study(&mut learner(), &course, SEED),
-        0x4c7a_4c09_8a99_ded6,
+        0x68a2_bf94_be37_0834,
     );
 }
 
@@ -116,7 +120,7 @@ fn mentor_speaks_and_is_heard() {
         log.push((sim.pos(), step.outcome));
     });
     run_agent(&mut sim, &mut mind, &mut [&mut mentor], 600, &mut watch);
-    check("mentor", (log, mind.place()), 0xf96a_9ccc_79ea_0a21);
+    check("mentor", (log, mind.place()), 0x3517_6789_1d7b_03df);
 }
 
 /// A fixed reflex agent while a world model watches, episode by episode.

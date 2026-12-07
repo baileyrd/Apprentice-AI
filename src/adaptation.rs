@@ -355,13 +355,14 @@ mod tests {
         };
         // Without revisit: a patrolling apprentice sees the food go at once,
         // so this world holds no stale beliefs to measure. Plain rate too:
-        // seed 5 was picked for the plain apprentice's beliefs (D83).
+        // seed 5 was picked for the plain apprentice's beliefs (D83), so no
+        // mushroom either (D95).
         let drives = Drives {
             revisit: 0.0,
             modulation: None,
             ..Drives::default()
         };
-        let mut curious = Apprentice::new(drives, Rates::default(), 5);
+        let mut curious = Apprentice::new(drives, Rates::default(), 5).without_mushroom();
         let t = run(&setup, &mut curious).expect("room");
         assert!(t.first_meal.is_some(), "never ate after the food moved");
         assert!(t.stale > 0, "believed in no food before the move");

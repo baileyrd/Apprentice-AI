@@ -26,10 +26,7 @@ DIR/judgment.csv or DIR/smoke.csv (default DIR: runs/mushroom-felt).";
 type Error = Box<dyn std::error::Error>;
 
 /// The pick of step 1's pinned tuning (docs/mushroom-felt § Results).
-const TUNED: Graft = Graft {
-    teach: Teach::Felt,
-    weight: 1.0,
-};
+const TUNED: Graft = Graft::FELT;
 
 /// The held-out block D88 judges on, once.
 const JUDGED: std::ops::RangeInclusive<u64> = 2701..=2900;

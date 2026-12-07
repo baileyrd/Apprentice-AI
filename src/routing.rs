@@ -113,9 +113,9 @@ impl Route {
     ];
 
     /// The routes of today's brain (docs/routing § Today's routes): every
-    /// route but the mushroom's, which is off by default (D86); the gain
-    /// routes went on by default (D82, D83).
-    pub const TODAY: [Route; 21] = [
+    /// route. The gain routes went on by default (D82, D83); the
+    /// mushroom's, felt-taught, went on by default (D94, D95).
+    pub const TODAY: [Route; 24] = [
         Route::View,
         Route::ForecastToVolatility,
         Route::Hunger,
@@ -137,6 +137,9 @@ impl Route {
         Route::Tended,
         Route::Gain,
         Route::GainToCry,
+        Route::ViewToMushroom,
+        Route::RewardToMushroom,
+        Route::Approach,
     ];
 
     /// Sending and receiving region.
@@ -245,8 +248,8 @@ mod tests {
         for r in Route::ALL {
             assert_eq!(t.carries(r), Route::TODAY.contains(&r), "{r:?}");
         }
-        assert!(!t.carries(Route::Approach));
-        assert!(t.with(Route::Approach).carries(Route::Approach));
+        assert!(t.carries(Route::Approach));
+        assert!(!t.without(Route::Approach).carries(Route::Approach));
         let cut = t.without(Route::Gain);
         assert!(!cut.carries(Route::Gain));
         assert!(cut.with(Route::Gain).carries(Route::Gain));
