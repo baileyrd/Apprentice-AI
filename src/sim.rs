@@ -65,7 +65,7 @@ pub struct Seasons {
 impl Seasons {
     /// The band in season at step `t`.
     pub fn band(self, t: u64) -> u32 {
-        ((t / self.length.get()) % u64::from(self.bands.get())) as u32
+        ((t / self.length) % u64::from(self.bands.get())) as u32
     }
 
     /// Whether the season turns as step `t` begins (never at 0).
