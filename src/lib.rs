@@ -39,6 +39,7 @@ pub mod report;
 pub mod retention;
 pub mod rng;
 pub mod routing;
+pub mod seasons;
 pub mod sim;
 pub mod staging;
 pub mod walls;

@@ -3,33 +3,34 @@
 # it once on GitHub (long runs go there). Output: the `judge` artifact
 # (stdout plus runs/).
 #
-# Card #1219 transfer harness (D114–D118): reporting only, no verdict, spent
-# seeds only.
-# 1. Byte identity (D30): `decline` (default seeds 101-140) and `transfer`
-#    (seeds 1-10) print and write the same as on main 77cc882, after
-#    `forget_values` was split into `forget_own_values` + `forget_mushroom`.
-#    decline's calibration.csv is left out: its pooled float sums vary in
-#    the last digit from run to run on the same binary (hash-map order).
-# 2. The baseline: `carry` on spent 1-200 (D118).
+# Card #1708 seasons world (D133–D139): tuning only, spent seeds only, no
+# verdict.
+# 1. Byte identity (D30): `carry` on 101-102 prints and writes the same as
+#    on PR #81's head ede5400 (the seasons watcher plumbing changes nothing),
+#    and `transfer` (seeds 1-10) the same as on main 9ed3d1c (Config gains a
+#    skipped-if-absent field).
+# 2. Tuning (D138): `seasons` on spent 101-110 at season lengths 150, 250,
+#    400.
 set -euo pipefail
-base=77cc882fbe8f0a86ac892ee21d824fcd143e20c8
-git fetch --depth=1 origin "$base"
-git worktree add -q ../base "$base"
-(cd ../base && cargo build --release --bin decline --bin transfer)
-cargo build --release --bin decline --bin transfer --bin carry
+carry_base=ede540066623567aaa351072485834391b7a5f94
+main_base=9ed3d1c2a32ae555f485efa649c006318db4e591
+git fetch --depth=1 origin "$carry_base" "$main_base"
+git worktree add -q ../carry_base "$carry_base"
+git worktree add -q ../main_base "$main_base"
+(cd ../carry_base && cargo build --release --bin carry)
+(cd ../main_base && cargo build --release --bin transfer)
+cargo build --release --bin carry --bin transfer --bin seasons
 mkdir -p runs
 B=./target/release
-O=../base/target/release
-pids=()
-$O/decline --out runs/decline_base > runs/decline_base.txt & pids+=($!)
-$B/decline --out runs/decline_branch > runs/decline_branch.txt & pids+=($!)
-$O/transfer --out runs/transfer_base > runs/transfer_base.txt & pids+=($!)
-$B/transfer --out runs/transfer_branch > runs/transfer_branch.txt & pids+=($!)
-for p in "${pids[@]}"; do wait "$p"; done
-diff runs/decline_base.txt runs/decline_branch.txt
-diff runs/decline_base/decline.csv runs/decline_branch/decline.csv
+../carry_base/target/release/carry --seeds 101-102 --out runs/carry_base > runs/carry_base.txt
+$B/carry --seeds 101-102 --out runs/carry_branch > runs/carry_branch.txt
+../main_base/target/release/transfer --out runs/transfer_base > runs/transfer_base.txt
+$B/transfer --out runs/transfer_branch > runs/transfer_branch.txt
+diff runs/carry_base.txt runs/carry_branch.txt
+diff -r runs/carry_base runs/carry_branch
 diff runs/transfer_base.txt runs/transfer_branch.txt
 diff -r runs/transfer_base runs/transfer_branch
-echo "byte identity: decline (stdout, decline.csv) and transfer (stdout, csv) match main 77cc882"
-$B/carry --seeds 1-200 --out runs/carry | tee runs/carry.txt
-echo "carry baseline written: runs/carry.txt, runs/carry/carry.csv, runs/carry/carry_raised.csv"
+echo "byte identity: carry (101-102) matches ede5400, transfer matches main 9ed3d1c"
+for length in 150 250 400; do
+  $B/seasons --seeds 101-110 --length "$length" --out "runs/seasons_$length" | tee "runs/seasons_$length.txt"
+done
