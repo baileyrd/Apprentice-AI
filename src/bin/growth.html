@@ -11,7 +11,7 @@
    IDEA: a timetable of a life: worlds are the lines, firsts are the stops, one red cursor is "now".
    PICTURE: two believed maps side by side, filling in as the cursor moves.
    COLOUR and TYPE: white, black, signal red cursor, one grey; runs in palette blue and orange. Archivo.
-   LAYOUT: strict left edge; title and figures, timeline, maps, small-multiple charts, firsts table. */
+   LAYOUT: strict left edge; title and figures, timeline, maps, small-multiple charts, dials, firsts table. */
 :root{color-scheme:light dark;
   --bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--muted:light-dark(#5e5e5e,#a0a0a0);
   --rule:light-dark(#e2e2e2,#2e2e2e);--grid:light-dark(#ececec,#262626);--red:light-dark(#e4002b,#ff4a5f);
@@ -46,16 +46,18 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red)}
 .read{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:4px 16px;margin-top:10px;font-size:14px}
 .read span{color:var(--muted);display:block;font-size:13px}.read b{font-variant-numeric:tabular-nums}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);margin:10px 0 0}
+.dials{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 32px;align-items:start}
+#dials tr.same td{color:var(--muted)}
 .charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 32px}
 .fig{position:relative;height:200px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:6px 9px;font-size:13px;white-space:nowrap;box-shadow:0 2px 10px #0002;display:none;z-index:1}
 table{border-collapse:collapse;width:100%;font-size:15px}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule)}th{font-weight:600;color:var(--muted);font-size:13px}
-td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th.n{text-align:right}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tbody tr{cursor:pointer}tbody tr.past td{color:var(--ink)}tbody tr:not(.past) td{color:var(--muted)}
 tbody tr:hover{background:var(--grid)}
 a{color:inherit}
-@media(max-width:700px){.maps,.charts{grid-template-columns:minmax(0,1fr)}.mapbox{max-width:none}}
+@media(max-width:700px){.maps,.dials,.charts{grid-template-columns:minmax(0,1fr)}.mapbox{max-width:none}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 </style>
@@ -71,7 +73,7 @@ a{color:inherit}
   <div class="ctl">
     <button id="play" aria-pressed="false">Play</button>
     <span class="now" id="now"></span>
-    <span class="muted small">Arrow keys step 25; drag the track or click any chart, stop or row to jump.</span>
+    <span class="muted small">Arrow keys step 25; drag the track or click any chart, stop or row to jump. On the track, ● is a first and ▲ a dial turned.</span>
   </div>
   <div id="track" aria-hidden="true"><svg id="trk"></svg></div>
   <input type="range" id="cur" min="0" value="0" aria-label="Step in the life">
@@ -88,9 +90,15 @@ a{color:inherit}
 </section>
 <section class="band" aria-label="Memory over time">
   <h2>Memory over the life</h2>
-  <p class="muted small">Both runs on one time axis; the red line is the cursor. Shaded bands are the five worlds.</p>
+  <p class="muted small">Both runs on one time axis; the red line is the cursor, dashed lines are dials turned. Shaded bands are the five worlds. Where the runs live the same steps, their lines lie on top of each other.</p>
   <div class="legend" id="clegend" style="margin-bottom:12px"></div>
   <div class="charts" id="charts"></div>
+</section>
+<section class="band" aria-label="Dials">
+  <h2>Dials</h2>
+  <p class="muted small">What each run was born with, and every dial turned during its life. Stakes and drives change at once; world difficulty takes effect when the next world is built. Rows where the runs differ are dark.</p>
+  <div class="dials"><table class="stack"><thead><tr><th>Dial</th><th class="n" id="da">A</th><th class="n" id="db">B</th></tr></thead><tbody id="dials"></tbody></table>
+  <table class="stack"><thead><tr><th>Run</th><th class="n">Step</th><th>Dial</th><th class="n">From</th><th class="n">To</th></tr></thead><tbody id="turns"></tbody></table></div>
 </section>
 <section class="band" aria-label="Firsts">
   <h2>Firsts, world by world</h2>
@@ -99,7 +107,8 @@ a{color:inherit}
 </section>
 <footer class="band muted small">
   <p id="how"></p>
-  <p><a href="replay.html">Open the home-test replay</a> (what it believes about home, and why, step by step).</p>
+  <p data-optional="replay.html"><a href="replay.html">Open the home-test replay</a> (what it believes about home, and why, step by step).</p>
+  <p data-optional="dashboard.html"><a href="dashboard.html">Open the single-story replay</a> (every step of one life in a changing world: real and believed maps, energy and model error).</p>
 </footer>
 <script>
 {
@@ -109,6 +118,9 @@ const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).
 const fmt = n => Number(n).toLocaleString('en-US');
 const NAMES = {first_meal:'First meal',return_to_food:'Ate again where it ate before',first_sleep:'First sleep (energy ran out)',map_settled:'Map settled (half the world seen, 90% of it right)',recalled_old_map:'Recalled an earlier map',no_bumps:'First 25 steps with no wall bump'};
 const ORDER = Object.keys(NAMES);
+const DIALS = {basal_cost:'Energy per step',move_cost:'Energy per move',hazard_cost:'Energy lost on a hazard',food_value:'Energy per meal',max_energy:'Most energy held',start_energy:'Energy on waking',curiosity:'Curiosity weight',revisit:'Least staleness rate',decay:'Map decay rate',consolidation:'Map learning rate (set at birth)',hazard_density:'Hazards per square (next world)',wall_density:'Walls per square (next world)',food_count:'Food squares (next world)',bush_delay:'Steps for a bush to regrow (next world)'};
+const num = v => Number(v).toLocaleString('en-US', { maximumSignificantDigits: 3 });
+const turnText = t => `step ${fmt(t.step)}: ${DIALS[t.dial] || t.dial} ${num(t.from)} → ${num(t.to)}`;
 const KIND = {'.':'--floor','#':'--wall','*':'--food','^':'--hazard','?':'--unknown'};
 const SRC = {p:['--pattern','Pattern (how squares like it change)'],a:['--active','Active memory'],d:['--diary','Diary (seen since last sleep)'],m:['--map','Map (consolidated)'],u:['--unknown','Never seen']};
 const RUNC = ['--a','--b'];
@@ -121,11 +133,11 @@ function start(data) {
   const [ma, sa] = tot(runs[0]), [mb, sb] = tot(runs[1]);
   const end = r => r.growth.snapshots[N - 1];
   document.getElementById('title').textContent = `How the mind grows: ${runs[0].name} against ${runs[1].name}, seed ${g0.seed}`;
-  document.getElementById('lede').textContent = `One life of ${fmt(last)} steps: four upbringing worlds (bush, barren, bush, barren, 1,000 steps each), then a new bush world for 4,000. Over it, the default apprentice ate ${fmt(ma)} times and slept ${fmt(sa)} times; with ${runs[1].name} it ate ${fmt(mb)} times and slept ${fmt(sb)} times.`;
+  document.getElementById('lede').textContent = `One life of ${fmt(last)} steps: four upbringing worlds (bush, barren, bush, barren, 1,000 steps each), then a new bush world for 4,000. Over it, ${runs[0].name} ate ${fmt(ma)} times and slept ${fmt(sa)} times; ${runs[1].name} ate ${fmt(mb)} times and slept ${fmt(sb)} times.`;
   const figs = [['Meals', ma, mb], ['Sleeps (energy ran out)', sa, sb], ['Maps made', end(runs[0]).maps, end(runs[1]).maps], ['Diary entries replayed', end(runs[0]).replayed, end(runs[1]).replayed]];
   document.getElementById('figs').innerHTML = figs.map(([l, a, b]) => `<div class="fig1"><span class="muted small">${esc(l)}</span><b><span class="key" style="background:var(--a)"></span>${fmt(a)}</b><b><span class="key" style="background:var(--b)"></span>${fmt(b)}</b></div>`).join('');
   document.getElementById('ha').textContent = runs[0].name; document.getElementById('hb').textContent = runs[1].name;
-  document.getElementById('how').textContent = `Seed ${g0.seed} is a spent seed; nothing here is a verdict. A snapshot is taken every ${every} steps by a read-only watcher, so the life is the same life unwatched. Made by: cargo run --release --bin growth -- --seed ${g0.seed}.`;
+  document.getElementById('how').textContent = `Seed ${g0.seed} is a spent seed; nothing here is a verdict. A snapshot is taken every ${every} steps by a read-only watcher, so the life is the same life unwatched. Made by: cargo run --release --bin growth -- --seed ${g0.seed} (add --dials FILE for runs with other dials; see docs/dials).`;
   const range = document.getElementById('cur'); range.max = N - 1;
   range.addEventListener('input', () => set(+range.value));
   document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === 'ArrowRight') set(cur + 1); if (e.key === 'ArrowLeft') set(cur - 1); });
@@ -133,7 +145,7 @@ function start(data) {
   for (const b of document.querySelectorAll('[data-view]')) b.addEventListener('click', () => { view = b.dataset.view; for (const o of document.querySelectorAll('[data-view]')) o.setAttribute('aria-pressed', o === b); maps(); legendMaps(); });
   document.getElementById('maps').innerHTML = runs.map((r, i) => `<div class="panel"><h2><span class="key" style="background:var(${RUNC[i]})"></span>${esc(r.name)}</h2><div class="mapbox"><svg id="map${i}" role="img" aria-label="Believed map, ${esc(r.name)}"></svg></div><div class="read" id="read${i}"></div></div>`).join('');
   document.getElementById('clegend').innerHTML = runs.map((r, i) => `<span><span class="key" style="background:var(${RUNC[i]})"></span>${esc(r.name)}</span>`).join('');
-  legendMaps(); charts(); table(); track(); set(0);
+  legendMaps(); charts(); table(); dials(); track(); set(0);
   const ro = new ResizeObserver(() => { track(); for (const c of CH) c.draw(); }); ro.observe(document.body);
 }
 
@@ -195,6 +207,7 @@ function track() {
   runs.forEach((r, i) => {
     const y = 36 + i * 18;
     out += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="var(--rule)"/>`;
+    out += r.growth.changes.map(t => `<path data-step="${t.step + 1}" d="M${x(t.step)},${y - 2} l5,-8 h-10z" fill="var(${RUNC[i]})" stroke="var(--bg)"><title>${esc(r.name)}: ${esc(turnText(t))}</title></path>`).join('');
     out += r.growth.firsts.map(f => `<circle data-step="${f.step}" cx="${x(f.step)}" cy="${y}" r="4.5" fill="var(${RUNC[i]})" stroke="var(--bg)" stroke-width="2"><title>${esc(r.name)}: ${esc(NAMES[f.what])}, step ${fmt(f.step)}</title></circle>`).join('');
   });
   out += `<line id="tcur" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--red)" stroke-width="2"/>`;
@@ -208,7 +221,10 @@ function track() {
 const CH = [];
 function charts() {
   const box = document.getElementById('charts');
+  const maxE = Math.max(...runs.flatMap(r => [r.growth.dials.max_energy, ...r.growth.changes.filter(t => t.dial === 'max_energy').map(t => t.to)]));
   const specs = [
+    ['Energy', `mean over each ${'{E}'} steps; it sleeps and wakes at its start when energy runs out`, r => r.growth.snapshots.map(s => [s.step, s.mean_energy]), v => fmt(Math.round(v)), maxE],
+    ['Model error ("surprise")', `mean error of its predictions per view, over each ${'{E}'} steps`, r => r.growth.snapshots.map(s => [s.step, s.surprise]), v => v.toFixed(2)],
     ['Believed map right', 'share of seen squares', r => r.growth.snapshots.map(s => [s.step, s.accuracy]), v => Math.round(v * 100) + '%', 1],
     ['Squares seen', 'share of this world\'s squares; the map filling in', r => r.growth.snapshots.map(s => [s.step, s.coverage]), v => Math.round(v * 100) + '%', 1],
     ['Wall bumps', `per ${'{E}'} steps`, r => r.growth.snapshots.map(s => [s.step, s.bumps]), fmt],
@@ -218,7 +234,7 @@ function charts() {
   specs.forEach(([name, , get, f, fixed, dots], i) => {
     const el = document.getElementById('ch' + i), svg = el.querySelector('svg'), tip = el.querySelector('.tip');
     const series = runs.map(get);
-    const max = fixed || Math.max(1, ...series.flat().map(p => p[1] ?? 0));
+    const max = Math.max(fixed || (dots || f === fmt ? 1 : 0.01), ...series.flat().map(p => p[1] ?? 0));
     const c = { draw() {
       const W = svg.clientWidth, H = svg.clientHeight, L = 44, R = 8, T = 8, B = 22;
       const x = st => L + st / last * (W - L - R), y = v => T + (1 - v / max) * (H - T - B);
@@ -230,6 +246,7 @@ function charts() {
         const d = pts.filter(p => p[1] != null).map(([st, v], j) => `${j ? 'L' : 'M'}${x(st).toFixed(1)},${y(v).toFixed(1)}`).join('');
         out += `<path d="${d}" fill="none" stroke="var(${RUNC[k]})" stroke-width="2" stroke-linejoin="round"/>`;
       });
+      runs.forEach((r, k) => { out += r.growth.changes.map(t => `<line x1="${x(t.step)}" x2="${x(t.step)}" y1="${T}" y2="${H - B}" stroke="var(${RUNC[k]})" stroke-width="1.5" stroke-dasharray="4 3"/>`).join(''); });
       out += `<line class="ccur" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--red)" stroke-width="2"/>`;
       svg.innerHTML = out; c.x = x; c.L = L; c.R = R; c.W = W; this.cursor();
     }, cursor() { const l = svg.querySelector('.ccur'); if (l) { const cx = c.x((cur + 1) * every); l.setAttribute('x1', cx); l.setAttribute('x2', cx); } } };
@@ -237,7 +254,10 @@ function charts() {
     const stepAt = e => { const r = svg.getBoundingClientRect(); return Math.max(0, Math.min(last, (e.clientX - r.left - c.L) / (c.W - c.L - c.R) * last)); };
     svg.addEventListener('pointermove', e => {
       const st = stepAt(e), rows = series.map((pts, k) => { const p = near(pts, st); return `<div><span class="key" style="background:var(${RUNC[k]})"></span>${esc(runs[k].name)}: <b>${p[1] == null ? '–' : esc(f(p[1]))}</b>${dots ? ` at ${fmt(p[0])}` : ''}</div>`; });
-      tip.innerHTML = `<div class="muted">Step ${fmt(Math.round(st / every) * every)}</div>` + rows.join('');
+      // A turn at step t applies before step t runs, so it first shows after t + 1 steps;
+  // data-step holds that one-based step, like a first's, and both jump with ceil.
+  const turns = runs.flatMap((r, k) => r.growth.changes.filter(t => Math.abs(t.step - st) <= every).map(t => `<div><span class="key" style="background:var(${RUNC[k]})"></span>${esc(turnText(t))}</div>`));
+      tip.innerHTML = `<div class="muted">Step ${fmt(Math.round(st / every) * every)}</div>` + rows.join('') + turns.join('');
       const r = el.getBoundingClientRect(); tip.style.display = 'block';
       tip.style.left = Math.min(e.clientX - r.left + 12, r.width - tip.offsetWidth) + 'px'; tip.style.top = '4px';
     });
@@ -267,11 +287,29 @@ function table() {
 }
 const w1 = w => `${w + 1}.`;
 
+function dials() {
+  document.getElementById('da').textContent = runs[0].name; document.getElementById('db').textContent = runs[1].name;
+  const [a, b] = runs.map(r => r.growth.dials);
+  document.getElementById('dials').innerHTML = Object.keys(DIALS).map(k => `<tr class="${a[k] === b[k] ? 'same' : ''}"><td>${esc(DIALS[k])}</td><td class="n">${esc(num(a[k]))}</td><td class="n">${esc(num(b[k]))}</td></tr>`).join('');
+  const turns = runs.flatMap((r, i) => r.growth.changes.map(t => ({ i, t }))).sort((p, q) => p.t.step - q.t.step);
+  const body = document.getElementById('turns');
+  body.innerHTML = turns.length ? turns.map(({ i, t }) => `<tr tabindex="0" data-step="${t.step + 1}"><td><span class="key" style="background:var(${RUNC[i]})"></span>${esc(runs[i].name)}</td><td class="n">${fmt(t.step)}</td><td>${esc(DIALS[t.dial] || t.dial)}</td><td class="n">${esc(num(t.from))}</td><td class="n">${esc(num(t.to))}</td></tr>`).join('') : '<tr><td colspan="5" class="muted">No dial was turned during either life.</td></tr>';
+  for (const tr of body.querySelectorAll('tr[data-step]')) {
+    const go = () => set(Math.ceil(+tr.dataset.step / every) - 1);
+    tr.addEventListener('click', go); tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  }
+}
+
 function passed() {
   const step = (cur + 1) * every;
   for (const tr of document.querySelectorAll('#firsts tr')) tr.classList.toggle('past', +tr.dataset.step <= step);
 }
 
+for (const p of document.querySelectorAll('[data-optional]')) {
+  p.hidden = true;
+  if (location.protocol === 'file:') continue;
+  fetch(p.dataset.optional, { method: 'HEAD' }).then(r => { p.hidden = !r.ok; }).catch(() => {});
+}
 if (DATA) start(DATA);
 else fetch('growth.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(start)
   .catch(e => { document.getElementById('lede').textContent = 'Could not load growth.json (' + e.message + '). Run: cargo run --release --bin growth'; });

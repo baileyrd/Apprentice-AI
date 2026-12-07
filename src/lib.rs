@@ -10,6 +10,7 @@ pub mod behavior;
 pub mod body;
 pub mod caregiver;
 pub mod clones;
+pub mod dials;
 pub mod episode;
 pub mod eprop;
 pub mod experiment;

@@ -150,6 +150,13 @@ impl Sim {
         &self.config
     }
 
+    /// Changes costs and gains from the next step on (docs/dials); energy
+    /// now is kept, capped at the new maximum.
+    pub fn set_physiology(&mut self, physiology: Physiology) {
+        self.energy = self.energy.min(physiology.max_energy);
+        self.config.physiology = physiology;
+    }
+
     pub fn grid(&self) -> &Grid {
         &self.grid
     }
@@ -275,7 +282,11 @@ impl Sim {
             Regrowth::Anywhere => {
                 self.grid.place_randomly(Cell::Food, &mut self.rng);
             }
-            Regrowth::InPlace { delay } => self.regrowing.push((self.pos, self.t + 1 + delay)),
+            // A delay too long to count to saturates: the bush never comes back.
+            Regrowth::InPlace { delay } => {
+                let due = self.t.saturating_add(1).saturating_add(delay);
+                self.regrowing.push((self.pos, due));
+            }
         }
         (Event::Ate, 0, self.config.physiology.food_value)
     }
@@ -299,7 +310,13 @@ impl Sim {
             Cell::Wall => (Event::Bumped, phys.move_cost, 0),
             Cell::Hazard => {
                 self.pos = to;
-                (Event::Hurt, phys.move_cost + phys.hazard_cost, 0)
+                // Saturating is exact: energy fits a u32, so a cost of
+                // u32::MAX already takes all of it.
+                (
+                    Event::Hurt,
+                    phys.move_cost.saturating_add(phys.hazard_cost),
+                    0,
+                )
             }
             Cell::Empty | Cell::Food => {
                 self.pos = to;
@@ -358,6 +375,30 @@ mod tests {
         assert_eq!(sim.grid().get(Pos { x: 1, y: 0 }), Cell::Empty);
         sim.step(Action::Move(Dir::East));
         assert_eq!(sim.grid().get(Pos { x: 1, y: 0 }), Cell::Food);
+    }
+
+    #[test]
+    fn the_largest_move_and_hazard_costs_empty_energy_without_overflow() {
+        let mut sim = corridor(Cell::Hazard, Cell::Empty);
+        sim.config.physiology.move_cost = u32::MAX;
+        sim.config.physiology.hazard_cost = u32::MAX;
+        let out = sim.step(Action::Move(Dir::East));
+        assert_eq!(
+            (out.event, out.slept),
+            (Event::Hurt, true),
+            "all energy spent"
+        );
+    }
+
+    #[test]
+    fn the_largest_bush_delay_never_regrows_and_does_not_overflow() {
+        let mut sim = corridor(Cell::Food, Cell::Empty);
+        sim.config.regrowth = Regrowth::InPlace { delay: u64::MAX };
+        sim.step(Action::Move(Dir::East));
+        sim.step(Action::Eat);
+        assert_eq!(sim.regrowing, vec![(Pos { x: 1, y: 0 }, u64::MAX)]);
+        sim.step(Action::Move(Dir::East));
+        assert_eq!(sim.grid().get(Pos { x: 1, y: 0 }), Cell::Empty);
     }
 
     #[test]

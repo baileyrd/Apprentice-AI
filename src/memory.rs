@@ -350,7 +350,9 @@ pub struct Memory {
     contexts: Vec<Context>,
     active: usize,
     t: u64,
-    last_sleep: u64,
+    /// Decay owed since the last sleep under earlier rates, and the step
+    /// the current rate took over: the last sleep, or a later dial turn.
+    owed: (f64, u64),
     /// Doubt: sightings of misfit, less sightings of fit since, and the step
     /// it began.
     lost: usize,
@@ -401,7 +403,7 @@ impl Memory {
             contexts: vec![Context::new(PredictiveCoding::new(slow))],
             active: 0,
             t: 0,
-            last_sleep: 0,
+            owed: (0.0, 0),
             lost: 0,
             lost_since: 0,
             doubt: (0, 0),
@@ -426,7 +428,7 @@ impl Memory {
         let old = std::mem::replace(self, Self::new(rates, self.recall));
         self.patterns = old.patterns;
         self.t = old.t;
-        self.last_sleep = old.last_sleep;
+        self.owed = old.owed;
         self.traffic = old.traffic;
     }
 
@@ -553,6 +555,20 @@ impl Memory {
         self.diary.len() - self.settled().0
     }
 
+    /// Changes how fast unused map beliefs decay, from now on (docs/dials):
+    /// the time since the last sleep keeps the rate it was spent under.
+    pub fn set_decay(&mut self, decay: f64) {
+        self.owed = (self.decayed(), self.t);
+        self.recall.decay = decay;
+    }
+
+    /// Decay owed to unrehearsed beliefs since the last sleep: rate times
+    /// steps, summed over each rate in force.
+    fn decayed(&self) -> f64 {
+        let (owed, since) = self.owed;
+        owed + self.recall.decay * (self.t - since) as f64
+    }
+
     /// Sightings in the diary, waiting for the next sleep.
     pub fn diary_len(&self) -> usize {
         self.diary.len()
@@ -584,7 +600,7 @@ impl Memory {
     /// Replays the diary into the active map, stiffens what it confirmed,
     /// lets the rest decay, then empties the diary.
     fn consolidate(&mut self) {
-        let elapsed = (self.t - self.last_sleep) as f64;
+        let decayed = self.decayed();
         let (d, m) = self.settled();
         if self.recall.patterns {
             self.teach_patterns(d);
@@ -616,7 +632,7 @@ impl Memory {
         let faded: Vec<Pos> = ctx.map.known().filter(|p| !rehearsed.contains(p)).collect();
         for at in faded {
             let stiff = f64::from(ctx.stiffness.get(&at).copied().unwrap_or(0));
-            let amount = (self.recall.decay * elapsed / (1.0 + stiff)).min(1.0);
+            let amount = (decayed / (1.0 + stiff)).min(1.0);
             ctx.map.fade(at, amount);
         }
         self.diary.drain(..d);
@@ -626,7 +642,7 @@ impl Memory {
         self.working.clear();
         self.confirmed.clear();
         self.tally.clear();
-        self.last_sleep = self.t;
+        self.owed = (0.0, self.t);
     }
 
     fn teach(&mut self, (last, age, said, sensed): Sample) {
@@ -1047,6 +1063,32 @@ mod tests {
         assert!(
             lost_stiff < lost_loose / 5.0,
             "{lost_stiff} vs {lost_loose}"
+        );
+    }
+
+    #[test]
+    fn a_decay_turn_keeps_the_rate_each_stretch_was_spent_under() {
+        let day = |turn: Option<f64>| {
+            let mut m = memory();
+            m.observe(&at(Pos { x: 5, y: 0 }, corner()));
+            m.sleep();
+            let far = Pos { x: 50, y: 50 };
+            for i in 0..40 {
+                if let (20, Some(rate)) = (i, turn) {
+                    m.set_decay(rate);
+                }
+                m.observe(&at(far, [Cell::Empty; VIEW * VIEW]));
+            }
+            m.decayed()
+        };
+        let whole = day(None);
+        assert!(
+            (day(Some(0.0)) - whole / 2.0).abs() < 1e-12,
+            "off at half-day keeps the first half"
+        );
+        assert!(
+            (day(Some(4e-4)) - whole * 1.5).abs() < 1e-12,
+            "doubling applies to the second half only"
         );
     }
 
