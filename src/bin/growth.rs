@@ -150,10 +150,16 @@ fn execute(seed: u64, pick: &Pick, out: &Path) -> Result<(), Error> {
     })?;
     fs::create_dir_all(out)?;
     fs::write(out.join("growth.json"), &json)?;
-    let page = TEMPLATE.replace("/*GROWTH*/null", &json);
+    let page = page(&json);
     fs::write(out.join("growth.html"), page)?;
     println!("wrote {}/growth.{{json,html}}", out.display());
     Ok(())
+}
+
+/// The page with `json` inlined; `<` is escaped so no name in the data can
+/// close the page's script.
+fn page(json: &str) -> String {
+    TEMPLATE.replace("/*GROWTH*/null", &json.replace('<', "\\u003c"))
 }
 
 fn main() -> ExitCode {
@@ -174,4 +180,16 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_cannot_close_the_script() {
+        let html = page(r#"{"name":"</script><b>x"}"#);
+        assert!(!html.contains("</script><b>"));
+        assert!(html.contains(r#"\u003c/script>\u003cb>x"#));
+    }
 }

@@ -47,7 +47,8 @@ moderate and harsh (none exist; set the raw costs); an apprentice checkpoint
 Every part is optional; unknown names are refused. A change is made just
 before life step `step` (counted from birth, 0 to 7,999). Every value is
 checked before the life starts: costs and counts must be whole and not
-negative, densities and rates from 0 to 1, curiosity not negative.
+negative, densities and rates from 0 to 1, curiosity not negative, and
+energy on waking no more than the most it can hold.
 `--dials A.json --dials B.json` plays two files side by side; one file plays
 against the defaults.
 

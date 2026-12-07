@@ -202,6 +202,13 @@ impl Dials {
             Dial::FoodCount => self.food_count = whole(dial, value)?,
             Dial::BushDelay => self.bush_delay = whole(dial, value)?,
         }
+        // It cannot wake with more energy than it can hold.
+        if self.start_energy > self.max_energy {
+            return Err(BadValue {
+                dial: Some(dial),
+                value,
+            });
+        }
         Ok(self)
     }
 
@@ -337,6 +344,11 @@ mod tests {
         assert!(d.with(Dial::HazardCost, 2.5).is_err());
         assert!(d.with(Dial::Decay, 1.5).is_err());
         assert!(d.with(Dial::Curiosity, f64::NAN).is_err());
+        assert!(
+            d.with(Dial::MaxEnergy, 20.0).is_err(),
+            "wakes above its maximum"
+        );
+        assert!(d.with(Dial::StartEnergy, 101.0).is_err());
         assert_eq!(d.with(Dial::Curiosity, 0.0).map(|d| d.curiosity), Ok(0.0));
     }
 
