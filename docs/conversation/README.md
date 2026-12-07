@@ -1,10 +1,10 @@
 # Conversation: what "simple conversation" means and how to judge it (card #1225)
 
 Status: **draft spec for Nano's review. Nothing is built, nothing is
-recorded as a decision except Q28 (D125), no seeds are allocated.** When
+recorded as a decision except Q28 (D126), no seeds are allocated.** When
 Nano approves, the expert records the D# rows and the work splits into build
 cards under #1140, one per exchange. Answered: Q28 (what rewards a task),
-(a) by D125. Open: Q27 (frozen LLM or not), Q29 (does D4 lift for these
+(a) by D126. Open: Q27 (frozen LLM or not), Q29 (does D4 lift for these
 cards). Thresholds below are a draft shape; they are Nano's to set.
 
 ## Why
@@ -74,10 +74,10 @@ variant (docs/brain § 5, D51, D53).
 existing reward signal (a signed forecast error, D46). E4 needs a reason to
 go to a non-food target, and nothing today makes the person's response
 worth going for. A built-in "approval word" would break D18 (words have no
-built-in meaning). Q28, answered (a) by D125 (Nano, 2026-12-07):
+built-in meaning). Q28, answered (a) by D126 (Nano, 2026-12-07):
 
 - **(a)** the person feeds or soothes it when the task is done (existing
-  caregiver remedies, D51); reward stays "need met". Chosen (D125).
+  caregiver remedies, D51); reward stays "need met". Chosen (D126).
 - **(b)** the person's response (the bonding pulse) becomes rewarding in
   itself, a new route from bonding to value; supersedes D76's "bonding as a
   gain only".
@@ -158,7 +158,7 @@ Under #1140, each with a prompt in the card style, each off by default:
 2. E1 naming and comprehension, with the relabel, lesion and unheard checks.
 3. E2 `Action::Say` and production.
 4. E3 food word out of view.
-5. E4 tasks, with D125's reward (feed or soothe after; Q28).
+5. E4 tasks, with D126's reward (feed or soothe after; Q28).
 6. Transfer marks, after M5.
 
 ## Open questions
@@ -169,6 +169,6 @@ Under #1140, each with a prompt in the card style, each off by default:
   no LLM in rung 4 v1 (the relabel and lesion marks need learned links); an
   LLM language region could be a later baseline (D2).
 - **Q28** (n): what rewards taking a task (E4)? Answered: (a), the person
-  feeds or soothes it after (D125 [stated], 2026-12-07).
+  feeds or soothes it after (D126 [stated], 2026-12-07).
 - **Q29** (n): does D4 lift for the rung-4 build cards, or do they wait on
   #531 and M4/M5? Interim: they wait.
