@@ -145,3 +145,49 @@ cost being strangers taken for home (about 18% of stranger trials against
 Unit tests of patterns in memory now teach 300 meals, not 40: the network
 shares what it learns across ages and needs more meals to settle than one
 table entry does.
+
+## Rerun after the excuse (card #544, handoff Q6)
+
+The gap above (strangers taken for home 110/600 with the network against
+66/600 with the table, seeds 1–100 and 111–210) was measured while eaten
+bushes could still be excused by pattern regrowth. The excuse is gone
+(PR #37 `Excuse::Never`, PR #40 deleted it), and the defaults have moved
+since: revisit on (D21/D72), modulation gain on (`Modulation::TUNED`,
+D82) and the felt-taught mushroom on (`Graft::FELT`, D94/D95). Both arms
+run on main at 6026ee9 with all of those, through `life::lives` →
+`Setting::from(Recall)`; the only difference between them is
+`pattern_net` (table: `None`; network: `Some(PatternNet::default())`, 64
+units, rate 0.2). Diagnosis only: no default changes here (D1, D5).
+
+`cargo run --release --bin patterns_net -- --range LIST` lives the listed
+seeds and, besides the usual report, prints this check and writes
+`strangers.csv`. Without `--range` the output is unchanged (D30).
+
+### Rules fixed before any run
+
+Judged once on 200 fresh seeds (D12, D13), paired seed by seed with
+`apprentice::judge`, table as base, network as test.
+
+**Mark A, strangers taken for home** (per seed, 0–3 after 100 steps):
+typical change (geometric mean of (x+1)/(b+1)), 90% interval.
+- *Gap gone* if the upper end is at most +10%.
+- *Gap remains* if the lower end is above 0%.
+- Otherwise *unclear*.
+
+The raw per-seed difference and its interval are printed beside the %,
+but are not a second condition.
+
+Reported only, no verdict: homes missed (of 2) as a guard; D15's raw
+check (network − table wrong answers after 100 steps, upper end; D15
+binds only default changes, and this card changes none); totals beside
+the old 66/600 and 110/600.
+
+What each reading means:
+- **Gone**: propose closing #544 and ticking Q6. No default change.
+- **Remains**: name the next cause to test, without building a fix here.
+  The lead is eaten bushes judged by the network's softer regrowth
+  guesses (about half the gap in the PR #21 diagnosis).
+- **Unclear**: report it and leave Q6 open. A rerun needs another fresh
+  block and Nano's OK.
+
+Seeds: pending Nano's OK (proposed 3101–3300).
