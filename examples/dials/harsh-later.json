@@ -1,0 +1,8 @@
+{
+  "name": "harsh stakes later",
+  "changes": [
+    { "step": 4500, "dial": "food_value", "value": 12 },
+    { "step": 4500, "dial": "hazard_cost", "value": 30 },
+    { "step": 6500, "dial": "curiosity", "value": 0 }
+  ]
+}

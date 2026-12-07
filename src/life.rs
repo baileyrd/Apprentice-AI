@@ -88,6 +88,20 @@ pub fn live_watched(
     steps: usize,
     watch: impl FnMut(&Learner, &Sim, &Outcome, Pos),
 ) -> Result<Stay, SimError> {
+    live_tuned(mind, config, seed, steps, &[], |_, _, _| {}, watch)
+}
+
+/// [`live_watched`], stopping before each step in `stops` (steps lived in
+/// this world, ascending) for `tune` to change the mind or the world.
+pub fn live_tuned(
+    mind: &mut Learner,
+    config: Config,
+    seed: u64,
+    steps: usize,
+    stops: &[usize],
+    mut tune: impl FnMut(usize, &mut Learner, &mut Sim),
+    watch: impl FnMut(&Learner, &Sim, &Outcome, Pos),
+) -> Result<Stay, SimError> {
     let mut sim = Sim::new(config, seed)?;
     let before = mind.model().traffic();
     let mut counting = Counting {
@@ -95,7 +109,13 @@ pub fn live_watched(
         hopes: 0,
         watch,
     };
-    run_agent(&mut sim, mind, &mut [], steps, &mut counting);
+    let mut done = 0;
+    for &stop in stops.iter().filter(|&&s| s < steps) {
+        run_agent(&mut sim, mind, &mut [], stop - done, &mut counting);
+        tune(stop, mind, &mut sim);
+        done = stop;
+    }
+    run_agent(&mut sim, mind, &mut [], steps - done, &mut counting);
     let seen = counting.behave.seen;
     Ok(Stay {
         sleeps: seen.sleeps,
@@ -248,6 +268,25 @@ fn false_hopes(mind: &Learner, sim: &Sim, eaten: &HashSet<Pos>) -> u32 {
     hopes
 }
 
+/// The upbringing worlds before a new world like `next`: bush and barren in
+/// turn, ending in the kind unlike `next`, each with its seed.
+pub fn upbringing(seed: u64, next: &Config) -> [(Config, u64); RAISED] {
+    let (last, other) = if next.regrowth == Regrowth::Anywhere {
+        (bushes(), barren())
+    } else {
+        (barren(), bushes())
+    };
+    std::array::from_fn(|i| {
+        let i = i as u64;
+        let config = if (UPBRINGING - i) % 2 == 1 {
+            last.clone()
+        } else {
+            other.clone()
+        };
+        (config, seed + 100 * i)
+    })
+}
+
 /// An apprentice raised in bush and barren worlds in turn, ending in the
 /// kind unlike `next`: the mind, and each upbringing world.
 pub fn raise(
@@ -256,19 +295,9 @@ pub fn raise(
     next: &Config,
 ) -> Result<(Learner, [Stay; RAISED]), SimError> {
     let mut mind = setting.mind(seed);
-    let (last, other) = if next.regrowth == Regrowth::Anywhere {
-        (bushes(), barren())
-    } else {
-        (barren(), bushes())
-    };
     let mut raised = [Stay::default(); RAISED];
-    for (i, slot) in (0..UPBRINGING).zip(&mut raised) {
-        let config = if (UPBRINGING - i) % 2 == 1 {
-            last.clone()
-        } else {
-            other.clone()
-        };
-        *slot = live(&mut mind, config, seed + 100 * i, WORLD_STEPS)?;
+    for ((config, seed), slot) in upbringing(seed, next).into_iter().zip(&mut raised) {
+        *slot = live(&mut mind, config, seed, WORLD_STEPS)?;
     }
     Ok((mind, raised))
 }
