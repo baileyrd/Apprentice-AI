@@ -1,14 +1,16 @@
 # Walls: the stage after walking (card #1164)
 
-Status: design and marks pinned before any run (D13). Design rows D105–D112.
+Status: design and marks pinned before any run (D13). Design rows D105–D112, D126.
 Built and tuned on spent seeds only; **not judged**. The judging run waits
 until #633 accepts a learner (#1184 reports met) and Nano OKs the fresh
 block (D105, D108). On tuning seeds the provisional learner does **not** meet
 the walls marks (§ Changes before judging). Edge rule: the edge is a wall
 only when walls go up (Q24, D111), Nano's pick on a decision card in the
 project thread, 2026-12-07T08:44Z, as reported by the #1164 thread; not
-linkable or verifiable from the repo (D112). Open: Q25 (mark 2's
-denominators, holds judging), Q23 (cost and chooser).
+linkable or verifiable from the repo (D112). Mark 2's denominators: reading B
+(Q25, D126), Nano's pick on a decision card in the project thread,
+2026-12-07T11:47Z, as reported by the #1164 thread; not linkable from the
+repo. Open: Q23 (cost and chooser).
 
 ## Why
 
@@ -90,8 +92,9 @@ interval is at or above 0.95).
    percept is right (look and touch) on ≥ 95%.
 2. **Walls world.** Over the last 100 scored steps of C, touch scored too:
    one-ahead ≥ 95%, two-ahead ≥ 90%, after stares ≥ 5 ≥ 90%.
-   *Denominators open (Q25, D112; added after review, thresholds unchanged,
-   nothing recast).* Reading A, this line read literally: all three over the
+   *Denominators settled: reading B (Q25, D126; Nano's pick 2026-12-07T11:47Z,
+   as reported by the #1164 thread; thresholds unchanged, nothing recast;
+   was open under D112).* Reading A, this line read literally: all three over the
    last 100 scored steps of C. Reading B, § Scoring above and `src/walls.rs`:
    one-ahead over the last 100 scored steps; two-ahead over the last 100
    two-ahead predictions (scored steps followed directly by another firing);
@@ -100,8 +103,9 @@ interval is at or above 0.95).
    after-stare denominator; docs/facing (65ba17b) and `facing.rs`
    (`tail_rate(&twos, window)`, `tail_rate(&long, long.len())`) score the
    same way. Whether two-ahead's 100 are counted before or after that filter
-   is not settled by the record. Both readings stand; the tuning numbers
-   below use B; judging stays held until Nano picks.
+   was not settled by the record; Nano picked B (D126): two-ahead over the last
+   100 two-ahead predictions, counted after filtering. The tuning numbers below
+   use B and stand as reported.
 
 Retention, paired per seed, mean drop with a 90% interval (docs/retention
 form). Drop = test after B − test after C, raw accuracy.
@@ -155,7 +159,7 @@ prototypes recruit duplicate looks: B one-ahead fell to 0.79–0.90 on 6/10.
 | 1,200,000 | 7/10 | 3/10 | 0.92–0.99 | 0.89–0.97 | 0.000 held | +0.053 [+0.039, +0.067] unclear |
 | 2,000,000 | 10/10 | 7/10 | 0.96–1.00 | 0.92–0.99 | 0.000 held | +0.049 [+0.035, +0.064] unclear |
 
-Timing, for Q25: the scoring code (`src/walls.rs`, reading B) was written
+Timing, for Q25 (settled B, D126): the scoring code (`src/walls.rs`, reading B) was written
 before any run; it was committed as 9275a06 after the smoke run on 101–102
 and while the first tuning batch ran; its scoring functions (`run`,
 `marks`, `guess`) are unchanged since.
@@ -188,10 +192,12 @@ then walls (D111, 2026-12-07; reported, see Status).
 ## Seeds (D108)
 
 Tune on spent 201–210, smoke on spent 101–102. Judge once on 200 fresh
-seeds, reserved not allocated: spent only after #633 accepts a learner and
-Nano OKs the block. #1184 judges first, on the next fresh block it is given;
-#1164 takes the 200 after that (3501–3700 if #1184 takes 3301–3500).
-3101–3300 are spent (card #544, PR #73), so next fresh is 3301+.
+seeds, spent only after #633 accepts a learner and Nano OKs a block for this
+card. No walls block is reserved or approved yet. Blocks already taken by
+other cards: 3101–3300 are spent (card #544, PR #73), and 3301–3500 are in
+use by #1184's judge (PR #84, owner-started run 47820201201), so neither is
+available to walls. Any walls block would come after those, chosen and
+approved separately (D108); nothing here names one.
 
 ## Layout (D108)
 

@@ -22,8 +22,11 @@ scaffolding helps (D7, D28). README.md has the module map.
 | Brain architecture (regions, signals, caregiver, routing) | docs/brain, docs/neuromod, docs/routing, docs/neuromod-routes | src/neuromod.rs, src/routing.rs; builds on src/apprentice.rs, eprop.rs, mentor.rs | baileyrd | proposal approved (D44); build cards #1597–#1601 approved (D45); #1597 signals in src/neuromod.rs (D46–D48); routing table, 21 routes in `Table::today()` (D74–D76, D83), 24 since D95; neuromod gain on by default, `Modulation::TUNED` = valence alarm 1.0, stress 0.25 (D81, D82; PR #67, stacked on #66); staged waking behind the table, off (D85, PR #68); mushroom route designed, off by default (D86); felt-taught mushroom (`Graft::FELT`) on by default, `Table::today()` 24 routes (D94, D95) | this one |
 | World-physics network | docs/network | src/physics.rs, model.rs | baileyrd | stable | this one |
 | Facing (five-box) and retention | docs/facing, docs/retention, docs/stiffness | src/facing.rs, gru.rs, eprop.rs, retention.rs, network.rs | baileyrd | closed / active (#707) | this one |
+| Conversation (rung 4) | docs/conversation | none yet (build cards held, D148) | baileyrd | spec approved (D145); build held on Q29, M4, M5 | this one |
 | Judging method | docs/judging | src/judge.rs | baileyrd | stable | this one |
 | Early phases | docs/p1, docs/p2, docs/p3 | src/experiment.rs, adaptation.rs, relearn.rs | baileyrd | stable | this one |
+
+Brain rule (D151): brain pieces default on once they break nothing; the quick learner is a reference, not a gate; audit in docs/brain/defaults.md.
 
 ## Live work (Mill Board, project `apprentice_ai`)
 - #631 revisit default review done 2026-12-02: kept on (D72) · #707 wake/sleep consolidation (retention decayed −0.150; stiffness proposed, off, D34)
