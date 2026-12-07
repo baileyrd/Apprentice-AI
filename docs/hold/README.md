@@ -432,3 +432,22 @@ using the clone learner in the grid apprentice is still a D1 change.
   has nothing to measure.
 
 Seeds 3301–3500 are now spent; #1164 keeps 3501–3700 (D108).
+
+### Attribution: look merging vs the longer life (report only, D152)
+
+Designed after the verdict, because the judged run changed two things at
+once (merging on, walking 400,000 → 800,000 steps). No verdict, no marks, no
+intervals, no fresh seeds: it reruns the spent, judged walking lives on
+3301–3500 and the § Re-judge results above stand as judged (run 47820201201).
+
+Arms (clone learner, D40 settings, walking with the ring; `hold --csv` writes
+per-seed scores): **B** merging 0.5 at 400,000; **C** merging off at 800,000;
+**D** merging 0.5 at 800,000, which must reproduce the judged walking row
+exactly or the run stops there. Merging off at 400,000 is not run.
+
+Reported per arm: seeds passing D36's per-seed marks (missed seeds listed),
+wrong one-ahead per last 100 scored steps (mean and median), and medians of
+one-, two-ahead and after stares ≥ 5. "Merging fires" is read as the seeds
+whose scores differ between C and D, with pass/fail for each in both.
+
+Results: pending (run through `.github/judge/run.sh`).

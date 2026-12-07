@@ -14,7 +14,7 @@ use apprentice::judge::{Interval, Verdict};
 const USAGE: &str = "\
 usage: hold [--stage turning|matching|walking] [--judge] [--from SEED] [--seeds N]
             [--steps S] [--clones C] [--recruit R] [--persist P] [--jitter J]
-            [--merge M]
+            [--merge M] [--csv FILE]
 
 Seeds FROM..FROM+N-1 (default 101..102, smoke; tune on --from 201 --seeds 10).
 Matching runs without the ring, walking with it. Without --judge, runs the
@@ -22,7 +22,8 @@ clone learner alone and prints its scores. With --judge, also runs the
 baseline on the same seeds (gated context for matching and turning, gated
 e-prop for walking; no memory too on matching, as the leak check) and judges
 the marks (judged on --from 701 --seeds 200; #1184 re-judge: docs/hold).
---merge M turns on look merging (off by default).";
+--merge M turns on look merging (off by default). --csv FILE also writes the
+clone learner's per-seed scores.";
 
 /// Scored steps at the end over which accuracy is scored.
 const WINDOW: usize = 100;
@@ -41,6 +42,8 @@ struct Args {
     seeds: Vec<u64>,
     judge: bool,
     life: ClonesLife,
+    /// Where to write the clone learner's per-seed scores, if anywhere.
+    csv: Option<String>,
 }
 
 fn budget(stage: Stage) -> usize {
@@ -67,6 +70,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         merge: None,
     };
     let mut judge = false;
+    let mut csv = None;
     let mut it = args.iter();
     while let Some(flag) = it.next() {
         if flag == "--judge" {
@@ -91,6 +95,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--recruit" => life.recruit = value.parse().map_err(|_| bad())?,
             "--persist" => life.persist = value.parse().map_err(|_| bad())?,
             "--jitter" => life.jitter = value.parse().map_err(|_| bad())?,
+            "--csv" => csv = Some(value.clone()),
             "--merge" => life.merge = Some(value.parse().map_err(|_| bad())?),
             _ => return Err(format!("unknown flag {flag}")),
         }
@@ -106,6 +111,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         seeds: (from..from + n).collect(),
         judge,
         life,
+        csv,
     })
 }
 
@@ -134,6 +140,30 @@ fn passes(stage: Stage, s: &Score) -> bool {
 /// Wrong one-ahead predictions over the last `WINDOW` scored steps.
 fn wrong(s: &Score) -> f64 {
     ((1.0 - s.one.unwrap_or(0.0)) * WINDOW as f64).round()
+}
+
+/// One CSV row per seed: every score at full precision (empty when
+/// absent), wrong one-ahead over the last `WINDOW`, and whether it passes.
+fn per_seed(stage: Stage, seeds: &[u64], scores: &[Score]) -> String {
+    let cell = |x: Option<f64>| x.map_or(String::new(), |x| x.to_string());
+    let mut out = String::from(
+        "seed,one,two,after_stare,probe,probe_matching,probe_place,probe_centre,wrong,passed\n",
+    );
+    for (seed, s) in seeds.iter().zip(scores) {
+        out += &format!(
+            "{seed},{},{},{},{},{},{},{},{},{}\n",
+            cell(s.one),
+            cell(s.two),
+            cell(s.after_stare),
+            cell(s.probe),
+            cell(s.probe_matching),
+            cell(s.probe_place),
+            cell(s.probe_centre),
+            wrong(s),
+            passes(stage, s),
+        );
+    }
+    out
 }
 
 fn median(mut xs: Vec<f64>) -> f64 {
@@ -299,6 +329,10 @@ fn execute(a: &Args) -> Result<(), String> {
     println!("{HEADER}");
     let clones = across(&a.seeds, move |s| live_clones(&life, s))?;
     report(a.stage, "clones", &a.seeds, &clones);
+    if let Some(path) = &a.csv {
+        let rows = per_seed(a.stage, &a.seeds, &clones);
+        std::fs::write(path, rows).map_err(|e| format!("writing {path}: {e}"))?;
+    }
     if a.judge {
         judge(a, &clones)?;
     }
