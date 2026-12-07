@@ -12,7 +12,7 @@ use std::process::ExitCode;
 use apprentice::judge::{Interval, Verdict, seed_list};
 use apprentice::life::{Life, Measure, Setting, lives_under};
 use apprentice::memory::Recall;
-use apprentice::mushroom::{Graft, Teach};
+use apprentice::mushroom::Graft;
 
 const USAGE: &str = "\
 usage: mushroom_felt --range LIST [--out DIR]

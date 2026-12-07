@@ -13,7 +13,7 @@ use apprentice::adaptation::{self, Change, Recovery, Setup};
 use apprentice::judge::{Interval, Verdict, seed_list};
 use apprentice::life::{self, Learner, Setting};
 use apprentice::memory::Recall;
-use apprentice::mushroom::{Graft, Teach};
+use apprentice::mushroom::Graft;
 use apprentice::sim::Event;
 
 const USAGE: &str = "\
