@@ -95,7 +95,7 @@ Run once at the commit that added the harness; smoke on 101–102 only
 ## Clones: does the clone learner forget? (card #1165)
 
 Status: design and marks pinned before any run (D13). Design rows
-D119–D123, Q28 open. Judging waits until #633 accepts a learner (#1184
+D119–D123, Q31 open. Judging waits until #633 accepts a learner (#1184
 met) and Nano OKs the fresh block (D122), as walls does (D105).
 
 The e-prop net above leaked: walking erased 0.150 of turning through shared
@@ -144,7 +144,7 @@ raw accuracies beside. Each drop = control − life at equal total steps:
 1. **M1, turning after walking.** turn(K1 at 420k) − turn(L after B).
 2. **M2, walking after walls.** walk-kept(K2) − walk-kept(L after C). The
    all-steps drop is reported with its own interval and verdict under the
-   same rule (Q28 open: Nano may want all steps judged).
+   same rule (Q31 open: Nano may want all steps judged).
 3. **M3, turning after walls.** turn(K1 at 820k) − turn(L after C).
 
 Each: **held** if the interval's top ≤ 0.021, **forgot** if its bottom
@@ -206,7 +206,7 @@ Pinned readings on this preview: M1 and M3 no evidence, M2 no forgetting.
 No forgetting is seen anywhere, so the stiffness arm is not built (D123).
 
 - Turning test 1.000 on all 10 seeds after A, after B and after C.
-- M2 all steps: +0.011 [+0.007, +0.015], held, so Q28 does not change the
+- M2 all steps: +0.011 [+0.007, +0.015], held, so Q31 does not change the
   preview.
 - Plain drops: walking after B − after C (kept) +0.005 [+0.002, +0.008];
   the walls-up walking test (docs/walls's) +0.061 [+0.048, +0.074], as in
