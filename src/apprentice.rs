@@ -487,6 +487,11 @@ impl<M: WorldModel> Apprentice<M> {
         &self.model
     }
 
+    /// Its drives, to turn a dial mid-life (docs/dials).
+    pub fn drives_mut(&mut self) -> &mut Drives {
+        &mut self.drives
+    }
+
     /// Learned error per step away from a square.
     pub fn volatility(&self) -> f64 {
         self.volatility

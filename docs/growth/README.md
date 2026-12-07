@@ -62,7 +62,7 @@ earlier map was ever recalled.
 
 ## Not yet
 
-Concept emergence waits for the concept layer (#1187); the connection map,
-the learning-progress heatmap and dial changes from the controls card (#445)
-are later steps. The 3D brain page (#1601) stays separate; once a staged
+Concept emergence waits for the concept layer (#1187); the connection map
+and the learning-progress heatmap are later steps. Dials and their changes
+are shown since card #445 ([docs/dials](../dials/README.md)). The 3D brain page (#1601) stays separate; once a staged
 growth run exists, its wake rows go in the D66 columns, with no new format.

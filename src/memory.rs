@@ -553,6 +553,11 @@ impl Memory {
         self.diary.len() - self.settled().0
     }
 
+    /// Changes how fast unused map beliefs decay, from now on (docs/dials).
+    pub fn set_decay(&mut self, decay: f64) {
+        self.recall.decay = decay;
+    }
+
     /// Sightings in the diary, waiting for the next sleep.
     pub fn diary_len(&self) -> usize {
         self.diary.len()

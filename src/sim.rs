@@ -150,6 +150,13 @@ impl Sim {
         &self.config
     }
 
+    /// Changes costs and gains from the next step on (docs/dials); energy
+    /// now is kept, capped at the new maximum.
+    pub fn set_physiology(&mut self, physiology: Physiology) {
+        self.energy = self.energy.min(physiology.max_energy);
+        self.config.physiology = physiology;
+    }
+
     pub fn grid(&self) -> &Grid {
         &self.grid
     }
