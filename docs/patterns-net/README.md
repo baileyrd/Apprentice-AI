@@ -226,7 +226,9 @@ Reported only, no verdict:
 No default change (D1, D5). Lesson for later marks: D103.
 
 **Reading (Nano, D104): gone.** Nano takes the overlap as *gap gone*:
-the residual sits inside the +10% tolerance. Q6 is ticked and #544 and
-epic M0 are closed, with the residual noted: the network still takes
+the residual sits inside the +10% tolerance (reported project-thread
+selection, "Gone: close #544"). Q6 is ticked. Closing #544 and epic M0
+on Mill Board is a separate step, not yet done: #544 is still Ready and
+is to be moved after this PR merges. The residual is noted: the network still takes
 about +5% more strangers for home than the table (12 more in 600). The
 regrowth lead is not tested under #544. No default change.
