@@ -450,4 +450,27 @@ wrong one-ahead per last 100 scored steps (mean and median), and medians of
 one-, two-ahead and after stares ≥ 5. "Merging fires" is read as the seeds
 whose scores differ between C and D, with pass/fail for each in both.
 
-Results: pending (run through `.github/judge/run.sh`).
+**Results (run 47921968426, head 3383195; report only).** The reproduction
+gate holds: D prints the judged walking row byte for byte (200/200, same
+medians as run 47820201201).
+
+| Arm | Merging | Steps | Seeds passing | Wrong per last 100, mean (median) | One / two / after stares (medians) |
+|---|---|---|---|---|---|
+| B | 0.5 | 400,000 | 198/200 (missed 3306, 3324) | 1.55 (1) | 0.99 / 0.98 / 0.98 |
+| C | off | 800,000 | 200/200 | 0.95 (1) | 0.99 / 0.99 / 0.99 |
+| D | 0.5 | 800,000 | 200/200 | 0.95 (1) | 0.99 / 0.99 / 0.99 |
+
+- **Merging fires on 2 of 200 seeds** (3474, 3477: scores differ between C
+  and D). Both pass in C and in D with the same wrong count (1 and 0); only
+  the two-ahead or after-stare score and the place probe move, in the third
+  decimal or less. No twin look broke a seed in this block, so merging had
+  nothing to rescue here (about 1 seed in 200 is expected to grow one,
+  § Seed 809 diagnosis).
+- **The longer life carried the walking result on these seeds.** With
+  merging on, 400,000 steps miss 2 seeds (3306, 3324, both 0.94 one-ahead,
+  the window-noise kind) and 800,000 pass them (0.99).
+- **What this can't say.** Merging off at 400,000 was not run, so the
+  interaction is not identified and the original change (PR #48 → judged) is
+  not split into parts. C vs D is merging's effect at 800,000; B vs D is
+  length's effect with merging on. Merging's value rests on the spent-seed
+  tuning (732 and 809 recover), not on this block.
