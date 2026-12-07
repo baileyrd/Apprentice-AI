@@ -553,6 +553,11 @@ impl Memory {
         self.diary.len() - self.settled().0
     }
 
+    /// Sightings in the diary, waiting for the next sleep.
+    pub fn diary_len(&self) -> usize {
+        self.diary.len()
+    }
+
     /// What its patterns say a square in state `last`, `age` steps old, is
     /// now; `None` until that pattern is learned.
     pub fn expects(&self, last: Last, age: u64) -> Option<Belief> {

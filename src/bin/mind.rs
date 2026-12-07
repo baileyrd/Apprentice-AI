@@ -17,11 +17,12 @@ use serde::Serialize;
 
 use apprentice::agent::Agent;
 use apprentice::apprentice::Mind;
+use apprentice::growth::{glyph, source_letter, squares, sureness};
 use apprentice::home::{HOME_STEPS, Learner, Place, at_home, newborn, world};
 use apprentice::memory::{Memory, Recall, Source};
-use apprentice::model::{Belief, most_likely};
+use apprentice::model::most_likely;
 use apprentice::sim::{Event, Outcome, Sim};
-use apprentice::world::{Cell, Pos};
+use apprentice::world::Pos;
 
 const USAGE: &str = "\
 usage: mind [--seed N] [--out FILE]
@@ -88,33 +89,6 @@ struct Replay {
     trials: Vec<Trial>,
 }
 
-fn glyph(cell: Option<Cell>) -> char {
-    match cell {
-        None => '?',
-        Some(Cell::Empty) => '.',
-        Some(Cell::Wall) => '#',
-        Some(Cell::Food) => '*',
-        Some(Cell::Hazard) => '^',
-    }
-}
-
-fn source(s: Source) -> char {
-    match s {
-        Source::Pattern => 'p',
-        Source::Active => 'a',
-        Source::Diary => 'd',
-        Source::Map => 'm',
-        Source::Unknown => 'u',
-    }
-}
-
-/// How sure a belief is, from 0 (uniform) to 9 (certain).
-fn sure(b: &Belief) -> char {
-    let top = b.iter().copied().fold(0.0, f64::max);
-    let level = ((top - 0.25) / 0.75 * 9.0).round().clamp(0.0, 9.0) as u32;
-    char::from_digit(level, 10).unwrap_or('0')
-}
-
 fn letter(outcome: &Outcome) -> char {
     if outcome.slept {
         return 's';
@@ -128,12 +102,6 @@ fn letter(outcome: &Outcome) -> char {
         Event::Rested => 'r',
         Event::Cried => 'c',
     }
-}
-
-/// Grid squares plus a one-square border, row by row.
-fn squares(sim: &Sim) -> impl Iterator<Item = Pos> {
-    let (w, h) = (sim.grid().width(), sim.grid().height());
-    (-1..=h).flat_map(move |y| (-1..=w).map(move |x| Pos { x, y }))
 }
 
 fn record(sim: &Sim, mind: &Learner, outcome: &Outcome, home_map: Option<usize>) -> Step {
@@ -166,11 +134,11 @@ fn record(sim: &Sim, mind: &Learner, outcome: &Outcome, home_map: Option<usize>)
         let seen = from != Source::Unknown;
         s.believed
             .push(glyph(if seen { most_likely(&belief) } else { None }));
-        s.source.push(source(from));
-        s.sure.push(sure(&belief));
+        s.source.push(source_letter(from));
+        s.sure.push(sureness(&belief));
         let held = home_map.and_then(|i| memory.recalls(i, rel(p)));
         s.home.push(glyph(held.and_then(|b| most_likely(&b))));
-        s.home_sure.push(held.map_or('0', |b| sure(&b)));
+        s.home_sure.push(held.map_or('0', |b| sureness(&b)));
     }
     s
 }
