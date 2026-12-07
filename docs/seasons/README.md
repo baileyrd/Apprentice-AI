@@ -1,7 +1,7 @@
 # Seasons and moving food (card #1708)
 
 Status: design and marks pinned before any run (D13). Design rows
-D133–D139, open question Q33. Built, smoked and tuned on spent seeds only;
+D133–D143, open question Q33. Built, smoked and tuned on spent seeds only;
 **not judged**. Judging waits for Nano's OK on a fresh block (D137, D138).
 The world is off in every default life (D1, D30). Picked in #1223 (D127,
 docs/next-world).
@@ -127,4 +127,43 @@ Two seeds only; not a reading.
 
 ### Tuning grid, 101–110
 
-Pending (GitHub run).
+Judge run 47825889725 (head e5ba7b2). Byte identity held first: `carry` on
+101–102 matches PR #81's head ede5400 and `transfer` matches main 9ed3d1c.
+The run printed D138's barren line (3.37); D140's line is the one read.
+
+| length | newborn sleeps/1k | D140 line (2 × 1.83) | viable |
+|---|---|---|---|
+| 150 | 9.82 | 3.67 | no |
+| 250 | 8.93 | 3.67 | no |
+| 400 | 6.65 | 3.67 | no |
+
+**Pick: 250 kept** (D140's fallback). For a newborn the seasons world is
+more than twice as hard as bushes at every tested length.
+
+Arms at 250 (means over 10 seeds; first 1,000 steps of the unseen world):
+
+| arm | meals 1k | latency 1k | ready 1k | sleeps/1k | meals vs E |
+|---|---|---|---|---|---|
+| E | 57.2 | 24.3 | 0.43 | 7.17 | |
+| P | 58.4 | 26.3 | 0.27 | 7.65 | +2% [−2%, +6%] |
+| M | 57.3 | 30.2 | 0.37 | 7.75 | −0% [−6%, +5%] |
+| V | 54.9 | 25.0 | 0.47 | 8.03 | −4% [−8%, −0%] |
+| U | 48.3 | 32.0 | 0.40 | 7.43 | −15% [−19%, −12%] |
+| F | 42.5 | 28.9 | 0.30 | 8.65 | −25% [−31%, −20%] |
+| N | 42.8 | 34.7 | 0.30 | 8.93 | −25% [−29%, −20%] |
+
+Ready chance level 0.45. Marks previewed on these spent seeds (not a
+verdict): at 250, (a) +33% [+25%, +41%], (b) −29% [−44%, −9%], (c) −0%
+[−6%, +5%]; at 150, (a) +41%, (b) −36% [−48%, −21%], (c) −1% [−7%, +5%];
+at 400, (a) +31%, (b) −6% [−53%, +87%], (c) +4% [−1%, +9%].
+
+**What tuning showed (descriptive).** Wiping the maps or the patterns
+costs no meals; wiping the mushroom (U, the view-to-eat values) costs
+about 60% of the E–N gap, and all four together (F) cost all of it. So
+what carries into the unseen world is a view-level eating skill, not a
+place map, and no arm stands ready for the next band above chance. The
+latency gain (b) is within that reading: a better eater finds the new
+band's food sooner without expecting it. So if (b) is met on fresh seeds, it
+may be measuring eating skill rather than a seasonal rule; this caveat goes
+beside any verdict, not into the marks (D13, D142). Proposed judging block:
+3901–4100, reserved until Nano OKs it (D143).
