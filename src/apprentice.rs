@@ -335,9 +335,20 @@ impl<M: WorldModel> Apprentice<M> {
     }
 
     /// Wipes its own learned values, as at birth: valence, volatility,
-    /// when it last saw each square, words heard and their meanings. Which
-    /// stages are awake is development, not a value: it stays.
+    /// when it last saw each square, words heard and their meanings, and the
+    /// mushroom region. Which stages are awake is development, not a value:
+    /// it stays. The same as [`Self::forget_own_values`] then
+    /// [`Self::forget_mushroom`].
     pub fn forget_values(&mut self) {
+        self.forget_own_values();
+        self.forget_mushroom();
+    }
+
+    /// Wipes its own learned values except the mushroom, as at birth:
+    /// valence, volatility, when it last saw each square, surprise, words
+    /// heard and their meanings, neuromod levels and the crier
+    /// (docs/transfer, arm V).
+    pub fn forget_own_values(&mut self) {
         self.valence = Valence::new(self.drives.optimism);
         self.volatility = 0.0;
         self.last_seen.clear();
@@ -348,6 +359,11 @@ impl<M: WorldModel> Apprentice<M> {
         if let Some(c) = &mut self.crier {
             *c = Crier::new(c.drive);
         }
+    }
+
+    /// Wipes what the mushroom region learned, rewired as at birth; nothing
+    /// if it has none (docs/transfer, arm U).
+    pub fn forget_mushroom(&mut self) {
         if let Some(m) = &mut self.mushroom {
             *m = Wired::new(m.wiring);
         }
