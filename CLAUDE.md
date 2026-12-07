@@ -2,6 +2,15 @@
 
 Design record: `docs/handoff/` (SPEC.md index, DECISIONS.md, OPEN_QUESTIONS.md).
 
+## Brain rule (Nano, D151)
+The brain is the architecture, not a candidate on trial. A brain piece is on
+by default once it breaks nothing (home test D15, baseline sleeps and meals
+included). The quick learner is a reference number, never a gate. Judge on
+long-run measures: lasting learning, adapting to a changed world, not
+forgetting. A miss means fix the piece, not drop it. Pinned marks are never
+recast. Each default flip is still its own PR with Nano's OK (D1). Audit:
+`docs/brain/defaults.md`.
+
 ## Project experts
 Before asking the user any design, scope or behaviour question, ask the
 expert for the paths involved. Never ask the user first.

@@ -7,6 +7,7 @@
 use std::collections::HashSet;
 use std::convert::Infallible;
 use std::fmt;
+use std::num::{NonZeroU32, NonZeroU64};
 use std::thread;
 
 use crate::adaptation::{Change, Setup};
@@ -16,7 +17,7 @@ use crate::home::{self, HOME_STEPS, Place, world};
 use crate::memory::{Memory, Recall, Traffic};
 use crate::model::{Rates, WorldModel, kind};
 use crate::mushroom::Graft;
-use crate::sim::{Config, Event, Outcome, Regrowth, Sim, SimError};
+use crate::sim::{Config, Event, Outcome, Regrowth, Seasons, Sim, SimError};
 use crate::world::{Cell, Pos};
 
 /// The apprentice whose life is measured.
@@ -40,6 +41,21 @@ pub const STRANGERS: u64 = 3;
 pub fn bushes() -> Config {
     Setup::for_change(Change::Food).config
 }
+
+/// The seasons world (docs/seasons, D134): bushes in three bands of rows,
+/// the band moving one south every 250 steps. Off in every default life.
+pub fn seasons() -> Config {
+    Config {
+        seasons: Some(SEASONS),
+        ..bushes()
+    }
+}
+
+/// Three bands, a season of 250 steps.
+pub const SEASONS: Seasons = Seasons {
+    bands: NonZeroU32::new(3).expect("3 is not zero"),
+    length: NonZeroU64::new(250).expect("250 is not zero"),
+};
 
 pub fn barren() -> Config {
     Config {

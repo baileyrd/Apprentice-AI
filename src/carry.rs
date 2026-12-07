@@ -221,18 +221,19 @@ pub fn settle(sleeps_at: &[usize], steps: usize) -> (usize, bool) {
 }
 
 /// Watches the unseen world: first sights before each view is sensed, and
-/// when it slept and ate.
-#[derive(Default)]
-struct Watcher {
+/// when it slept and ate; `extra` is shown every step too.
+struct Watcher<'a, W> {
     t: usize,
     seen: HashSet<Pos>,
     surprise: f64,
     sleeps_at: Vec<usize>,
     meals_at: Vec<usize>,
+    extra: &'a mut W,
 }
 
-impl Watch<Learner> for Watcher {
+impl<W: Watch<Learner>> Watch<Learner> for Watcher<'_, W> {
     fn before(&mut self, mind: &Learner, sim: &Sim) {
+        self.extra.before(mind, sim);
         let (at, start) = (sim.pos(), sim.start());
         for dy in -1..=1 {
             for dx in -1..=1 {
@@ -245,7 +246,8 @@ impl Watch<Learner> for Watcher {
         }
     }
 
-    fn after(&mut self, _mind: &Learner, _sim: &Sim, step: &Step) {
+    fn after(&mut self, mind: &Learner, sim: &Sim, step: &Step) {
+        self.extra.after(mind, sim, step);
         if step.outcome.slept {
             self.sleeps_at.push(self.t);
         }
@@ -258,9 +260,26 @@ impl Watch<Learner> for Watcher {
 
 /// Lives the unseen world of `plan` on `seed` with `mind`.
 pub fn unseen(plan: &Plan, mind: &mut Learner, seed: u64) -> Result<Unseen, SimError> {
+    unseen_watched(plan, mind, seed, &mut ())
+}
+
+/// [`unseen`], with `extra` shown each step as well.
+pub fn unseen_watched<W: Watch<Learner>>(
+    plan: &Plan,
+    mind: &mut Learner,
+    seed: u64,
+    extra: &mut W,
+) -> Result<Unseen, SimError> {
     let steps = plan.unseen_steps;
     let mut sim = Sim::new(plan.unseen.clone(), seed + plan.unseen_offset)?;
-    let mut w = Watcher::default();
+    let mut w = Watcher {
+        t: 0,
+        seen: HashSet::new(),
+        surprise: 0.0,
+        sleeps_at: Vec::new(),
+        meals_at: Vec::new(),
+        extra,
+    };
     run_agent(&mut sim, mind, &mut [], steps, &mut w);
     let early = |at: &[usize]| at.iter().filter(|&&t| t < WINDOW).count() as u32;
     let tail = w.sleeps_at.iter().filter(|&&t| t >= steps - TAIL).count();
@@ -309,8 +328,20 @@ pub struct Row {
 /// Lives `seed` under every arm. Raised arms each re-raise: the apprentice
 /// cannot be copied, and raising is deterministic.
 pub fn row(plan: &Plan, setting: Setting, seed: u64) -> Result<Row, SimError> {
+    row_watched(plan, setting, seed, || ()).map(|(row, _)| row)
+}
+
+/// [`row`], with a fresh watcher from `watcher` shown each arm's unseen
+/// world; the watchers come back in [`ARMS`] order.
+pub fn row_watched<W: Watch<Learner>>(
+    plan: &Plan,
+    setting: Setting,
+    seed: u64,
+    watcher: impl Fn() -> W,
+) -> Result<(Row, Vec<W>), SimError> {
     let mut raised = Vec::new();
     let mut arms = Vec::with_capacity(ARMS.len());
+    let mut watched = Vec::with_capacity(ARMS.len());
     for arm in ARMS {
         let mut mind = if arm == Arm::Newborn {
             setting.mind(seed)
@@ -320,9 +351,11 @@ pub fn row(plan: &Plan, setting: Setting, seed: u64) -> Result<Row, SimError> {
             mind
         };
         wipe(&mut mind, arm);
-        arms.push(unseen(plan, &mut mind, seed)?);
+        let mut w = watcher();
+        arms.push(unseen_watched(plan, &mut mind, seed, &mut w)?);
+        watched.push(w);
     }
-    Ok(Row { seed, raised, arms })
+    Ok((Row { seed, raised, arms }, watched))
 }
 
 /// Why [`rows`] failed.
