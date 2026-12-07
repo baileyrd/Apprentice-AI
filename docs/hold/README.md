@@ -394,3 +394,41 @@ output bytes), and the run is started again on the same commit's settings.
 
 Smoke: the same on 101–102 with short lives. Afterwards 3301–3500 are spent;
 #1164 keeps 3501–3700 (D108).
+
+### Re-judge results (judged once, seeds 3301–3500, run 47820201201, head f31d79f)
+
+Medians over 200 seeds; accuracy over the last 100 scored steps; walking
+800,000 steps, matching 20,000, turning 8,000; candidate `merge` 0.5.
+
+| World | Learner | One-ahead | Two-ahead | After stares ≥ 5 | Heading probe | Centre-direction probe | Seeds passing |
+|---|---|---|---|---|---|---|---|
+| Matching | clones + merging | 1.00 | 1.00 | 1.00 | 1.00 | — | 200/200 |
+| | gated context | 0.76 | 0.76 | 0.75 | 0.54 | — | 0/200 |
+| | no memory | 0.75 | 0.75 | 0.75 | 0.68 | — | 0/200 |
+| Walking + ring | clones + merging | 0.99 | 0.99 | 0.99 | 1.00 | 0.99 | 200/200 |
+| | gated e-prop | 0.86 | 0.85 | 0.86 | 0.89 | 0.50 | 0/200 |
+| | GRU+BPTT (ceiling) | 1.00 | 1.00 | 1.00 | — | 0.76 | 195/200 |
+| Turning (sanity) | clones + merging | 1.00 | 1.00 | 1.00 | 1.00 | — | 200/200 |
+| | gated context | 1.00 | 1.00 | 1.00 | 0.58 | — | 200/200 |
+
+**Marks:**
+
+| World | 1. Seeds passing (bottom ≥ 0.95) | 2. Fewer wrong (top ≤ −50%) | 3. Leak |
+|---|---|---|---|
+| Matching | **met**: 200/200, [0.987, 1.000] | **met**: −96% [−96%, −96%]; raw 24.52 → 0.00 wrong per 100 (−24.52) | no leak (0.75) |
+| Walking | **met**: 200/200, [0.987, 1.000] | **met**: −89% [−90%, −88%]; raw 14.48 → 0.95 wrong per 100 (−13.53) | — |
+
+**Reading: #633 is met.** Marks 1 and 2 are met in both worlds, with a local
+learner, so Q11 does not come up. The candidate is the D40 clone learner with
+look merging at 0.5 (D131); merging stays off by default everywhere else, and
+using the clone learner in the grid apprentice is still a D1 change.
+
+- Every walking seed passes, where 194/200 did at 400,000 steps without
+  merging. Which of the two changes (merging, or the longer life) carried it
+  is not separated by this run: one candidate per run (D13).
+- The GRU ceiling misses 5 seeds (3305, 3326, 3333, 3347, 3351) and reads
+  centre direction at 0.76; the clones read it at 0.99.
+- Turning is a sanity row: both learners make no mistakes, so the paired mark
+  has nothing to measure.
+
+Seeds 3301–3500 are now spent; #1164 keeps 3501–3700 (D108).
