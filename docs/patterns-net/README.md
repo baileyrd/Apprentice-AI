@@ -192,3 +192,35 @@ What each reading means:
 
 Seeds: 3101–3300, allocated to this rerun with Nano's OK (D101); spent once
 the run starts. Marks recorded as D100.
+
+### Results (judge run 47763510980, head f09c91b, seeds 3101–3300)
+
+Judged once; 3101–3300 are now spent. No re-run.
+
+**Mark A, strangers taken for home**: typical change **+5%, 90%
+interval [+1%, +9%]**; raw per seed +0.060 [−0.005, +0.125]. Totals:
+table 44/600, network 56/600 (before the excuse went: 66 vs 110). The
+gap fell from 44 to 12 strangers in 600.
+
+**The pinned rules overlap here.** The upper end (+9%) is at most +10%,
+so *gap gone* holds; the lower end (+1%) is above 0%, so *gap remains*
+also holds. The rules above do not say which wins. The bin prints "gap
+gone" only because it checks *gone* first; that order was not pinned and
+is not a verdict. Read plainly: the network still takes slightly more
+strangers for home than the table, a small real residual of about +5%
+(12 more in 600), inside the +10% tolerance the *gone* mark allows.
+Which reading this counts as (close #544 and tick Q6, or keep Q6 open
+and test the regrowth lead) is Nano's call; it is not picked after the
+fact here (D13, D102).
+
+Reported only, no verdict:
+- Homes missed (of 2): table 7/400, network 12/400; raw +0.025
+  [−0.005, +0.055].
+- D15 raw check, wrong after 100 steps (network − table): +0.085
+  [+0.014, +0.156]; upper end within +0.25. D15 binds only default
+  changes, and this card changes none.
+- The usual `patterns_net` rules: upbringing sleeps −3% (missed, mark
+  ≤ −10%); bush sleeps +0% (met); barren sleeps −11% (met); barren hopes
+  −92% (met); home wrong at 100 steps +6% [+2%, +11%] (unclear).
+
+No default change (D1, D5). Lesson for later marks: D103.
