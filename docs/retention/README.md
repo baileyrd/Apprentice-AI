@@ -91,3 +91,148 @@ Run once at the commit that added the harness; smoke on 101–102 only
   (turn → dark) leaks into the centre's turns through weights the two
   share (motor and ring inputs). This is interference, not a failure to
   hold a fact across steps.
+
+## Clones: does the clone learner forget? (card #1165)
+
+Status: design and marks pinned before any run (D13). Design rows
+D119–D123, Q31 open. Judging waits until #633 accepts a learner (#1184
+met) and Nano OKs the fresh block (D122), as walls does (D105).
+
+The e-prop net above leaked: walking erased 0.150 of turning through shared
+weights, and per-weight stiffness cut that to +0.017 [+0.012, +0.021]
+(docs/stiffness, D34). The clone learner (`src/clones.rs`, D40) keeps
+separate transition counts per motor and view, so it may not leak. This
+measures it, across all three stages so far.
+
+### Set-up (D119)
+
+- **World.** `Stage::Walls` throughout (one percept width: look 8, touch 2,
+  ring 4). Walls down in A and B, up in C (D106, D111).
+- **Learner.** The clone learner at docs/hold's settings: clones 16,
+  recruit 5, persist 1, jitter 0.001. Nothing tuned (D110).
+- **Life L.** A turning 20,000 → B walking 400,000 → C walls 400,000:
+  docs/walls's life (D107), same seed derivation, so its after-B and after-C
+  turning and walls-up walking tests reproduce `walls` on the same seed.
+- **Controls**, forked copies of the same learner, own driver seeds, so L is
+  unchanged by them:
+  - **K1**: after A, 800,000 more turning. Tested at 420,000 total steps
+    (same as L after B) and at 820,000 (same as L after C).
+  - **K2**: after B, 400,000 more walking, walls down (820,000 total, same
+    as L after C).
+- **Frozen tests** (a copy, belief restarted on the first percept, no
+  learning, one fixed 2,000-step episode from the same world copy every
+  time, docs/walls's form):
+  - **Turning test:** docs/walls's, unchanged (centre, never forward; share
+    of turns whose next look is predicted right).
+  - **Walking test, walls down:** the walking world as B taught it, walking
+    driver, non-stare firings, look part only. Scored two ways (D121):
+    **kept** leaves out firings that would be bumps if walls were up
+    (forward from the centre into the walled box, forward from a side box
+    into the dark), which C rightly overturns; **all** scores every firing.
+  - docs/walls's walls-up walking test is reported beside it.
+- **Weights moved.** The row-normalised transition counts (count / row
+  sum, what the predictor reads) over the rows and columns of clones that
+  existed at the fork point, only the motors the earlier stage's driver
+  fired (turning: every motor but forward; walking: all), L2 distance from
+  the fork point.
+
+### Marks (pinned, D120)
+
+200 fresh seeds, paired seed by seed, 90% intervals (`apprentice::judge`),
+raw accuracies beside. Each drop = control − life at equal total steps:
+
+1. **M1, turning after walking.** turn(K1 at 420k) − turn(L after B).
+2. **M2, walking after walls.** walk-kept(K2) − walk-kept(L after C). The
+   all-steps drop is reported with its own interval and verdict under the
+   same rule (Q31 open: Nano may want all steps judged).
+3. **M3, turning after walls.** turn(K1 at 820k) − turn(L after C).
+
+Each: **held** if the interval's top ≤ 0.021, **forgot** if its bottom
+> 0.021, unclear otherwise. 0.021 is the stiffness arm's upper bound (D34),
+as the card asks.
+
+**Touched**, one per mark (mark T's form): ratio = how far the later stage
+moved the earlier stage's weights / how far the control moved them, from
+the same fork point. M1: L after B vs K1 at 420k, from L after A. M2: L
+after C vs K2, from L after B. M3: L after C vs K1 at 820k, from L after
+A. Geometric mean with a 90% interval on its log; **touched** if the bottom
+≥ 2, untouched if the top < 2, unclear otherwise. A seed whose control moved
+nothing is reported and makes that touched mark unclear.
+
+**Reading, per mark, fixed now:**
+
+- Held and touched: no forgetting.
+- Forgot: forgetting; build the stiffness arm (D123) and judge it.
+- Held and untouched or unclear: no evidence (the later stage may barely
+  have trained it).
+- Drop unclear: say so; no reading.
+
+Reported, not judged: the plain drops (after A − after B, after A − after
+C, after B − after C), the control drops (after A − K1, after B − K2), the
+walls-up walking tests, views known after each stage.
+
+### Seeds (D122)
+
+Smoke on spent 101–102. Preview on spent 201–210: nothing is tuned there; it
+only decides whether the stiffness arm is built, and tunes its λ if so.
+Judge once on 200 fresh seeds, reserved, not allocated: the 200 after
+#1164's block (3701–3900 if #1184 takes 3301–3500 and #1164 3501–3700). If
+#633 accepts a different learner or walking length (#1184, D113), the
+preview is redone with it and disclosed before judging.
+
+### Stiffness arm, only if it forgets (D123)
+
+During each later stage, every count increment on a transition row (clone,
+motor) is scaled by 1 / (1 + λ · Ω_i / Ω̄): Ω_i = count mass that row
+gathered in the earlier stages (prior excluded), Ω̄ = mean Ω over rows,
+both frozen at the later stage's start. Ruled local (QA.md § Learners).
+λ = 0 is the plain learner; off by default. If built: λ ∈ {1, 3, 10, 30} on
+201–210, docs/stiffness's pick rule, one λ judged.
+
+Run: `cargo run --release --bin retention -- --clones --from F --seeds N`.
+
+### Preview (spent 201–210), not a verdict
+
+Run at this harness's commit, nothing tuned; smoke on 101–102 agrees. Means
+over 10 seeds with 90% intervals; a preview, not a judging run (D122).
+
+| Mark | Control | Life | Drop | Rule | Touched (life / control) |
+|---|---|---|---|---|---|
+| M1 turning after walking | 1.000 | 1.000 | +0.000 [+0.000, +0.000] | held | ×0.55 [×0.53, ×0.57] untouched |
+| M2 walking after walls, kept | 0.985 | 0.975 | +0.011 [+0.007, +0.014] | held | ×3.05 [×2.94, ×3.16] touched |
+| M3 turning after walls | 1.000 | 1.000 | +0.000 [+0.000, +0.000] | held | ×0.84 [×0.81, ×0.86] untouched |
+
+Pinned readings on this preview: M1 and M3 no evidence, M2 no forgetting.
+No forgetting is seen anywhere, so the stiffness arm is not built (D123).
+
+- Turning test 1.000 on all 10 seeds after A, after B and after C.
+- M2 all steps: +0.011 [+0.007, +0.015], held, so Q31 does not change the
+  preview.
+- Plain drops: walking after B − after C (kept) +0.005 [+0.002, +0.008];
+  the walls-up walking test (docs/walls's) +0.061 [+0.048, +0.074], as in
+  docs/walls's tuning; that test scores the walls world, place lost around
+  bumps included.
+- Views known after A / B / C: 4 / 12–14 / 17–20.
+
+### Reported after the preview (D124)
+
+Added after the preview, reported only, never changes a reading: count mass
+each later stage added on the touched rows (same rows, columns, motors;
+the persist prior excluded, jitter ≤ 0.001 per entry left in), life vs
+control from the same fork, and as a share of what those rows held at the
+fork.
+
+| Mark | Added, life | Added, control | Held at fork | Share, life | Share, control |
+|---|---|---|---|---|---|
+| M1 | 52,329 | 400,000 | 20,005 | ×2.62 [2.59, 2.64] | ×20.0 |
+| M2 | 353,356 | 399,999 | 420,081 | ×0.84 | ×0.95 |
+| M3 | 124,374 | 800,000 | 20,005 | ×6.22 [6.20, 6.24] | ×40.0 |
+
+Reading, unchecked beyond this: walking put 2.6 times A's turning counts on
+the centre's turning rows (walls 6.2 times), so M1 and M3 are not
+"barely trained". They moved less than the controls because the controls
+added 8 to 15 times more counts there. The clone learner shares no weights
+between views, so a later stage changes the centre's turning rows only when
+it turns in the centre, and then in agreement with A. The e-prop mark T
+assumed shared weights; here "untouched" looks like the mechanism of not
+forgetting rather than a sign of too little training.
