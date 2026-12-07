@@ -110,9 +110,18 @@ beyond its own state.
 - **The apprentice writes nothing.** The harness writes the transcript and
   the logs: every utterance, every action, and word-link changes per step
   (changed links only).
-- **Resume by replay**: seed, dials and the logged transcript rebuild the
-  mind bit for bit (D30). Cost: replay time grows with life length. A real
-  mind checkpoint waits on Q22.
+- **Transcript contract.** Every outside input is logged with the step it
+  arrived before or after, in order: for a word, the voice, the `Word` id
+  and the square it was said about (`Agent::hear` takes a position, so the
+  same word about another square teaches something else); every person
+  action (feeding, soothing); and every dial turn with its step, as
+  docs/dials logs them. Seed, starting dials and this log are the full
+  input of a live session.
+- **Resume by replay**, a build requirement, not yet shown: replaying that
+  log on the same seed should rebuild the mind bit for bit. D30's
+  byte-identical results cover scripted runs; the `talk` card must prove it
+  for a live session with a replay test before resume relies on it. Cost:
+  replay time grows with life length. A real mind checkpoint waits on Q22.
 
 ## Marks (draft shape)
 
@@ -144,7 +153,8 @@ only if a default flip is ever proposed.
 Under #1140, each with a prompt in the card style, each off by default:
 
 1. `Person` trait, scripted Person, `bin talk`, transcript and logs (no
-   learning change).
+   learning change), with a test that replaying a logged live session
+   rebuilds the mind bit for bit.
 2. E1 naming and comprehension, with the relabel, lesion and unheard checks.
 3. E2 `Action::Say` and production.
 4. E3 food word out of view.
