@@ -9,6 +9,7 @@ pub mod apprentice;
 pub mod behavior;
 pub mod body;
 pub mod caregiver;
+pub mod carry;
 pub mod clones;
 pub mod dials;
 pub mod episode;
