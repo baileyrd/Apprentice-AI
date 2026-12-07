@@ -26,6 +26,8 @@ scaffolding helps (D7, D28). README.md has the module map.
 | Judging method | docs/judging | src/judge.rs | baileyrd | stable | this one |
 | Early phases | docs/p1, docs/p2, docs/p3 | src/experiment.rs, adaptation.rs, relearn.rs | baileyrd | stable | this one |
 
+Brain rule (D151): brain pieces default on once they break nothing; the quick learner is a reference, not a gate; audit in docs/brain/defaults.md.
+
 ## Live work (Mill Board, project `apprentice_ai`)
 - #631 revisit default review done 2026-12-02: kept on (D72) · #707 wake/sleep consolidation (retention decayed −0.150; stiffness proposed, off, D34)
 - #633 local rule that holds a fact across steps (local rules only, GRU+BPTT baseline, D33; non-local main learner is Q11, Nano's call, D35) · #544 network vs table strangers-for-home
