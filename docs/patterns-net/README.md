@@ -145,3 +145,90 @@ cost being strangers taken for home (about 18% of stranger trials against
 Unit tests of patterns in memory now teach 300 meals, not 40: the network
 shares what it learns across ages and needs more meals to settle than one
 table entry does.
+
+## Rerun after the excuse (card #544, handoff Q6)
+
+The gap above (strangers taken for home 110/600 with the network against
+66/600 with the table, seeds 1–100 and 111–210) was measured while eaten
+bushes could still be excused by pattern regrowth. The excuse is gone
+(PR #37 `Excuse::Never`, PR #40 deleted it), and the defaults have moved
+since: revisit on (D21/D72), modulation gain on (`Modulation::TUNED`,
+D82) and the felt-taught mushroom on (`Graft::FELT`, D94/D95). Both arms
+run on main at 6026ee9 with all of those, through `life::lives` →
+`Setting::from(Recall)`; the only difference between them is
+`pattern_net` (table: `None`; network: `Some(PatternNet::default())`, 64
+units, rate 0.2). Diagnosis only: no default changes here (D1, D5).
+
+`cargo run --release --bin patterns_net -- --range LIST` lives the listed
+seeds and, besides the usual report, prints this check and writes
+`strangers.csv`. Without `--range` the output is unchanged (D30).
+
+### Rules fixed before any run
+
+Judged once on 200 fresh seeds (D12, D13), paired seed by seed with
+`apprentice::judge`, table as base, network as test.
+
+**Mark A, strangers taken for home** (per seed, 0–3 after 100 steps):
+typical change (geometric mean of (x+1)/(b+1)), 90% interval.
+- *Gap gone* if the upper end is at most +10%.
+- *Gap remains* if the lower end is above 0%.
+- Otherwise *unclear*.
+
+The raw per-seed difference and its interval are printed beside the %,
+but are not a second condition.
+
+Reported only, no verdict: homes missed (of 2) as a guard; D15's raw
+check (network − table wrong answers after 100 steps, upper end; D15
+binds only default changes, and this card changes none); totals beside
+the old 66/600 and 110/600.
+
+What each reading means:
+- **Gone**: propose closing #544 and ticking Q6. No default change.
+- **Remains**: name the next cause to test, without building a fix here.
+  The lead is eaten bushes judged by the network's softer regrowth
+  guesses (about half the gap in the PR #21 diagnosis).
+- **Unclear**: report it and leave Q6 open. A rerun needs another fresh
+  block and Nano's OK.
+
+Seeds: 3101–3300, allocated to this rerun with Nano's OK (D101); spent once
+the run starts. Marks recorded as D100.
+
+### Results (judge run 47763510980, head f09c91b, seeds 3101–3300)
+
+Judged once; 3101–3300 are now spent. No re-run.
+
+**Mark A, strangers taken for home**: typical change **+5%, 90%
+interval [+1%, +9%]**; raw per seed +0.060 [−0.005, +0.125]. Totals:
+table 44/600, network 56/600 (before the excuse went: 66 vs 110). The
+gap fell from 44 to 12 strangers in 600.
+
+**The pinned rules overlap here.** The upper end (+9%) is at most +10%,
+so *gap gone* holds; the lower end (+1%) is above 0%, so *gap remains*
+also holds. The rules above do not say which wins. The bin prints "gap
+gone" only because it checks *gone* first; that order was not pinned and
+is not a verdict. Read plainly: the network still takes slightly more
+strangers for home than the table, a small real residual of about +5%
+(12 more in 600), inside the +10% tolerance the *gone* mark allows.
+Which reading this counts as (close #544 and tick Q6, or keep Q6 open
+and test the regrowth lead) is Nano's call; it is not picked after the
+fact here (D13, D102).
+
+Reported only, no verdict:
+- Homes missed (of 2): table 7/400, network 12/400; raw +0.025
+  [−0.005, +0.055].
+- D15 raw check, wrong after 100 steps (network − table): +0.085
+  [+0.014, +0.156]; upper end within +0.25. D15 binds only default
+  changes, and this card changes none.
+- The usual `patterns_net` rules: upbringing sleeps −3% (missed, mark
+  ≤ −10%); bush sleeps +0% (met); barren sleeps −11% (met); barren hopes
+  −92% (met); home wrong at 100 steps +6% [+2%, +11%] (unclear).
+
+No default change (D1, D5). Lesson for later marks: D103.
+
+**Reading (Nano, D104): gone.** Nano takes the overlap as *gap gone*:
+the residual sits inside the +10% tolerance (reported project-thread
+selection, "Gone: close #544"). Q6 is ticked. Closing #544 and epic M0
+on Mill Board is a separate step, not yet done: #544 is still Ready and
+is to be moved after this PR merges. The residual is noted: the network still takes
+about +5% more strangers for home than the table (12 more in 600). The
+regrowth lead is not tested under #544. No default change.
