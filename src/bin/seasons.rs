@@ -14,7 +14,7 @@ use apprentice::carry::{ARMS, Arm};
 use apprentice::judge::{Interval, Verdict, seed_list};
 use apprentice::life::{self, Learner, Setting};
 use apprentice::memory::Recall;
-use apprentice::seasons::{Anticipation, SeasonRow, plan, rows};
+use apprentice::seasons::{SeasonRow, plan, rows};
 use apprentice::sim::{Config, Seasons, SimError};
 
 const USAGE: &str = "\
