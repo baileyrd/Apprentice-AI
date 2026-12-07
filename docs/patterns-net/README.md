@@ -190,4 +190,5 @@ What each reading means:
 - **Unclear**: report it and leave Q6 open. A rerun needs another fresh
   block and Nano's OK.
 
-Seeds: pending Nano's OK (proposed 3101–3300).
+Seeds: 3101–3300, allocated to this rerun with Nano's OK (D101); spent once
+the run starts. Marks recorded as D100.
