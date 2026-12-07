@@ -386,5 +386,11 @@ hold --stage turning  --judge --from 3301 --seeds 200 --merge 0.5
 facing --stage walking --gru --from 3301 --seeds 200 --steps 800000
 ```
 
+First attempt (run 47818896262, head b17998b): the runner ran out of memory
+about 4 minutes in, when 200 GRU lives of 800,000 steps started at once (BPTT
+holds about 300 MB per life), and was shut down before anything was uploaded.
+No result from it was seen. `facing` now runs GRU lives 8 at a time (same
+output bytes), and the run is started again on the same commit's settings.
+
 Smoke: the same on 101–102 with short lives. Afterwards 3301–3500 are spent;
 #1164 keeps 3501–3700 (D108).
