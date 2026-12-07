@@ -45,6 +45,7 @@ Results: [phase 1](docs/p1/README.md), [phase 2](docs/p2/README.md),
 | `lessons`   | A course of worlds, easiest first, moving on at mastery         |
 | `adaptation`| Move half the walls or all the food, time the recovery          |
 | `relearn`   | World A, then B, then A again: does B erase A?                  |
+| `carry`     | Transfer harness: K worlds, then an unseen one, one store wiped ([docs/transfer](docs/transfer/README.md)) |
 | `experiment`| Surprise-per-episode run and the pre-registered fallback rule   |
 | `report`    | CSV and SVG rendering of results                                |
 | `rng`       | SplitMix64, so checkpoints replay bit-for-bit                   |
