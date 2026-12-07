@@ -451,8 +451,11 @@ one-, two-ahead and after stares ≥ 5. "Merging fires" is read as the seeds
 whose scores differ between C and D, with pass/fail for each in both.
 
 **Results (run 47921968426, head 3383195; report only).** The reproduction
-gate holds: D prints the judged walking row byte for byte (200/200, same
-medians as run 47820201201).
+gate holds, checked by hand after the run: D's printed `clones` walking row
+matches the judged one in run 47820201201 byte for byte (200/200, same
+medians). The judged artifact has no per-seed scores, so per-seed identity
+with the judged lives is not checked. `.github/judge/run.sh` itself checks
+only that each arm exits cleanly; it does not compare D with the judged run.
 
 | Arm | Merging | Steps | Seeds passing | Wrong per last 100, mean (median) | One / two / after stares (medians) |
 |---|---|---|---|---|---|
