@@ -241,6 +241,12 @@ fn marks(rows: &[SeasonRow], judged: bool) -> Result<(), Error> {
     Ok(())
 }
 
+/// A run is the verdict only on exactly the judging block, in order, at the
+/// pinned season length (D137, D142, D144); anything else is a preview.
+fn is_verdict(seeds: &[u64], length: NonZeroU64) -> bool {
+    JUDGED.is_some_and(|block| seeds.iter().copied().eq(block)) && length == life::SEASONS.length
+}
+
 fn execute(args: &Args) -> Result<(), Error> {
     let plan = plan(world(args.length))?;
     let rows = rows(&plan, Setting::from(Recall::default()), &args.seeds)?;
@@ -251,7 +257,7 @@ fn execute(args: &Args) -> Result<(), Error> {
         args.length
     );
     arms_table(&rows)?;
-    let judged = JUDGED.is_some_and(|block| args.seeds.iter().all(|s| block.contains(s)));
+    let judged = is_verdict(&args.seeds, args.length);
     marks(&rows, judged)?;
     let newborn = rows
         .iter()
@@ -306,6 +312,17 @@ mod tests {
             mid: (lo + hi) / 2.0,
             hi,
         }
+    }
+
+    #[test]
+    fn only_the_whole_block_at_the_pinned_length_is_a_verdict() {
+        let block: Vec<u64> = (3901..=4100).collect();
+        let pinned = life::SEASONS.length;
+        let other = NonZeroU64::new(400).unwrap();
+        assert!(is_verdict(&block, pinned));
+        assert!(!is_verdict(&block[..100], pinned), "a subset is a preview");
+        assert!(!is_verdict(&block, other), "another length is a preview");
+        assert!(!is_verdict(&[101, 102], pinned));
     }
 
     #[test]
