@@ -1,5 +1,13 @@
 # Judging: making test results trustworthy
 
+> **Reference, not gate (D151, 2026-12-07).** The quick learner (plain, table
+> or baseline) is a reference number. Marks written from now on do not make a
+> brain piece "beat" it; they use long-run measures: lasting learning,
+> adapting to a changed world (steps to recover), and not forgetting
+> (retention across stages), plus the hard limits (home test D15, no
+> regression in sleeps and meals). A miss means fix the piece. Marks already
+> pinned are not recast (D13, D69). See docs/brain/defaults.md.
+
 Until now each phase was judged on one run of 10 seeds (seeds 1–10), by
 comparing medians. A *seed* is the number that decides everything random in
 one life: the worlds' layouts, where food grows, and the apprentice's own
