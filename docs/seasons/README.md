@@ -1,8 +1,9 @@
 # Seasons and moving food (card #1708)
 
 Status: design and marks pinned before any run (D13). Design rows
-D133–D143, open question Q33. Built, smoked and tuned on spent seeds only;
-**not judged**. Judging waits for Nano's OK on a fresh block (D137, D138).
+D133–D144, open question Q33. Built, smoked and tuned on spent seeds only.
+Nano OK'd judging once on fresh 3901–4100 (D144, 2026-12-07); the run is
+on GitHub via the judge label (`.github/judge/run.sh`).
 The world is off in every default life (D1, D30). Picked in #1223 (D127,
 docs/next-world).
 

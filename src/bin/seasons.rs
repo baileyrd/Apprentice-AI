@@ -22,11 +22,11 @@ usage: seasons [--seeds LIST] [--length STEPS] [--out DIR]
 
 Seeds as ranges (default 101-102, smoke; tuning is 101-110, D138). Season
 length defaults to 250 (D134); tuning tries 150, 250 and 400. Writes
-DIR/seasons.csv (default DIR: runs/seasons). Marks print as a preview: no
-judging block is allocated until Nano OKs one (D137, D138).";
+DIR/seasons.csv (default DIR: runs/seasons). Marks print as a verdict only
+on the judging block 3901-4100 (D143); elsewhere as a preview.";
 
-/// The judging block: none until Nano OKs one, so no run reads a verdict.
-const JUDGED: Option<std::ops::RangeInclusive<u64>> = None;
+/// The judging block, Nano's OK 2026-12-07 (D143): judged once.
+const JUDGED: Option<std::ops::RangeInclusive<u64>> = Some(3901..=4100);
 /// Mark (a): E vs N meals, first 1,000 steps, at least +10%.
 const TRANSFER: f64 = 0.10;
 /// Mark (b): E vs N latency, first 1,000 steps, at most −10%.
