@@ -2,11 +2,11 @@
 
 Status: **approved by Nano 2026-12-07 (D145), with the draft marks below as
 the numbers each build card pins.** Recorded: D145 (approval), D146
-(harness), D147 (exchanges and grounding), D148 (build cards); Q27 (D129)
-and Q28 (D128) answered earlier. Nothing is built and no seeds are
-allocated. **The build is held:** Q29 (does D4 lift for these cards) is
-still open, and the cards wait on M4 (#1187, #1191, #1193); the transfer
-card also waits on M5 (#1139).
+(harness), D147 (exchanges and grounding), D148 (build cards); Q27 (D129),
+Q28 (D128) and Q29 (D149) answered. Nothing is built and no seeds are
+allocated. **The build is held:** Q29 was answered "keep waiting" (D149),
+so D4 stays and the cards wait until it lifts for rung-4 cards, after #531
+and M4 (#1187, #1191, #1193); the transfer card also waits on M5 (#1139).
 
 ## Why
 
@@ -26,7 +26,7 @@ scripted, scored and judged like every other phase (D12–D14).
   depends on M4 and M5.
 - **D4** [stated]: the full mentor is parked; D44 allows only a needs-only
   caregiver. A person who names things and sets tasks is the mentor.
-  Approving this spec does not lift D4 (Q29).
+  Approving this spec does not lift D4, and Q29 kept it (D149).
 
 ## Who talks to it
 
@@ -180,7 +180,7 @@ only if a default flip is ever proposed.
 
 ## Build cards (D148)
 
-Under #1140, held on Q29 and M4 (card 6 also on M5), each with a prompt in the card style, each off by default:
+Under #1140, held until D4 lifts for them (Q29, D149: keep waiting), after #531 and M4 (card 6 also on M5), each with a prompt in the card style, each off by default:
 
 1. `Person` trait, scripted Person, `bin talk`, the local frozen LLM front
    end (text to word units and back, with the no-added-content and parity
@@ -200,5 +200,6 @@ Under #1140, held on Q29 and M4 (card 6 also on M5), each with a prompt in the c
 - **Q28** (n): what rewards taking a task (E4)? Answered: (a), the person
   feeds or soothes it after (D128 [stated], 2026-12-07).
 - **Q29** (n): does D4 lift for the rung-4 build cards, or do they wait on
-  #531 and M4/M5? Interim: they wait. Still open after the spec's approval
-  (D145).
+  #531 and M4/M5? Answered: keep waiting; D4 stays and the build is held
+  until it lifts for these cards, after #531, M4 and (card 6) M5 (D149
+  [stated], Nano 2026-12-07).
