@@ -207,13 +207,13 @@ function track() {
   runs.forEach((r, i) => {
     const y = 36 + i * 18;
     out += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="var(--rule)"/>`;
-    out += r.growth.changes.map(t => `<path d="M${x(t.step)},${y - 2} l5,-8 h-10z" fill="var(${RUNC[i]})" stroke="var(--bg)"><title>${esc(r.name)}: ${esc(turnText(t))}</title></path>`).join('');
-    out += r.growth.firsts.map(f => `<circle cx="${x(f.step)}" cy="${y}" r="4.5" fill="var(${RUNC[i]})" stroke="var(--bg)" stroke-width="2"><title>${esc(r.name)}: ${esc(NAMES[f.what])}, step ${fmt(f.step)}</title></circle>`).join('');
+    out += r.growth.changes.map(t => `<path data-step="${t.step}" d="M${x(t.step)},${y - 2} l5,-8 h-10z" fill="var(${RUNC[i]})" stroke="var(--bg)"><title>${esc(r.name)}: ${esc(turnText(t))}</title></path>`).join('');
+    out += r.growth.firsts.map(f => `<circle data-step="${f.step}" cx="${x(f.step)}" cy="${y}" r="4.5" fill="var(${RUNC[i]})" stroke="var(--bg)" stroke-width="2"><title>${esc(r.name)}: ${esc(NAMES[f.what])}, step ${fmt(f.step)}</title></circle>`).join('');
   });
   out += `<line id="tcur" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--red)" stroke-width="2"/>`;
   s.innerHTML = out;
   const t = document.getElementById('track');
-  t.onpointerdown = e => { const go = ev => { const r = t.getBoundingClientRect(); set(Math.round((ev.clientX - r.left) / r.width * last / every) - 1); }; go(e); t.onpointermove = ev => ev.buttons && go(ev); };
+  t.onpointerdown = e => { const stop = e.target.dataset && e.target.dataset.step; if (stop !== undefined) { t.onpointermove = null; set(Math.ceil(+stop / every) - 1); return; } const go = ev => { const r = t.getBoundingClientRect(); set(Math.round((ev.clientX - r.left) / r.width * last / every) - 1); }; go(e); t.onpointermove = ev => ev.buttons && go(ev); };
   cursorLines();
 }
 
