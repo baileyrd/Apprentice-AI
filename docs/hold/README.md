@@ -443,7 +443,7 @@ intervals, no fresh seeds: it reruns the spent, judged walking lives on
 Arms (clone learner, D40 settings, walking with the ring; `hold --csv` writes
 per-seed scores): **B** merging 0.5 at 400,000; **C** merging off at 800,000;
 **D** merging 0.5 at 800,000, which must reproduce the judged walking row
-exactly or the run stops there. Merging off at 400,000 is not run.
+exactly, or nothing else is reported (checked by hand; the script checks only that arms exit cleanly). Merging off at 400,000 is not run.
 
 Reported per arm: seeds passing D36's per-seed marks (missed seeds listed),
 wrong one-ahead per last 100 scored steps (mean and median), and medians of
