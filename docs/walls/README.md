@@ -192,10 +192,12 @@ then walls (D111, 2026-12-07; reported, see Status).
 ## Seeds (D108)
 
 Tune on spent 201–210, smoke on spent 101–102. Judge once on 200 fresh
-seeds, reserved not allocated: spent only after #633 accepts a learner and
-Nano OKs the block. #1184 judges first, on the next fresh block it is given;
-#1164 takes the 200 after that (3501–3700 if #1184 takes 3301–3500).
-3101–3300 are spent (card #544, PR #73), so next fresh is 3301+.
+seeds, spent only after #633 accepts a learner and Nano OKs a block for this
+card. No walls block is reserved or approved yet. Blocks already taken by
+other cards: 3101–3300 are spent (card #544, PR #73), and 3301–3500 are in
+use by #1184's judge (PR #84, owner-started run 47820201201), so neither is
+available to walls. Any walls block would come after those, chosen and
+approved separately (D108); nothing here names one.
 
 ## Layout (D108)
 
