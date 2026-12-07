@@ -224,3 +224,9 @@ Reported only, no verdict:
   −92% (met); home wrong at 100 steps +6% [+2%, +11%] (unclear).
 
 No default change (D1, D5). Lesson for later marks: D103.
+
+**Reading (Nano, D104): gone.** Nano takes the overlap as *gap gone*:
+the residual sits inside the +10% tolerance. Q6 is ticked and #544 and
+epic M0 are closed, with the residual noted: the network still takes
+about +5% more strangers for home than the table (12 more in 600). The
+regrowth lead is not tested under #544. No default change.
