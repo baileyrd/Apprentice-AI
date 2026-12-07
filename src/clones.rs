@@ -156,6 +156,35 @@ impl Clones {
         out
     }
 
+    /// Transition weights (count over its row's sum) among the first `n`
+    /// clones, for each of `motors` in turn, row by row: for measuring how
+    /// far learning moved what it already knew (docs/retention § Clones).
+    /// Changes nothing.
+    pub fn weights(&self, n: usize, motors: &[usize]) -> Vec<f64> {
+        let n = n.min(self.size());
+        let mut out = Vec::with_capacity(motors.len() * n * n);
+        for &m in motors {
+            for (row, &sum) in self.counts[m].iter().zip(&self.sums[m]).take(n) {
+                out.extend(row[..n].iter().map(|&c| c / sum));
+            }
+        }
+        out
+    }
+
+    /// Count mass on transitions among the first `n` clones, for each of
+    /// `motors`, less the `persist` prior on their own transitions (the
+    /// jitter prior, at most `jitter` per entry, is left in). Changes
+    /// nothing.
+    pub fn mass(&self, n: usize, motors: &[usize]) -> f64 {
+        let n = n.min(self.size());
+        let counted: f64 = motors
+            .iter()
+            .flat_map(|&m| self.counts[m].iter().take(n))
+            .map(|row| row[..n].iter().sum::<f64>())
+            .sum();
+        counted - self.s.persist * (n * motors.len()) as f64
+    }
+
     /// Whether it has seen anything yet.
     pub fn started(&self) -> bool {
         self.view.is_some()
@@ -546,6 +575,23 @@ mod tests {
             c.step(0, &[x, 0.0]);
         }
         assert_eq!((c.looks(), c.merges()), (2, 0));
+    }
+
+    #[test]
+    fn weights_are_row_shares_of_the_first_clones() {
+        let mut c = Clones::new(settings(), 1);
+        c.step(0, &[1.0, 1.0]);
+        c.step(0, &[-1.0, 1.0]);
+        let w = c.weights(4, &[0, 1]);
+        assert_eq!(w.len(), 2 * 4 * 4);
+        assert!(w.iter().all(|&x| x > 0.0 && x < 1.0));
+        assert_eq!(c.weights(99, &[1]).len(), 8 * 8);
+        assert!(c.weights(4, &[]).is_empty());
+        let fresh = Clones::new(settings(), 1);
+        assert_eq!(fresh.mass(4, &[0]), 0.0);
+        let before = c.mass(8, &[0]);
+        c.step(0, &[-1.0, 1.0]);
+        assert!((c.mass(8, &[0]) - before - 1.0).abs() < 1e-9);
     }
 
     #[test]

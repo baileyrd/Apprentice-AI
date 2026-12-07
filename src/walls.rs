@@ -76,17 +76,7 @@ pub struct Walled {
 /// Lives `life` on `seed`.
 pub fn live(life: &Life, seed: u64) -> Walled {
     let mut world = World::new(Stage::Walls, seed);
-    let settings = Settings {
-        look: FEATURES + TOUCH,
-        ring: SIDES,
-        motors: world.motors(),
-        clones: life.clones,
-        recruit: life.recruit,
-        persist: life.persist,
-        jitter: life.jitter,
-        merge: None,
-    };
-    let mut clones = Clones::new(settings, seed ^ 0x5eed);
+    let mut clones = learner(life, &world, seed);
     let mut sense = world.percept(true);
     clones.start(&sense);
 
@@ -135,6 +125,34 @@ pub fn live(life: &Life, seed: u64) -> Walled {
         false_touch: rate(&false_touch),
         bumps_per_1000: 1_000.0 * bumps.len() as f64 / life.walls.max(1) as f64,
     }
+}
+
+/// The clone learner at `life`'s settings for `world`, seeded from the
+/// life's `seed` (`docs/retention` § Clones reuses it).
+pub(crate) fn learner(life: &Life, world: &World, seed: u64) -> Clones {
+    let settings = Settings {
+        look: FEATURES + TOUCH,
+        ring: SIDES,
+        motors: world.motors(),
+        clones: life.clones,
+        recruit: life.recruit,
+        persist: life.persist,
+        jitter: life.jitter,
+        merge: None,
+    };
+    Clones::new(settings, seed ^ 0x5eed)
+}
+
+/// Learns online for `steps` steps from `sense`, as a phase of [`live`]
+/// does, keeping no score.
+pub(crate) fn learn(
+    clones: &mut Clones,
+    world: &mut World,
+    driver: &mut Driver,
+    steps: usize,
+    sense: &mut Vec<f64>,
+) {
+    run(clones, world, driver, steps, sense);
 }
 
 /// Lives `life` on every seed, in parallel, results in seed order.
@@ -266,6 +284,57 @@ pub fn walking_test(clones: &Clones, world: &World, seed: u64, steps: usize) -> 
     world.raise_walls();
     let mut driver = Driver::new(&world, seed);
     frozen(clones, &mut world, &mut driver, steps)
+}
+
+/// A walls-down walking test's two scores (`docs/retention` § Clones).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Walk {
+    /// Share right over firings that would not be bumps with walls up:
+    /// what the walls stage did not contradict.
+    pub kept: f64,
+    /// Share right over every non-stare firing.
+    pub all: f64,
+}
+
+/// A frozen copy's walking test with walls down, the walking world as the
+/// walking stage taught it: share of non-stare firings whose next look it
+/// predicted right, scored over all of them and over those that walls up
+/// would turn into bumps left out.
+pub fn walking_test_down(clones: &Clones, world: &World, seed: u64, steps: usize) -> Walk {
+    let mut world = world.clone();
+    let mut driver = Driver::new(&world, seed);
+    let mut clones = clones.clone();
+    clones.restart(&world.percept(true));
+    let (mut kept, mut all) = (Vec::new(), Vec::new());
+    for _ in 0..steps {
+        let (motor, stared) = driver.drive();
+        let one = clones.forecast(clones.belief(), motor);
+        let (look, _) = guess(&world, &clones.expected(&one));
+        let contradicted = bumps_if_walled(&world, motor);
+        world.fire(motor);
+        let next = world.percept(true);
+        if stared.is_some() {
+            let right = look == world.faced();
+            all.push(right);
+            if !contradicted {
+                kept.push(right);
+            }
+        }
+        clones.track(motor, &next);
+    }
+    Walk {
+        kept: rate(&kept).unwrap_or(0.0),
+        all: rate(&all).unwrap_or(0.0),
+    }
+}
+
+/// Whether firing `motor` in `world` would be a bump with walls up. Fires
+/// a copy, so `world` (and its noise stream) is untouched.
+fn bumps_if_walled(world: &World, motor: usize) -> bool {
+    let mut w = world.clone();
+    w.raise_walls();
+    w.fire(motor);
+    w.bumped()
 }
 
 /// Scores a frozen copy of `clones` (memory zeroed, no learning).
