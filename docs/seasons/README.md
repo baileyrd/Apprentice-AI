@@ -1,9 +1,8 @@
 # Seasons and moving food (card #1708)
 
-Status: design and marks pinned before any run (D13). Design rows
-D133–D144, open question Q33. Built, smoked and tuned on spent seeds only.
-Nano OK'd judging once on fresh 3901–4100 (D144, 2026-12-07); the run is
-on GitHub via the judge label (`.github/judge/run.sh`).
+Status: judged once on fresh 3901–4100 (D144, D149): (a) met, (b) unclear,
+(c) met. **No seasonal rule shown**; see § Verdict. Design rows D133–D149;
+Q33 closed (D149).
 The world is off in every default life (D1, D30). Picked in #1223 (D127,
 docs/next-world).
 
@@ -168,3 +167,45 @@ band's food sooner without expecting it. So if (b) is met on fresh seeds, it
 may be measuring eating skill rather than a seasonal rule; this caveat goes
 beside any verdict, not into the marks (D13, D142). Proposed judging block:
 3901–4100, reserved until Nano OKs it (D143).
+
+## Verdict (fresh 3901–4100, judged once)
+
+Judge run [47845399191](https://github.com/baileyrd/Apprentice-AI/actions/runs/47845399191)
+on head 19f41b6, season length 250, Nano's OK (D144). `judged/results.txt`
+is the printed report; `judged/seasons.csv` is one row per seed and arm.
+
+| arm | meals 1k | latency 1k | ready 1k | sleeps/1k | meals vs E |
+|---|---|---|---|---|---|
+| E | 56.6 | 31.2 | 0.37 | 7.66 | |
+| P | 57.5 | 27.5 | 0.39 | 7.68 | +2% [+0%, +3%] |
+| M | 57.3 | 31.0 | 0.32 | 7.54 | +1% [+0%, +2%] |
+| V | 54.5 | 32.2 | 0.34 | 7.85 | −3% [−5%, −2%] |
+| U | 45.2 | 36.8 | 0.34 | 8.28 | −20% [−21%, −18%] |
+| F | 42.5 | 33.7 | 0.34 | 8.60 | −24% [−25%, −23%] |
+| N | 42.4 | 35.1 | 0.31 | 8.65 | −24% [−26%, −23%] |
+
+Ready chance level 0.45.
+
+- **(a) transfer exists**: E vs N meals +32% [+30%, +34%], raw +14.20
+  [+13.45, +14.94]: **met**. Beside it, the #1219 bushes baseline (spent
+  1–200, docs/transfer): E − N +16.8 [+16.3, +17.4], E 66.3 vs N 49.5.
+- **(b) anticipation**: E vs N latency −14% [−21%, −6%], raw −3.94 [−6.47,
+  −1.41]: **unclear** (the interval crosses −10%).
+- **(c) rule not map**: M vs E meals +1% [+0%, +2%], raw +0.72 [+0.07,
+  +1.37]: **met**.
+
+**Reading (D137, D149).** A seasonal rule is read only from (b) met, so **today's
+apprentice shows no seasonal rule yet**. That is a result, not a cue to
+change the world or the marks. (a) and (c) say experience carries and the
+map does not carry it. The stores agree with the bushes baseline: the
+mushroom (U) carries 80% of the meal gap here (64% in bushes), and no arm
+stands ready for the next band above chance (0.31–0.39 vs 0.45). What
+carries is the view-level eating skill that already carries in bushes
+worlds. The latency caveat (D142) stands: the small latency gain is what a
+better eater gets without expecting the band. The viability line is
+reported too: newborn 8.65 sleeps/1k vs line 4.24 (2 × bushes newborn
+2.12): not viable (barren 3.01, context only). No default changes (D1).
+Seeds 3901–4100 are now spent; next fresh 4101+ (D149).
+
+Tuning preview at 250 (spent 101–110, not a verdict, D142): (a) +33% [+25%,
++41%], (b) −29% [−44%, −9%], (c) −0% [−6%, +5%]; see § Tuning.

@@ -6,7 +6,8 @@
 # Card #1708 seasons world: judged once on fresh seeds 3901-4100 (Nano's OK
 # 2026-12-07, D143), season length 250 (D142), marks pinned in
 # docs/seasons/README.md (D137). Smoke was spent 101-102; byte identity and
-# tuning were run 47825889725.
+# tuning were run 47825889725. Judged: run 47845399191 (D149). Seeds are
+# spent once (D13, D14): do not add the label again.
 set -euo pipefail
 cargo build --release --bin seasons
 mkdir -p runs
