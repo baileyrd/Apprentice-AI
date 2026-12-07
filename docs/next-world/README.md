@@ -55,7 +55,7 @@ starts in full 3D or starts tiny and grows as regions wake is Q26
 
 ## Pick
 
-**Seasons and moving food** (D125, [stated]). Nano picked it on the decision
+**Seasons and moving food** (D127, [stated]). Nano picked it on the decision
 card in the project thread, 2026-12-07T11:47:07Z, from the four options above
 (it was the recommended one). Next: a build card under #1139, with its own OK.
 Fire (#443) comes after it. Q8 is answered through this world; today's barren
