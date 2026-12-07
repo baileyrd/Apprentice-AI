@@ -1,0 +1,15 @@
+seasons: 200 seeds (3901..4100), season length 250, unseen world 6000 steps
+arm  meals 1k  latency 1k  ready 1k  sleeps/1k  meals vs E
+E        56.6        31.2      0.37       7.66  
+P        57.5        27.5      0.39       7.68  +2% [+0%, +3%], raw +0.92 [+0.26, +1.57]
+M        57.3        31.0      0.32       7.54  +1% [+0%, +2%], raw +0.72 [+0.07, +1.37]
+V        54.5        32.2      0.34       7.85  -3% [-5%, -2%], raw -2.10 [-2.78, -1.41]
+U        45.2        36.8      0.34       8.28  -20% [-21%, -18%], raw -11.37 [-12.05, -10.68]
+F        42.5        33.7      0.34       8.60  -24% [-25%, -23%], raw -14.05 [-14.78, -13.32]
+N        42.4        35.1      0.31       8.65  -24% [-26%, -23%], raw -14.20 [-14.94, -13.45]
+ready chance level 0.45; newborn meals mean 42.4
+marks (verdict):
+  (a) E vs N meals 1k ≥ +10%: +32% [+30%, +34%], raw +14.20 [+13.45, +14.94]: Met
+  (b) E vs N latency 1k ≤ −10%: -14% [-21%, -6%], raw -3.94 [-6.47, -1.41]: Unclear
+  (c) M vs E meals 1k within ±10%: +1% [+0%, +2%], raw +0.72 [+0.07, +1.37]: Met
+viability (D140): newborn sleeps/1k 8.65 vs 2x bushes newborn 2.12: not viable (barren newborn 3.01, context only)

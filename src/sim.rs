@@ -4,6 +4,7 @@
 //! No I/O, no clocks.
 
 use std::fmt;
+use std::num::{NonZeroU32, NonZeroU64};
 
 use serde::{Deserialize, Serialize};
 
@@ -49,6 +50,37 @@ pub enum Regrowth {
     InPlace { delay: u64 },
 }
 
+/// Seasons (docs/seasons, card #1708): the grid's rows are cut into `bands`
+/// equal horizontal bands, and food grows only in the season's band. Every
+/// `length` steps the season turns: the band moves one south, wrapping from
+/// the bottom to the top; the old band's food withers and the new band gets
+/// fresh bushes on random squares. The rule is the same in every world; the
+/// apprentice is never told the season (D16).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Seasons {
+    pub bands: NonZeroU32,
+    pub length: NonZeroU64,
+}
+
+impl Seasons {
+    /// The band in season at step `t`.
+    pub fn band(self, t: u64) -> u32 {
+        ((t / self.length) % u64::from(self.bands.get())) as u32
+    }
+
+    /// Whether the season turns as step `t` begins (never at 0).
+    pub fn turns_at(self, t: u64) -> bool {
+        t > 0 && t.is_multiple_of(self.length.get())
+    }
+
+    /// The rows of `band` in a grid `height` rows tall: `[from, to)`.
+    pub fn rows(self, band: u32, height: i32) -> (i32, i32) {
+        let n = i64::from(self.bands.get());
+        let cut = |b: i64| (b * i64::from(height) / n) as i32;
+        (cut(i64::from(band)), cut(i64::from(band) + 1))
+    }
+}
+
 /// Full world configuration.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Config {
@@ -56,6 +88,9 @@ pub struct Config {
     pub physiology: Physiology,
     #[serde(default)]
     pub regrowth: Regrowth,
+    /// `None` is every world before seasons, byte for byte (D30).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seasons: Option<Seasons>,
 }
 
 /// What an action did.
@@ -86,12 +121,15 @@ pub struct Outcome {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SimError {
     NoRoomForAgent,
+    /// More season bands than the grid has rows: some band would be empty.
+    BandsOverRows,
 }
 
 impl fmt::Display for SimError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             SimError::NoRoomForAgent => write!(f, "no empty square to start the agent on"),
+            SimError::BandsOverRows => write!(f, "more season bands than grid rows"),
         }
     }
 }
@@ -115,9 +153,21 @@ pub struct Sim {
 
 impl Sim {
     /// Generates a world from `seed` and places the agent on an empty square.
+    /// In a seasons world the generated food is moved into the first band
+    /// before the agent is placed.
     pub fn new(config: Config, seed: u64) -> Result<Self, SimError> {
         let mut rng = Rng::new(seed);
-        let grid = Grid::generate(&config.layout, &mut rng);
+        let mut grid = Grid::generate(&config.layout, &mut rng);
+        if let Some(seasons) = config.seasons {
+            if i64::from(seasons.bands.get()) > i64::from(grid.height()) {
+                return Err(SimError::BandsOverRows);
+            }
+            for p in grid.positions_of(Cell::Food) {
+                grid.set(p, Cell::Empty);
+            }
+            let rows = seasons.rows(0, grid.height());
+            sow(&mut grid, rows, config.layout.food_count, None, &mut rng);
+        }
         Self::with_grid(config, grid, rng)
     }
 
@@ -204,6 +254,7 @@ impl Sim {
             self.pos = self.start;
             self.energy = phys.start_energy;
         }
+        self.turn_season();
         self.regrow();
         Outcome {
             event,
@@ -291,6 +342,29 @@ impl Sim {
         (Event::Ate, 0, self.config.physiology.food_value)
     }
 
+    /// The band in season now, in a seasons world.
+    pub fn band(&self) -> Option<u32> {
+        self.config.seasons.map(|s| s.band(self.t))
+    }
+
+    /// At a season's turn, the food withers (grown and regrowing) and the
+    /// new band is sown afresh, never under the agent.
+    fn turn_season(&mut self) {
+        let Some(seasons) = self.config.seasons else {
+            return;
+        };
+        if !seasons.turns_at(self.t) {
+            return;
+        }
+        for p in self.grid.positions_of(Cell::Food) {
+            self.grid.set(p, Cell::Empty);
+        }
+        self.regrowing.clear();
+        let rows = seasons.rows(seasons.band(self.t), self.grid.height());
+        let count = self.config.layout.food_count;
+        sow(&mut self.grid, rows, count, Some(self.pos), &mut self.rng);
+    }
+
     /// Grows back due food on empty squares the agent is not standing on.
     fn regrow(&mut self) {
         let (t, pos, grid) = (self.t, self.pos, &mut self.grid);
@@ -324,6 +398,31 @@ impl Sim {
             }
         }
     }
+}
+
+/// Puts up to `count` food on random empty squares in rows `[from, to)`,
+/// never on `spare`. Returns how many were sown.
+fn sow(
+    grid: &mut Grid,
+    (from, to): (i32, i32),
+    count: usize,
+    spare: Option<Pos>,
+    rng: &mut Rng,
+) -> usize {
+    let mut sown = 0;
+    for _ in 0..count {
+        let room: Vec<Pos> = grid
+            .positions_of(Cell::Empty)
+            .into_iter()
+            .filter(|p| (from..to).contains(&p.y) && Some(*p) != spare)
+            .collect();
+        let Some(p) = rng.pick(&room) else {
+            break;
+        };
+        grid.set(p, Cell::Food);
+        sown += 1;
+    }
+    sown
 }
 
 #[cfg(test)]
@@ -479,6 +578,100 @@ mod tests {
         let after = sim.grid().positions_of(Cell::Food);
         assert_eq!(after.len(), before.len());
         assert!(after.iter().all(|p| !before.contains(p) && *p != sim.pos()));
+    }
+
+    fn seasons(bands: u32, length: u64) -> Option<Seasons> {
+        Some(Seasons {
+            bands: NonZeroU32::new(bands).expect("bands"),
+            length: NonZeroU64::new(length).expect("length"),
+        })
+    }
+
+    fn seasonal(bands: u32, length: u64) -> Config {
+        Config {
+            regrowth: Regrowth::InPlace { delay: 30 },
+            seasons: seasons(bands, length),
+            ..Config::default()
+        }
+    }
+
+    fn food_rows(sim: &Sim) -> Vec<i32> {
+        sim.grid()
+            .positions_of(Cell::Food)
+            .iter()
+            .map(|p| p.y)
+            .collect()
+    }
+
+    #[test]
+    fn bands_cut_the_rows_evenly_and_move_south_wrapping() {
+        let s = seasons(3, 10).expect("seasons");
+        assert_eq!(
+            [s.rows(0, 12), s.rows(1, 12), s.rows(2, 12)],
+            [(0, 4), (4, 8), (8, 12)]
+        );
+        assert_eq!(
+            [s.band(0), s.band(9), s.band(10), s.band(25), s.band(30)],
+            [0, 0, 1, 2, 0]
+        );
+        assert!(!s.turns_at(0) && s.turns_at(10) && !s.turns_at(11));
+    }
+
+    #[test]
+    fn a_seasons_world_starts_with_all_its_food_in_the_first_band() {
+        for seed in 0..20 {
+            let sim = Sim::new(seasonal(3, 10), seed).expect("room");
+            let rows = food_rows(&sim);
+            assert_eq!(rows.len(), 5, "seed {seed}");
+            assert!(rows.iter().all(|&y| y < 4), "seed {seed}: {rows:?}");
+            assert_eq!(sim.band(), Some(0));
+        }
+    }
+
+    #[test]
+    fn at_each_turn_the_old_food_withers_and_the_next_band_is_sown_fresh() {
+        let mut sim = Sim::new(seasonal(3, 10), 7).expect("room");
+        sim.pos = sim.grid().positions_of(Cell::Food)[0];
+        sim.step(Action::Eat); // one bush regrowing in band 0
+        for band in [1, 2, 0] {
+            let before = sim.grid().positions_of(Cell::Food);
+            while sim.band() != Some(band) {
+                sim.step(Action::Rest);
+            }
+            let rows = food_rows(&sim);
+            let (from, to) = seasons(3, 10).expect("seasons").rows(band, 12);
+            assert_eq!(rows.len(), 5, "band {band}");
+            assert!(
+                rows.iter().all(|y| (from..to).contains(y)),
+                "band {band}: {rows:?}"
+            );
+            assert!(sim.regrowing.is_empty());
+            assert_ne!(before, sim.grid().positions_of(Cell::Food));
+        }
+    }
+
+    #[test]
+    fn a_turn_never_sows_under_the_agent() {
+        for seed in 0..30 {
+            let mut sim = Sim::new(seasonal(12, 1), seed).expect("room");
+            for _ in 0..24 {
+                sim.step(Action::Rest);
+                assert_ne!(sim.grid().get(sim.pos()), Cell::Food, "seed {seed}");
+            }
+        }
+    }
+
+    #[test]
+    fn more_bands_than_rows_is_refused() {
+        assert_eq!(Sim::new(seasonal(13, 10), 0), Err(SimError::BandsOverRows));
+    }
+
+    #[test]
+    fn a_world_without_seasons_prints_no_seasons_field() {
+        let json = serde_json::to_string(&Config::default()).expect("json");
+        assert!(!json.contains("seasons"), "{json}");
+        let back: Config = serde_json::from_str(&json).expect("parse");
+        assert_eq!(back, Config::default());
     }
 
     #[test]
