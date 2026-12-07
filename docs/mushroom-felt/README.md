@@ -7,6 +7,10 @@ it starves the apprentice (spent 101–110: meals 1,489.7 → 789.5, sleeps
 25.7 → 390.7). Design D87 (step 1) and D88 (step 2). Mushroom stays off by
 default; nothing here flips a default (D1).
 
+**Status (2026-12-07):** on by default since D94 (Nano's OK) in its own
+PR, built as D95: `Graft::FELT` is the default, and these bins' P arm
+names the mushroom off.
+
 ## The candidate (one, D13)
 
 On a tried `Eat` the mushroom learns from **felt / `Drives::scale`**: the

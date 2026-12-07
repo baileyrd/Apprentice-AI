@@ -173,7 +173,13 @@ fn always_awake_stages_change_nothing() {
     assert_ne!(raised_mind(born()), plain_r);
 }
 
-/// Mushroom route (docs/routing § Mushroom route, D86, mark 3).
+/// Mushroom route (docs/routing § Mushroom route, D86, mark 3). Since D94
+/// the default apprentice carries a felt-taught mushroom, so "plain" names
+/// one without.
+fn plain() -> Learner {
+    learner(None).without_mushroom()
+}
+
 fn shroomed(table: Option<Table>, weight: f64) -> Learner {
     learner(table).mushroom(Wiring {
         weight,
@@ -181,36 +187,32 @@ fn shroomed(table: Option<Table>, weight: f64) -> Learner {
     })
 }
 
-fn every_route() -> Table {
+/// Today's table without the three mushroom routes: today's before D95.
+fn unshroomed() -> Table {
     Table::today()
-        .with(Route::ViewToMushroom)
-        .with(Route::RewardToMushroom)
-        .with(Route::Approach)
+        .without(Route::ViewToMushroom)
+        .without(Route::RewardToMushroom)
+        .without(Route::Approach)
 }
 
 #[test]
-fn a_mushroom_behind_todays_table_changes_nothing() {
-    assert_eq!(
-        mentored_mind(shroomed(Some(Table::today()), 1.0)),
-        mentored(None)
-    );
-    assert_eq!(
-        raised_mind(shroomed(Some(Table::today()), 1.0)),
-        raised(None)
-    );
+fn a_mushroom_behind_a_table_without_its_routes_changes_nothing() {
+    let cut = Some(unshroomed());
+    assert_eq!(mentored_mind(shroomed(cut, 1.0)), mentored_mind(plain()));
+    assert_eq!(raised_mind(shroomed(cut, 1.0)), raised_mind(plain()));
 }
 
 #[test]
 fn a_carried_mushroom_changes_the_life() {
-    let plain = mentored(None);
+    let plain = mentored_mind(plain());
     assert_ne!(mentored_mind(shroomed(None, 1.0)), plain);
-    assert_ne!(mentored_mind(shroomed(Some(every_route()), 1.0)), plain);
+    assert_ne!(mentored_mind(shroomed(Some(Table::today()), 1.0)), plain);
 }
 
 #[test]
 fn a_mushroom_of_weight_zero_acts_as_none() {
-    assert_eq!(mentored_mind(shroomed(None, 0.0)), mentored(None));
-    assert_eq!(raised_mind(shroomed(None, 0.0)), raised(None));
+    assert_eq!(mentored_mind(shroomed(None, 0.0)), mentored_mind(plain()));
+    assert_eq!(raised_mind(shroomed(None, 0.0)), raised_mind(plain()));
 }
 
 /// Teaching from felt (docs/mushroom-felt, D87, step 1 mark 4).
@@ -222,14 +224,26 @@ fn felt(table: Option<Table>) -> Learner {
 }
 
 #[test]
-fn a_felt_mushroom_behind_todays_table_changes_nothing() {
-    assert_eq!(mentored_mind(felt(Some(Table::today()))), mentored(None));
-    assert_eq!(raised_mind(felt(Some(Table::today()))), raised(None));
+fn a_felt_mushroom_behind_a_table_without_its_routes_changes_nothing() {
+    let cut = Some(unshroomed());
+    assert_eq!(mentored_mind(felt(cut)), mentored_mind(plain()));
+    assert_eq!(raised_mind(felt(cut)), raised_mind(plain()));
 }
 
 #[test]
 fn a_carried_felt_mushroom_changes_the_life() {
-    let plain = mentored(None);
+    let plain = mentored_mind(plain());
     assert_ne!(mentored_mind(felt(None)), plain);
-    assert_ne!(mentored_mind(felt(Some(every_route()))), plain);
+    assert_ne!(mentored_mind(felt(Some(Table::today()))), plain);
+}
+
+/// D94, D95: the default apprentice is the felt-taught arm, and lives
+/// behind today's table as with no table.
+#[test]
+fn the_default_carries_the_felt_mushroom_behind_todays_table() {
+    let default = mentored(None);
+    assert_eq!(mentored_mind(felt(None)), default);
+    assert_eq!(mentored(Some(Table::today())), default);
+    assert_eq!(raised(Some(Table::today())), raised(None));
+    assert_eq!(raised_mind(felt(None)), raised(None));
 }

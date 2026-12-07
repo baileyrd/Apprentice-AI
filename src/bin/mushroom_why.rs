@@ -125,15 +125,15 @@ struct Life {
 
 fn mind(seed: u64, arm: Arm, weight: f64) -> Learner {
     let model = Memory::new(Rates::default(), Recall::default());
-    let a: Learner = Apprentice::with_model(Drives::default(), model, seed);
+    // Every arm starts with no mushroom, not the default's felt one (D95).
+    let a: Learner = Apprentice::with_model(Drives::default(), model, seed).without_mushroom();
     match arm {
         Arm::Off => a,
         Arm::On => a.mushroom(Wiring::new(seed)),
-        Arm::Deaf => a.mushroom(Wiring::new(seed)).routed(
-            Table::today()
-                .with(Route::ViewToMushroom)
-                .with(Route::Approach),
-        ),
+        // Route 23 cut: today's table lists it since D95.
+        Arm::Deaf => a
+            .mushroom(Wiring::new(seed))
+            .routed(Table::today().without(Route::RewardToMushroom)),
         Arm::Felt => a.mushroom(Wiring {
             weight,
             teach: Teach::Felt,

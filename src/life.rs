@@ -391,7 +391,8 @@ pub type Measure = (&'static str, fn(&Life) -> f64);
 pub struct Setting {
     pub recall: Recall,
     pub drives: Drives,
-    /// A mushroom region (docs/mushroom-felt, D88); `None` is today's path.
+    /// A mushroom region (docs/mushroom-felt, D88); [`Graft::FELT`] by
+    /// default (D94), `None` for none.
     pub mushroom: Option<Graft>,
 }
 
@@ -402,7 +403,7 @@ impl Setting {
         let mind = Apprentice::with_model(self.drives, memory, seed);
         match self.mushroom {
             Some(g) => mind.mushroom(g.wiring(seed)),
-            None => mind,
+            None => mind.without_mushroom(),
         }
     }
 }
@@ -412,7 +413,7 @@ impl From<Recall> for Setting {
         Self {
             recall,
             drives: Drives::default(),
-            mushroom: None,
+            mushroom: Some(Graft::FELT),
         }
     }
 }
@@ -545,6 +546,24 @@ mod tests {
     use super::*;
     use crate::body::{Action, Observation, Said};
     use crate::episode::Phase;
+
+    #[test]
+    fn the_default_mind_is_the_judged_mushroom_arm() {
+        let judged = Setting {
+            mushroom: Some(Graft::FELT),
+            ..Setting::from(Recall::default())
+        };
+        let default = Setting::from(Recall::default());
+        assert_eq!(default, judged);
+        let (a, b) = (default.mind(7), judged.mind(7));
+        assert!(a.wired().is_some());
+        assert_eq!(a.wired(), b.wired());
+        let plain = Setting {
+            mushroom: None,
+            ..default
+        };
+        assert!(plain.mind(7).wired().is_none());
+    }
 
     #[derive(Debug)]
     struct Broke;

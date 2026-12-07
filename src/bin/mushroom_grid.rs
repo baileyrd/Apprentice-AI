@@ -55,7 +55,9 @@ struct Tally {
 
 fn live(seed: u64, steps: usize, on: bool) -> Result<Tally, String> {
     let model = Memory::new(Rates::default(), Recall::default());
-    let mut mind: Learner = Apprentice::with_model(Drives::default(), model, seed);
+    // Off means no mushroom, not the default's felt one (D95).
+    let mut mind: Learner =
+        Apprentice::with_model(Drives::default(), model, seed).without_mushroom();
     if on {
         mind = mind.mushroom(Wiring::new(seed));
     }

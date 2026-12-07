@@ -57,7 +57,7 @@ Two facts the table makes visible:
 - `src/routing.rs`: `Region` (the brain names above), `Route` (one variant
   per row above; `Route::ends` gives its two regions) and `Table` (two bit
   sets: routes listed, regions awake). A route carries when it is listed
-  and both its ends are awake. `Table::today()` lists all 21 (19 at first), all awake;
+  and both its ends are awake. `Table::today()` lists all 24 (19 at first, 21 after D83, 24 after D95), all awake;
   `without(route)` and `asleep(region)` build the rest.
 - `Apprentice::routed(table)` puts an apprentice behind a table. Without
   one (the default) every route carries, so today's code path is untouched.
@@ -227,10 +227,11 @@ cannot.
 | 23 RewardToMushroom | Neuromod | Mushroom | reward (forecast error; felt with `Teach::Felt`, D87) | weights unchanged |
 | 24 Approach | Mushroom | Motor | approach drive for eating here | drive not added; it still learns |
 
-`Route::ALL` is 24; `Route::TODAY` and `Table::today()` stay the 21 routes
-of today's brain, so 22–24 carry only with no table or a table that lists
-them. Turning the mushroom on by default, or adding 22–24 to `today()`, is
-a D1 change in its own PR with Nano's OK.
+`Route::ALL` is 24. Since D94 and D95 the felt-taught mushroom
+(`Graft::FELT`) is on by default and `Route::TODAY` and `Table::today()`
+list all 24, so a default apprentice behind today's table still lives as
+one with no table. A plain arm names the mushroom off
+(`Apprentice::without_mushroom`, or `Setting { mushroom: None, .. }`).
 
 ### Marks (pinned before any run)
 

@@ -6,6 +6,10 @@ judgment read one life (sleeps, meals); Nano's concern (D89) is that a
 learner with weights that only fall might trade a short-term gain for a
 long-term cost. Design D92; Nano chose this check before any default flip
 (D91). The mushroom stays off by default; nothing here flips a default (D1).
+
+**Status (2026-12-07):** on by default since D94 (Nano's OK) in its own
+PR, built as D95: `Graft::FELT` is the default, and these bins' P arm
+names the mushroom off.
 A miss reads as "not yet", never as grounds to drop the brain.
 
 ## Harness
