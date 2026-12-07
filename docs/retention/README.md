@@ -190,3 +190,49 @@ both frozen at the later stage's start. Ruled local (QA.md § Learners).
 201–210, docs/stiffness's pick rule, one λ judged.
 
 Run: `cargo run --release --bin retention -- --clones --from F --seeds N`.
+
+### Preview (spent 201–210), not a verdict
+
+Run at this harness's commit, nothing tuned; smoke on 101–102 agrees. Means
+over 10 seeds with 90% intervals; a preview, not a judging run (D122).
+
+| Mark | Control | Life | Drop | Rule | Touched (life / control) |
+|---|---|---|---|---|---|
+| M1 turning after walking | 1.000 | 1.000 | +0.000 [+0.000, +0.000] | held | ×0.55 [×0.53, ×0.57] untouched |
+| M2 walking after walls, kept | 0.985 | 0.975 | +0.011 [+0.007, +0.014] | held | ×3.05 [×2.94, ×3.16] touched |
+| M3 turning after walls | 1.000 | 1.000 | +0.000 [+0.000, +0.000] | held | ×0.84 [×0.81, ×0.86] untouched |
+
+Pinned readings on this preview: M1 and M3 no evidence, M2 no forgetting.
+No forgetting is seen anywhere, so the stiffness arm is not built (D123).
+
+- Turning test 1.000 on all 10 seeds after A, after B and after C.
+- M2 all steps: +0.011 [+0.007, +0.015], held, so Q28 does not change the
+  preview.
+- Plain drops: walking after B − after C (kept) +0.005 [+0.002, +0.008];
+  the walls-up walking test (docs/walls's) +0.061 [+0.048, +0.074], as in
+  docs/walls's tuning; that test scores the walls world, place lost around
+  bumps included.
+- Views known after A / B / C: 4 / 12–14 / 17–20.
+
+### Reported after the preview (D124)
+
+Added after the preview, reported only, never changes a reading: count mass
+each later stage added on the touched rows (same rows, columns, motors;
+the persist prior excluded, jitter ≤ 0.001 per entry left in), life vs
+control from the same fork, and as a share of what those rows held at the
+fork.
+
+| Mark | Added, life | Added, control | Held at fork | Share, life | Share, control |
+|---|---|---|---|---|---|
+| M1 | 52,329 | 400,000 | 20,005 | ×2.62 [2.59, 2.64] | ×20.0 |
+| M2 | 353,356 | 399,999 | 420,081 | ×0.84 | ×0.95 |
+| M3 | 124,374 | 800,000 | 20,005 | ×6.22 [6.20, 6.24] | ×40.0 |
+
+Reading, unchecked beyond this: walking put 2.6 times A's turning counts on
+the centre's turning rows (walls 6.2 times), so M1 and M3 are not
+"barely trained". They moved less than the controls because the controls
+added 8 to 15 times more counts there. The clone learner shares no weights
+between views, so a later stage changes the centre's turning rows only when
+it turns in the centre, and then in agreement with A. The e-prop mark T
+assumed shared weights; here "untouched" looks like the mechanism of not
+forgetting rather than a sign of too little training.
