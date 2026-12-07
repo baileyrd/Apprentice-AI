@@ -135,6 +135,7 @@ baseline, through a new D# row, before any judging card pins its marks.
 
 ```sh
 cargo run --release --bin carry -- --seeds 1-200 --out runs/carry
+cargo run --release --bin carry -- --report runs/carry/carry.csv   # report only
 ```
 
 On 4 cores this takes about 1.5 hours, so the baseline runs on GitHub from
@@ -159,11 +160,12 @@ and decline.csv) and `transfer` (stdout and CSV) match main 77cc882.
 `results.txt` is the printed report, and `carry.csv` and `carry_raised.csv`
 are the per-seed data. Reporting only, no verdict.
 
-That run's report has no comparison for whole-world `sleeps`; the measure
-was added to the bin afterwards (Codex review). The numbers below for it are
-worked out from the run's `carry.csv` using the `judge` formulas: paired
-geometric-mean change, mean of raw differences, 90% normal interval. No
-life was re-run.
+That run's report (`results.txt`) has no comparison for whole-world
+`sleeps`; the measure was added to the bin afterwards (Codex review).
+`results_derived.txt` is the full report including it, **derived** from the
+run's committed `carry.csv` by `carry --report docs/transfer/carry.csv`
+(same code and `judge` formulas, no life re-run). Apart from its first line
+and the added `sleeps` block, it is byte-identical to `results.txt`.
 
 Upbringing, mean per world (bush worlds 1–4):
 
@@ -181,7 +183,7 @@ Upbringing, mean per world (bush worlds 1–4):
 | Meals, first 1k (main) | 66.3 | 66.5 | 68.0 | 64.9 | 55.5 | 49.0 | 49.5 |
 | Settle step | 457 | 484 | 328 | 583 | 546 | 820 | 832 |
 | Sleeps, first 1k | 4.34 | 4.26 | 3.42 | 5.22 | 5.55 | 9.12 | 8.96 |
-| Sleeps, whole world | 8.36 | 8.12 | 7.07 | 9.03 | 9.67 | 13.61 | 13.32 |
+| Sleeps, whole world (derived) | 8.36 | 8.12 | 7.07 | 9.03 | 9.66 | 13.61 | 13.31 |
 | Meals, whole world | 440.1 | 441.1 | 442.5 | 439.8 | 425.1 | 419.2 | 419.7 |
 | First-sight surprise | 0.67 | 0.66 | 0.69 | 0.67 | 0.67 | 0.65 | 0.65 |
 | Sleeps per 1k, final | 0.83 | 0.74 | 0.75 | 0.76 | 0.77 | 0.75 | 0.73 |
@@ -197,10 +199,10 @@ Raw X − E with its 90% interval is in brackets.
 | Meals, first 1k | −1% (+0.23 [−0.25, +0.71]) | −10% (+1.72 [+1.28, +2.16]) | 9% (−1.44 [−1.86, −1.01]) | **64%** (−10.78 [−11.23, −10.33]) |
 | Settle step | 7% (+27 [−73, +127]) | −34% (−129 [−242, −16]) | **34%** (+126 [+8, +244]) | 24% (+90 [−24, +203]) |
 | Sleeps, first 1k | −2% (−0.08 [−0.32, +0.16]) | −20% (−0.93 [−1.16, −0.70]) | 19% (+0.88 [+0.66, +1.09]) | **26%** (+1.21 [+1.00, +1.41]) |
-| Sleeps, whole world | −5% (−0.24 [−0.61, +0.13]) | −26% (−1.30 [−1.64, −0.95]) | 13% (+0.67 [+0.30, +1.03]) | **26%** (+1.31 [+0.93, +1.68]) |
+| Sleeps, whole world (derived) | −5% (−0.24 [−0.61, +0.13]) | −26% (−1.29 [−1.64, −0.95]) | 13% (+0.67 [+0.30, +1.03]) | **26%** (+1.31 [+0.93, +1.68]) |
 | Meals, whole world | −4% (+0.92 [−0.13, +1.96]) | −11% (+2.31 [+1.48, +3.15]) | 2% (−0.33 [−1.34, +0.69]) | **73%** (−15.04 [−15.89, −14.18]) |
 
-F loses 97–103% on every measure where transfer shows.
+F loses 97–106% on every measure where transfer shows (106% on whole-world sleeps).
 
 ### Read by the rules fixed above (descriptive, not marks)
 

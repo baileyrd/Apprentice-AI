@@ -13,14 +13,15 @@ use apprentice::life::Setting;
 use apprentice::memory::Recall;
 
 const USAGE: &str = "\
-usage: carry [--seeds LIST] [--out DIR]
+usage: carry [--seeds LIST] [--out DIR] [--report FILE]
 
 Seeds as ranges, e.g. 1-200 (default 101-102, smoke). Lives the baseline
 plan (four bush worlds of 1,000 steps, then an unseen bush world of 6,000)
 seven ways: E experienced, P patterns wiped, M maps wiped, V own values
 wiped, U mushroom wiped, F all four wiped, N newborn. Prints each measure
 per arm against N and against E; writes DIR/carry.csv and
-DIR/carry_raised.csv (default DIR: runs/carry).";
+DIR/carry_raised.csv (default DIR: runs/carry). --report FILE prints the
+report from a carry.csv already written, living no lives.";
 
 type Error = Box<dyn std::error::Error>;
 
@@ -28,24 +29,28 @@ type Error = Box<dyn std::error::Error>;
 struct Args {
     seeds: Vec<u64>,
     out: PathBuf,
+    /// Report from a `carry.csv` already written, living no lives.
+    report: Option<PathBuf>,
 }
 
 fn parse(args: &[String]) -> Result<Args, String> {
     let mut seeds = seed_list("101-102")?;
     let mut out = PathBuf::from("runs/carry");
+    let mut report = None;
     let mut it = args.iter();
     while let Some(flag) = it.next() {
         let value = it.next().ok_or(format!("{flag} needs a value"))?;
         match flag.as_str() {
             "--seeds" => seeds = seed_list(value)?,
             "--out" => out = PathBuf::from(value),
+            "--report" => report = Some(PathBuf::from(value)),
             _ => return Err(format!("unknown flag: {flag}")),
         }
     }
     if seeds.len() < 2 {
         return Err("--seeds needs at least 2 seeds for intervals".into());
     }
-    Ok(Args { seeds, out })
+    Ok(Args { seeds, out, report })
 }
 
 /// Which way a measure is better.
@@ -112,11 +117,11 @@ fn mean(xs: &[f64]) -> f64 {
     xs.iter().sum::<f64>() / xs.len() as f64
 }
 
+const CSV_HEADER: &str = "seed,arm,meals_first_1k,settle_step,settled,surprise_first_sight,\
+first_sights,sleeps_first_1k,sleeps_final_per_1k,sleeps,meals";
+
 fn csv(rows: &[Row]) -> String {
-    let mut out = String::from(
-        "seed,arm,meals_first_1k,settle_step,settled,surprise_first_sight,first_sights,\
-         sleeps_first_1k,sleeps_final_per_1k,sleeps,meals\n",
-    );
+    let mut out = format!("{CSV_HEADER}\n");
     for r in rows {
         for (arm, u) in ARMS.iter().zip(&r.arms) {
             out.push_str(&format!(
@@ -218,7 +223,100 @@ fn report(rows: &[Row], m: &Measure) -> Result<(), Error> {
     Ok(())
 }
 
+/// Rows from a `carry.csv`: one row per seed per arm, arms in [`ARMS`]
+/// order. Upbringing worlds are not in it, so `raised` is empty.
+fn from_csv(text: &str) -> Result<Vec<Row>, String> {
+    let mut lines = text.lines();
+    let header = lines.next().ok_or("empty carry.csv")?;
+    if header != CSV_HEADER {
+        return Err(format!("unexpected carry.csv header: {header}"));
+    }
+    let lines: Vec<&str> = lines.filter(|l| !l.is_empty()).collect();
+    if !lines.len().is_multiple_of(ARMS.len()) {
+        return Err(format!(
+            "{} rows is not whole seeds of {} arms",
+            lines.len(),
+            ARMS.len()
+        ));
+    }
+    lines
+        .chunks(ARMS.len())
+        .map(|seed_rows| {
+            let mut seed = None;
+            let mut arms = Vec::with_capacity(ARMS.len());
+            for (line, arm) in seed_rows.iter().zip(ARMS) {
+                let (s, u) = unseen_from(line, arm)?;
+                if seed.is_some_and(|first| first != s) {
+                    return Err(format!("seed {s} breaks the arms of seed {seed:?}"));
+                }
+                seed = Some(s);
+                arms.push(u);
+            }
+            Ok(Row {
+                seed: seed.unwrap_or_default(),
+                raised: Vec::new(),
+                arms,
+            })
+        })
+        .collect()
+}
+
+/// One CSV line: its seed and what the unseen world showed, checked to be
+/// arm `arm`.
+fn unseen_from(line: &str, arm: Arm) -> Result<(u64, Unseen), String> {
+    let f: Vec<&str> = line.split(',').collect();
+    if f.len() != 11 || f[1] != arm.name() {
+        return Err(format!("expected 11 fields for arm {}: {line}", arm.name()));
+    }
+    let bad = |i: usize| format!("bad field {i} in: {line}");
+    let int = |i: usize| f[i].parse::<u32>().map_err(|_| bad(i));
+    let real = |i: usize| f[i].parse::<f64>().map_err(|_| bad(i));
+    let seed = f[0].parse::<u64>().map_err(|_| bad(0))?;
+    Ok((
+        seed,
+        Unseen {
+            meals_first_1k: int(2)?,
+            settle_step: f[3].parse().map_err(|_| bad(3))?,
+            settled: int(4)? == 1,
+            surprise_first_sight: real(5)?,
+            first_sights: int(6)?,
+            sleeps_first_1k: int(7)?,
+            sleeps_final_per_1k: real(8)?,
+            sleeps: int(9)?,
+            meals: int(10)?,
+        },
+    ))
+}
+
+fn print_report(rows: &[Row]) -> Result<(), Error> {
+    for m in &MEASURES {
+        report(rows, m)?;
+    }
+    for arm in ARMS {
+        let settled = rows.iter().filter(|r| r.arms[at(arm)].settled).count();
+        let sights = mean(&column(rows, arm, |u| f64::from(u.first_sights)));
+        println!(
+            "{}: settled {settled}/{}, first sights {sights:.1}",
+            arm.name(),
+            rows.len()
+        );
+    }
+    Ok(())
+}
+
 fn execute(args: &Args) -> Result<(), Error> {
+    if let Some(path) = &args.report {
+        let rows = from_csv(&fs::read_to_string(path)?)?;
+        if rows.len() < 2 {
+            return Err("the report needs at least 2 seeds".into());
+        }
+        println!(
+            "carry: {} seeds from {} (reported from the file, no lives lived)",
+            rows.len(),
+            path.display()
+        );
+        return print_report(&rows);
+    }
     let plan = Plan::baseline();
     let rows = rows(&plan, Setting::from(Recall::default()), &args.seeds)?;
     let first = args.seeds.first().copied().unwrap_or(0);
@@ -228,18 +326,7 @@ fn execute(args: &Args) -> Result<(), Error> {
         args.seeds.len(),
         plan.unseen_steps()
     );
-    for m in &MEASURES {
-        report(&rows, m)?;
-    }
-    for arm in ARMS {
-        let settled = rows.iter().filter(|r| r.arms[at(arm)].settled).count();
-        let sights = mean(&column(&rows, arm, |u| f64::from(u.first_sights)));
-        println!(
-            "{}: settled {settled}/{}, first sights {sights:.1}",
-            arm.name(),
-            rows.len()
-        );
-    }
+    print_report(&rows)?;
     fs::create_dir_all(&args.out)?;
     fs::write(args.out.join("carry.csv"), csv(&rows))?;
     fs::write(args.out.join("carry_raised.csv"), raised_csv(&rows))?;
@@ -276,6 +363,40 @@ mod tests {
     fn seeds_parse_as_ranges() {
         let a = parse(&["--seeds".into(), "1-3,7".into()]).unwrap();
         assert_eq!(a.seeds, vec![1, 2, 3, 7]);
+    }
+
+    #[test]
+    fn csv_round_trips() {
+        let u = |k: u32| Unseen {
+            meals_first_1k: k,
+            settle_step: 100 * k as usize,
+            settled: k.is_multiple_of(2),
+            surprise_first_sight: 0.1 + f64::from(k) / 7.0,
+            first_sights: 190 + k,
+            sleeps_first_1k: k + 1,
+            sleeps_final_per_1k: f64::from(k) / 3.0,
+            sleeps: 2 * k,
+            meals: 40 + k,
+        };
+        let rows: Vec<Row> = (1..=2)
+            .map(|seed| Row {
+                seed,
+                raised: Vec::new(),
+                arms: (0..ARMS.len() as u32).map(|k| u(k + seed as u32)).collect(),
+            })
+            .collect();
+        let back = from_csv(&csv(&rows)).unwrap();
+        assert_eq!(back.len(), 2);
+        for (a, b) in rows.iter().zip(&back) {
+            assert_eq!(a.seed, b.seed);
+            assert_eq!(a.arms, b.arms);
+        }
+    }
+
+    #[test]
+    fn csv_with_arms_out_of_order_is_refused() {
+        let text = format!("{CSV_HEADER}\n1,P,1,0,1,0.5,190,1,0,1,40\n");
+        assert!(from_csv(&text).is_err());
     }
 
     #[test]
