@@ -289,11 +289,11 @@ already makes, and touches no transition row.
   is a question for #1184's marks (steps, window), not something this card
   changes.
 
-## Re-judge with look merging (card #1184; D113, D114)
+## Re-judge with look merging (card #1184; D130, D131)
 
 Status: marks pinned here before any run on the judging block (D13). Nano
 OK'd adding look merging to the learner he approved and spending 3301–3500
-once (D114, decision card 2026-12-07). One candidate, judged once.
+once (D131, decision card 2026-12-07). One candidate, judged once.
 
 **The candidate.** The D40 clone learner (clones 16, recruit 5, persist 1,
 jitter 0.001) with look merging at `merge` 0.5. Look merging, in
@@ -316,8 +316,8 @@ diagnosis). It does not touch the centre-vs-dark mistakes on long side-box
 visits that every seed makes; those still fall with training, which is why
 walking now runs longer (below).
 
-**Tuning (spent seeds 201–210 and 701–900, no verdict; D113).** `merge` in
-{0.5, 1, 2}, walking 400,000 steps as PR #48. Pick rule (D113): the smallest
+**Tuning (spent seeds 201–210 and 701–900, no verdict; D130).** `merge` in
+{0.5, 1, 2}, walking 400,000 steps as PR #48. Pick rule (D130): the smallest
 value where 732 and 809 both fall to a wrong one-ahead rate of 3.5% or less
 over the last 100,000 steps (the highest clean seed in § Seed 809 diagnosis),
 and every other seed of 201–210 and 701–900 is unchanged. Wrong rate is
@@ -344,10 +344,10 @@ Matching (20,000 steps) and turning (8,000) on 201–210 stay 10/10 at every
 value. With `merge` off, `hold` (matching and turning, `--judge`), `walls`
 and `staged_grid` print the same bytes as main at 77cc882.
 
-**Picked: `merge` 0.5**, the smallest passing value (D113). True looks are
+**Picked: `merge` 0.5**, the smallest passing value (D130). True looks are
 at least 8 apart, so 0.5 sits far below any real pair.
 
-**Marks (pinned, D113; D36's, unchanged).** Per world, on 3301–3500 (200
+**Marks (pinned, D130; D36's, unchanged).** Per world, on 3301–3500 (200
 seeds), one run:
 
 1. **Absolute.** A seed passes if one-ahead ≥ 95%, two-ahead ≥ 90% and after

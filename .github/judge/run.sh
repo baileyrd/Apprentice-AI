@@ -3,7 +3,7 @@
 # run it once on GitHub (long runs go there). Output: the `judge`
 # artifact (stdout plus runs/).
 #
-# Card #1184 (D113, D114): the clone learner with look merging (merge 0.5),
+# Card #1184 (D130, D131): the clone learner with look merging (merge 0.5),
 # judged once on fresh seeds 3301-3500, marks pinned in docs/hold § Re-judge
 # with look merging. Walking and its GRU ceiling run 800,000 steps.
 set -euo pipefail
