@@ -3,6 +3,7 @@
 //! (or none, or all) and lives an unseen bush world; a newborn lives it too.
 //! The design and how to read it are in docs/transfer/README.md.
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -239,7 +240,7 @@ fn from_csv(text: &str) -> Result<Vec<Row>, String> {
             ARMS.len()
         ));
     }
-    lines
+    let rows: Vec<Row> = lines
         .chunks(ARMS.len())
         .map(|seed_rows| {
             let mut seed = None;
@@ -258,7 +259,15 @@ fn from_csv(text: &str) -> Result<Vec<Row>, String> {
                 arms,
             })
         })
-        .collect()
+        .collect::<Result<_, String>>()?;
+    let mut seen = HashSet::new();
+    if let Some(r) = rows.iter().find(|r| !seen.insert(r.seed)) {
+        return Err(format!(
+            "seed {} appears more than once; seeds must be distinct to pair",
+            r.seed
+        ));
+    }
+    Ok(rows)
 }
 
 /// One CSV line: its seed and what the unseen world showed, checked to be
@@ -391,6 +400,27 @@ mod tests {
             assert_eq!(a.seed, b.seed);
             assert_eq!(a.arms, b.arms);
         }
+    }
+
+    /// A complete block of seven arms for `seed`, as CSV lines.
+    fn block(seed: u64) -> String {
+        ARMS.iter()
+            .map(|a| format!("{seed},{},1,0,1,0.5,190,1,0,1,40\n", a.name()))
+            .collect()
+    }
+
+    #[test]
+    fn distinct_seeds_are_accepted() {
+        let text = format!("{CSV_HEADER}\n{}{}", block(1), block(2));
+        let rows = from_csv(&text).unwrap();
+        assert_eq!(rows.iter().map(|r| r.seed).collect::<Vec<_>>(), vec![1, 2]);
+    }
+
+    #[test]
+    fn a_seed_repeated_in_a_later_block_is_refused() {
+        let text = format!("{CSV_HEADER}\n{}{}{}", block(1), block(2), block(1));
+        let err = from_csv(&text).unwrap_err();
+        assert!(err.contains("seed 1 appears more than once"), "{err}");
     }
 
     #[test]
