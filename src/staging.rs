@@ -604,6 +604,7 @@ pub fn live_staged(life: &StagedLife, seed: u64) -> Result<Run, NetError> {
         recruit: life.recruit,
         persist: life.persist,
         jitter: life.jitter,
+        merge: None,
     };
     let memory = ClonesLearner::new(
         Clones::new(settings, seed ^ 0x5eed),
@@ -720,6 +721,7 @@ mod tests {
             recruit: 5.0,
             persist: 1.0,
             jitter: 0.001,
+            merge: None,
         };
         let memory = ClonesLearner::new(Clones::new(settings, 1), 8);
         (Staged::new(sight, memory, mode, Rule::default(), 7), world)

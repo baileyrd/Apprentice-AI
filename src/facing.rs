@@ -824,7 +824,7 @@ impl Predictor for ClonesLearner {
 }
 
 /// The clone learner's settings (see `docs/hold/README.md`).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct ClonesLife {
     pub stage: Stage,
     pub ring: bool,
@@ -834,6 +834,28 @@ pub struct ClonesLife {
     pub recruit: f64,
     pub persist: f64,
     pub jitter: f64,
+    /// Look merging (`clones::Settings::merge`); `None` off.
+    pub merge: Option<f64>,
+}
+
+/// Prints `merge` only when it is on, so outputs with it off stay
+/// byte-identical to those from before it existed (D30).
+impl std::fmt::Debug for ClonesLife {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("ClonesLife");
+        d.field("stage", &self.stage)
+            .field("ring", &self.ring)
+            .field("steps", &self.steps)
+            .field("window", &self.window)
+            .field("clones", &self.clones)
+            .field("recruit", &self.recruit)
+            .field("persist", &self.persist)
+            .field("jitter", &self.jitter);
+        if let Some(m) = self.merge {
+            d.field("merge", &m);
+        }
+        d.finish()
+    }
 }
 
 /// Views the probes read the belief of; later views are left out of the
@@ -852,6 +874,7 @@ pub fn live_clones(life: &ClonesLife, seed: u64) -> Score {
         recruit: life.recruit,
         persist: life.persist,
         jitter: life.jitter,
+        merge: life.merge,
     };
     let learner = ClonesLearner::new(
         Clones::new(settings, seed ^ 0x5eed),

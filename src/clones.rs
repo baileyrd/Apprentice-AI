@@ -43,6 +43,20 @@ pub struct Settings {
     pub persist: f64,
     /// Largest starting random count on every other transition.
     pub jitter: f64,
+    /// Look merging (docs/hold, card #1184): after a look prototype moves,
+    /// a younger look within this squared distance of an older one is
+    /// retired into it. `None` (off) never merges.
+    pub merge: Option<f64>,
+}
+
+/// A learned look prototype.
+#[derive(Debug, Clone, PartialEq)]
+struct Look {
+    proto: Vec<f64>,
+    /// Percepts it has matched.
+    n: u64,
+    /// Retired by merging: never matched again.
+    retired: bool,
 }
 
 /// A view-changing step awaiting the next change to credit it.
@@ -57,8 +71,7 @@ struct Tag {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Clones {
     s: Settings,
-    /// Look prototypes and how many percepts each has matched.
-    looks: Vec<(Vec<f64>, u64)>,
+    looks: Vec<Look>,
     /// View id → (look, ring unit), in order of first sight.
     views: Vec<(usize, usize)>,
     /// Per motor, rows of transition counts over all clones.
@@ -69,6 +82,8 @@ pub struct Clones {
     belief: Vec<f64>,
     view: Option<usize>,
     tag: Option<Tag>,
+    /// Looks retired by merging so far.
+    merges: usize,
     rng: Rng,
 }
 
@@ -83,6 +98,7 @@ impl Clones {
             belief: Vec::new(),
             view: None,
             tag: None,
+            merges: 0,
             rng: Rng::new(seed),
         }
     }
@@ -95,6 +111,16 @@ impl Clones {
     /// Views seen so far.
     pub fn views(&self) -> usize {
         self.views.len()
+    }
+
+    /// Looks retired by merging so far.
+    pub fn merges(&self) -> usize {
+        self.merges
+    }
+
+    /// Looks still matchable (learned and not retired).
+    pub fn looks(&self) -> usize {
+        self.looks.iter().filter(|l| !l.retired).count()
     }
 
     /// Belief over clones now (empty before the first percept).
@@ -123,7 +149,7 @@ impl Clones {
             return out;
         };
         let (look, unit) = self.views[best];
-        out[..self.s.look].copy_from_slice(&self.looks[look].0);
+        out[..self.s.look].copy_from_slice(&self.looks[look].proto);
         if self.s.ring > 0 {
             out[self.s.look + unit] = 1.0;
         }
@@ -212,16 +238,20 @@ impl Clones {
         let (sense, ring) = percept.split_at(self.s.look);
         let look = match self.nearest(sense) {
             Some((l, d)) if d <= self.s.recruit => {
-                let (proto, n) = &mut self.looks[l];
-                *n += 1;
-                let rate = 1.0 / *n as f64;
-                for (p, x) in proto.iter_mut().zip(sense) {
+                let look = &mut self.looks[l];
+                look.n += 1;
+                let rate = 1.0 / look.n as f64;
+                for (p, x) in look.proto.iter_mut().zip(sense) {
                     *p += rate * (x - *p);
                 }
-                l
+                self.merge_near(l)
             }
             _ => {
-                self.looks.push((sense.to_vec(), 1));
+                self.looks.push(Look {
+                    proto: sense.to_vec(),
+                    n: 1,
+                    retired: false,
+                });
                 self.looks.len() - 1
             }
         };
@@ -232,12 +262,61 @@ impl Clones {
         }
     }
 
+    /// Nearest live look to `sense` and its squared distance.
     fn nearest(&self, sense: &[f64]) -> Option<(usize, f64)> {
         self.looks
             .iter()
-            .map(|(p, _)| p.iter().zip(sense).map(|(a, b)| (a - b).powi(2)).sum())
             .enumerate()
-            .min_by(|a: &(usize, f64), b| a.1.total_cmp(&b.1))
+            .filter(|(_, l)| !l.retired)
+            .map(|(i, l)| (i, distance(&l.proto, sense)))
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+    }
+
+    /// After look `moved` moved: if another live look is within `merge`,
+    /// retires the younger of the two into the older and returns the older;
+    /// otherwise returns `moved`. Compares only the two looks' own
+    /// prototypes; no transition count changes (docs/hold).
+    fn merge_near(&mut self, moved: usize) -> usize {
+        let Some(limit) = self.s.merge else {
+            return moved;
+        };
+        let proto = &self.looks[moved].proto;
+        let near = self
+            .looks
+            .iter()
+            .enumerate()
+            .filter(|&(i, l)| i != moved && !l.retired)
+            .map(|(i, l)| (i, distance(&l.proto, proto)))
+            .filter(|&(_, d)| d <= limit)
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        let Some((other, _)) = near else {
+            return moved;
+        };
+        let (old, young) = (moved.min(other), moved.max(other));
+        self.retire(young, old);
+        old
+    }
+
+    /// Folds look `young` into `old` (count-weighted mean) and retires it.
+    /// Each of `young`'s views is relabelled to `old` with its ring unit
+    /// when `old` has no such view yet; otherwise it is left on the retired
+    /// look, where no percept reaches it again, and its clones go unused.
+    fn retire(&mut self, young: usize, old: usize) {
+        let Look { proto, n, .. } = self.looks[young].clone();
+        let target = &mut self.looks[old];
+        let total = target.n + n;
+        for (p, y) in target.proto.iter_mut().zip(&proto) {
+            *p = (*p * target.n as f64 + y * n as f64) / total as f64;
+        }
+        target.n = total;
+        self.looks[young].retired = true;
+        for v in 0..self.views.len() {
+            let (look, unit) = self.views[v];
+            if look == young && !self.views.contains(&(old, unit)) {
+                self.views[v] = (old, unit);
+            }
+        }
+        self.merges += 1;
     }
 
     /// Adds a view's clones: new columns on every row, then new rows.
@@ -337,6 +416,10 @@ impl Clones {
     }
 }
 
+fn distance(a: &[f64], b: &[f64]) -> f64 {
+    a.iter().zip(b).map(|(x, y)| (x - y).powi(2)).sum()
+}
+
 /// Index of the active (largest) ring unit; 0 with no ring.
 fn active(ring: &[f64]) -> usize {
     (0..ring.len())
@@ -357,6 +440,7 @@ mod tests {
             recruit: 0.5,
             persist: 1.0,
             jitter: 0.001,
+            merge: None,
         }
     }
 
@@ -402,6 +486,66 @@ mod tests {
         assert!((on - 1.0).abs() < 1e-12);
         frozen.track(0, &[9.0, 9.0]);
         assert_eq!(frozen.views(), 2);
+    }
+
+    /// Two prototypes of one look (a twin) merge once they come within
+    /// `merge`: the younger is retired, its view relabelled to the older,
+    /// and later glances of that look all show one view.
+    #[test]
+    fn merging_retires_a_twin_look() {
+        let s = Settings {
+            recruit: 0.2,
+            merge: Some(0.25),
+            ..settings()
+        };
+        let mut c = Clones::new(s, 1);
+        c.step(0, &[0.0, 0.0]);
+        c.step(0, &[0.6, 0.0]);
+        assert_eq!((c.looks(), c.views()), (2, 2));
+        c.step(0, &[0.3, 0.0]);
+        assert_eq!((c.looks(), c.merges()), (1, 1));
+        assert_eq!(c.views(), 2);
+        let view = c.view;
+        for x in [0.1, 0.5, 0.2, 0.4] {
+            c.step(0, &[x, 0.0]);
+            assert_eq!(c.view, view);
+        }
+        let n: u64 = c.looks.iter().filter(|l| !l.retired).map(|l| l.n).sum();
+        assert_eq!(n, 7);
+    }
+
+    /// A retired look's view whose ring unit the older look already has is
+    /// left on the retired look; one with a new unit is relabelled.
+    #[test]
+    fn merging_relabels_only_views_the_older_look_lacks() {
+        let s = Settings {
+            ring: 2,
+            recruit: 0.2,
+            merge: Some(0.25),
+            ..settings()
+        };
+        let mut c = Clones::new(s, 1);
+        c.step(0, &[0.0, 0.0, 1.0, 0.0]);
+        c.step(0, &[0.6, 0.0, 1.0, 0.0]);
+        c.step(0, &[0.6, 0.0, 0.0, 1.0]);
+        c.step(0, &[0.3, 0.0, 1.0, 0.0]);
+        c.step(0, &[0.3, 0.0, 1.0, 0.0]);
+        assert_eq!(c.merges(), 1);
+        assert_eq!(c.views, vec![(0, 0), (1, 0), (0, 1)]);
+    }
+
+    /// With merging off, a twin stays: two looks, never merged.
+    #[test]
+    fn merging_off_keeps_twins() {
+        let s = Settings {
+            recruit: 0.2,
+            ..settings()
+        };
+        let mut c = Clones::new(s, 1);
+        for x in [0.0, 0.6, 0.3, 0.3, 0.3] {
+            c.step(0, &[x, 0.0]);
+        }
+        assert_eq!((c.looks(), c.merges()), (2, 0));
     }
 
     #[test]

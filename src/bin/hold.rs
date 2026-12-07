@@ -14,13 +14,15 @@ use apprentice::judge::{Interval, Verdict};
 const USAGE: &str = "\
 usage: hold [--stage turning|matching|walking] [--judge] [--from SEED] [--seeds N]
             [--steps S] [--clones C] [--recruit R] [--persist P] [--jitter J]
+            [--merge M]
 
 Seeds FROM..FROM+N-1 (default 101..102, smoke; tune on --from 201 --seeds 10).
 Matching runs without the ring, walking with it. Without --judge, runs the
 clone learner alone and prints its scores. With --judge, also runs the
 baseline on the same seeds (gated context for matching and turning, gated
 e-prop for walking; no memory too on matching, as the leak check) and judges
-the marks (judge on --from 701 --seeds 200).";
+the marks (judged on --from 701 --seeds 200; #1184 re-judge: docs/hold).
+--merge M turns on look merging (off by default).";
 
 /// Scored steps at the end over which accuracy is scored.
 const WINDOW: usize = 100;
@@ -62,6 +64,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         recruit: 5.0,
         persist: 1.0,
         jitter: 0.001,
+        merge: None,
     };
     let mut judge = false;
     let mut it = args.iter();
@@ -88,6 +91,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--recruit" => life.recruit = value.parse().map_err(|_| bad())?,
             "--persist" => life.persist = value.parse().map_err(|_| bad())?,
             "--jitter" => life.jitter = value.parse().map_err(|_| bad())?,
+            "--merge" => life.merge = Some(value.parse().map_err(|_| bad())?),
             _ => return Err(format!("unknown flag {flag}")),
         }
     }
@@ -178,13 +182,17 @@ fn show(i: &Interval) -> String {
 }
 
 /// The best earlier local learner for `stage`, on the same settings as
-/// docs/facing judged it.
-fn baseline(stage: Stage, seeds: &[u64]) -> Result<(&'static str, Vec<Score>), String> {
+/// docs/facing judged it; walking lives as long as the clones' (`steps`).
+fn baseline(
+    stage: Stage,
+    steps: usize,
+    seeds: &[u64],
+) -> Result<(&'static str, Vec<Score>), String> {
     match stage {
         Stage::Walking | Stage::Walls => {
             let life = EpropLife {
                 stage,
-                steps: 400_000,
+                steps,
                 units: 64,
                 leaks: (0.5, 0.95),
                 rate: 0.01,
@@ -230,7 +238,7 @@ fn context(life: &Life, seeds: &[u64]) -> Result<Vec<Score>, String> {
 fn judge(a: &Args, clones: &[Score]) -> Result<(), String> {
     let n = a.seeds.len();
     let passed = clones.iter().filter(|s| passes(a.stage, s)).count();
-    let (name, base) = baseline(a.stage, &a.seeds)?;
+    let (name, base) = baseline(a.stage, a.life.steps, &a.seeds)?;
     report(a.stage, name, &a.seeds, &base);
     let leak = if a.stage == Stage::Matching {
         let none = context(&memory_life(a.stage, Memory::None), &a.seeds)?;

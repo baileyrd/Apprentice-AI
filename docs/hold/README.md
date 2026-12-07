@@ -1,6 +1,7 @@
 # Hold: keeping a fact across steps (card #633)
 
-Status: approach approved by Nano (2026-11-05). Marks below were pinned
+Status: approach approved by Nano (2026-11-05). Re-judge with look merging
+pinned in § Re-judge with look merging (card #1184). Marks below were pinned
 before any run (D13); design rows are D36–D39. The learning rule changed after
 tuning showed the approved one fails (see § Changes before judging); Nano
 approved the change before judging (D40).
@@ -287,3 +288,103 @@ already makes, and touches no transition row.
   steps would sit close to the line (mark 1 needs about 196 of 200). That
   is a question for #1184's marks (steps, window), not something this card
   changes.
+
+## Re-judge with look merging (card #1184; D113, D114)
+
+Status: marks pinned here before any run on the judging block (D13). Nano
+OK'd adding look merging to the learner he approved and spending 3301–3500
+once (D114, decision card 2026-12-07). One candidate, judged once.
+
+**The candidate.** The D40 clone learner (clones 16, recruit 5, persist 1,
+jitter 0.001) with look merging at `merge` 0.5. Look merging, in
+`src/clones.rs` (`Settings::merge`, off as `None` everywhere else):
+
+- After the matched look prototype moves, if another live look lies within
+  squared distance `merge`, the younger of the two is retired into the older:
+  the older's prototype becomes the count-weighted mean of the two, and the
+  counts add.
+- A retired look is never matched again. Each of its views is relabelled to
+  the older look with the same ring unit if the older look has no such view
+  yet; otherwise it stays on the retired look, where no percept reaches it,
+  and its clones go unused.
+- No transition count is moved or rewritten. Ruled local (QA.md § Learners,
+  #1163 entry): it compares two look units' own prototypes, as
+  nearest-prototype competition already does.
+
+It targets the one real failure cause #1163 found, a twin look (§ Seed 809
+diagnosis). It does not touch the centre-vs-dark mistakes on long side-box
+visits that every seed makes; those still fall with training, which is why
+walking now runs longer (below).
+
+**Tuning (spent seeds 201–210 and 701–900, no verdict; D113).** `merge` in
+{0.5, 1, 2}, walking 400,000 steps as PR #48. Pick rule (D113): the smallest
+value where 732 and 809 both fall to a wrong one-ahead rate of 3.5% or less
+over the last 100,000 steps (the highest clean seed in § Seed 809 diagnosis),
+and every other seed of 201–210 and 701–900 is unchanged. Wrong rate is
+one-ahead over the last 25,000 scored steps (a scored step every 4 steps on
+average, mean stare 3), which reproduces #1163's numbers with merging off.
+"Unchanged" means the whole life scores the same in every field (one-, two-,
+after-stare and all probes, over all scored steps) with merging on and off.
+732 and 809 were picked out by the diagnosis, so their recovery is a tuning
+check, not evidence.
+
+Wrong one-ahead over the last 100,000 steps, then the 100-step-window
+scores `hold` judges (one-, two-ahead, after stares ≥ 5):
+
+| `merge` | 732 wrong | 809 wrong | 732 window | 809 window | Other 208 seeds |
+|---|---|---|---|---|---|
+| off (PR #48) | 6.0% | 12.3% | 0.94 / 0.92 / 0.93 | 0.82 / 0.80 / 0.89 | — |
+| 0.5 | 2.3% | 1.1% | 0.97 / 0.96 / 0.98 | 0.99 / 0.99 / 0.99 | unchanged |
+| 1 | 2.3% | 1.1% | — | — | unchanged |
+| 2 | 1.2% | 1.1% | — | — | unchanged |
+
+Every value passes; merging fires only on 732 and 809.
+
+Matching (20,000 steps) and turning (8,000) on 201–210 stay 10/10 at every
+value. With `merge` off, `hold` (matching and turning, `--judge`), `walls`
+and `staged_grid` print the same bytes as main at 77cc882.
+
+**Picked: `merge` 0.5**, the smallest passing value (D113). True looks are
+at least 8 apart, so 0.5 sits far below any real pair.
+
+**Marks (pinned, D113; D36's, unchanged).** Per world, on 3301–3500 (200
+seeds), one run:
+
+1. **Absolute.** A seed passes if one-ahead ≥ 95%, two-ahead ≥ 90% and after
+   stares ≥ 5 ≥ 90%, scored as docs/facing (last 100 scored steps; the
+   long-stare mark over the second half). `Interval::share(..).at_least(0.95)`:
+   met only if the whole 90% interval is at or above 0.95.
+2. **Paired.** Wrong one-ahead over the last 100 scored steps, candidate vs
+   gated context (matching) and gated e-prop (walking) on the same seed.
+   `Interval::change(..).at_most(-0.5)`: met if the whole interval is at or
+   below −50%. Raw difference beside the %.
+3. **Leak check.** No-memory control on matching: median one-ahead ≤ 80%,
+   else stop and find the leak.
+
+Lengths: **walking 800,000 steps** (was 400,000; fixed, not tuned), matching
+20,000, turning 8,000 (sanity row, not judged). Walking baselines and the
+GRU+BPTT ceiling run 800,000 steps too. Why 800,000: at 400,000 a learner
+with no twins sits on mark 1's line (about 2.4 of 200 clean seeds miss the
+100-step window by chance), it is still learning there, and the four
+window-noise seeds score 0.97–1.00 at 800,000 (§ Seed 809 diagnosis).
+
+Reading: #633 is met if marks 1 and 2 are met in both matching and walking.
+Any miss or unclear is reported as such; a miss with this local learner sends
+Q11 to Nano (D35). A pass does not turn merging on anywhere else (D1).
+
+Reported, not judged: GRU+BPTT ceiling (walking), probes, turning row.
+Walking marks at step 400,000 are not reported: the harness scores only at
+the end of a life.
+
+**Run.** `.github/judge/run.sh`, started once by the `judge` label on the PR
+(long runs go on GitHub):
+
+```
+hold --stage matching --judge --from 3301 --seeds 200 --merge 0.5
+hold --stage walking  --judge --from 3301 --seeds 200 --merge 0.5 --steps 800000
+hold --stage turning  --judge --from 3301 --seeds 200 --merge 0.5
+facing --stage walking --gru --from 3301 --seeds 200 --steps 800000
+```
+
+Smoke: the same on 101–102 with short lives. Afterwards 3301–3500 are spent;
+#1164 keeps 3501–3700 (D108).

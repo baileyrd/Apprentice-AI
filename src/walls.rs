@@ -84,6 +84,7 @@ pub fn live(life: &Life, seed: u64) -> Walled {
         recruit: life.recruit,
         persist: life.persist,
         jitter: life.jitter,
+        merge: None,
     };
     let mut clones = Clones::new(settings, seed ^ 0x5eed);
     let mut sense = world.percept(true);
@@ -336,6 +337,7 @@ mod tests {
                 recruit: 5.0,
                 persist: 1.0,
                 jitter: 0.001,
+                merge: None,
             },
             1,
         );
