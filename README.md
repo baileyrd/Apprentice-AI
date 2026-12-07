@@ -130,6 +130,14 @@ how it knows it (pattern, diary or map), what its home map holds, each map's
 fit, its doubt and its answer ([docs/home/mind.html](docs/home/mind.html)).
 
 ```sh
+cargo run --release --bin growth -- --seed 101 --out runs/growth
+```
+
+Watches the mind grow over one life (four upbringing worlds, then a new bush
+world), twice side by side: believed-map timelapse, memory flow and firsts on
+one timeline ([docs/growth](docs/growth/README.md)).
+
+```sh
 cargo run --release --bin unlearn -- --out docs/unlearn
 ```
 

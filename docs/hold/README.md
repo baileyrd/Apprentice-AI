@@ -182,8 +182,9 @@ but is unclear on mark 1. This is not a miss, so Q11 does not come up.
 - **The six walking seeds that failed.** Five sit at 0.94 one-ahead, one
   wrong prediction short of 0.95 in a 100-step window: 713, 732, 735, 745
   and 884. Their two-ahead is 0.92–0.94 and after-stare 0.93–0.98. Seed 809
-  is a real failure: one-ahead 0.82, centre-direction probe 0.60. Cause
-  unchecked.
+  is a real failure: one-ahead 0.82, centre-direction probe 0.60. Cause:
+  see § Seed 809 diagnosis (a twin look prototype in 809 and 732; window
+  noise in the other four).
 - **What the clones hold.** Heading is read off the belief at 1.00 in
   matching, where every earlier local learner read it at about 0.5 on the
   look-alike boxes. Where the centre lies is read at 0.97 in walking (GRU
@@ -194,3 +195,95 @@ but is unclear on mark 1. This is not a miss, so Q11 does not come up.
   mistakes, so the paired mark has nothing to measure.
 
 Seeds 701–900 are now spent; next fresh 901–1000, then 1401+.
+
+## Seed 809 diagnosis (card #1163, spent seeds, no verdict)
+
+Diagnosis only. Seeds 701–900 are spent, so nothing here re-judges the
+marks above, and the pinned marks don't change. Every number comes from
+replaying PR #48's walking settings (clones 16, recruit 5, persist 1,
+jitter 0.001, 400,000 steps) on main at 6026ee9. The replay reproduces
+`hold` exactly: 809 at 0.82, and 713, 732, 735, 745 and 884 at 0.94. The
+instrumented replay was scratch code and isn't committed; it read the
+learner's looks, views and belief at every step.
+
+**Where the errors are.** In the eight seeds broken down (the six that
+failed, and 701 and 702 that passed), the wrong one-ahead predictions over
+the last 100,000 steps are all of one kind: a turn made
+while standing in a side box, mistaking the centre for the dark beyond the
+plus, or the other way round. That is the fact the clones must hold (which
+side box it stands in). Turns in the centre and steps forward make no
+mistakes. Within a visit to a side box, the first two turns are never
+wrong; mistakes start after that and reach about 5% per turn after six or
+more turns (seeds 701, 713). The place fact blurs a little with each turn
+of a long visit.
+
+**Two causes, not one.**
+
+| Seeds | Cause | Evidence |
+|---|---|---|
+| 809 (0.82), 732 (0.94) | **A twin look.** One true look got two prototypes, so its glances are split between two views by noise, and the view flickers while nothing changes. | The only 2 of 200 seeds with 6 looks (the world has 5). View changes on still steps over the last 100,000 steps: 809 21,972, 732 5,042; every other seed 0–4. Wrong rate over the last 100,000 steps: 809 12.3%, 732 6.0%, the 198 others at most 3.5%. |
+| 713, 735, 745, 884 (0.94) | **Window noise.** Nothing is broken: a 100-step window of a seed that is wrong about 2% of the time sometimes holds 6 mistakes. | Wrong rate over the last 100,000 steps 2.2%, 2.2%, 2.5%, 2.2%, inside the 198 clean seeds' spread (median 1.6%, top tenth from 2.3%, highest 3.5%). Taking each clean seed's own rate, 2.4 seeds are expected to show 6 or more wrong in the last 100 scored steps; 4 did. Run on to 800,000 steps, the four score 0.97, 1.00, 0.98 and 0.97 one-ahead. |
+
+**How 809 broke.** It learned the world well: 1.5% wrong over steps
+200,000–240,000. At step 234,742 one dark glance came out 5.16 (squared
+distance) from the dark prototype, past `recruit` (5) from every prototype,
+so it recruited a sixth look. A glance that noisy has a chance of about
+1.5 in a billion under the world's Gaussian noise; a check of 400 million
+glances from the same random-number generator matched the theoretical tail
+(5.4 × 10⁻⁵ above 3, 5.1 × 10⁻⁷ above 4), so it is bad luck, not a
+generator flaw. The new prototype then won the occasional dark glance and,
+as a running mean, moved onto the dark look (0.13 away by the end). From
+step 257,203 its views (one per ring unit) existed, and the wrong rate went
+to 7.8% over 240,000–280,000 and about 12% after that.
+
+**How 732 broke.** Early on, at step 24, a noisy centre glance was 5.02 from
+the centre prototype made the step before from one glance. The centre got
+two prototypes, both ending 0.06 from the true look. Its wrong rate falls
+from 17.9% but levels off at 6.0%.
+
+**Why a twin breaks the clones.** View-change credit assumes a clone
+persists while the view doesn't change. With twins, a glance in the same
+place matches either prototype by noise, so standing still looks like a
+view change; the belief is moved by transitions the clones never learned
+reliably, and which side box it stands in is lost. The twin prototypes never
+merge: each is the running mean of the glances it wins, so both settle on
+the same true look and split it for good. About one twin is to be expected per 200 seeds (a fresh prototype is a single noisy glance, and
+two glances of one look are more than 5 apart about 5 times in 10,000),
+which fits 2 of 200.
+
+**Clone usage.** No view ran out of clones: the 16 per view are far more
+than the at most 3 side boxes that share one dark view. Extra views from
+single odd glances (13–15 views in 85 seeds, against the world's 12) do no
+harm: median wrong rate 1.6% with 12 views, 1.5–1.6% with 13–14, 1.1%
+with 15.
+
+**Still learning at 400,000 steps.** Wrong rates still fall in every clean
+seed: in 713, 13.1% over the first 40,000 steps, 2.1% over the last 40,000,
+and 1.7% over steps 700,000–800,000.
+
+**Proposed fix, for #1184 (not built here): look merging.** After the matched
+look prototype moves, if it is within squared distance `merge` of another
+look prototype, the younger look is retired. Its count folds into the older
+one (count-weighted mean), later glances can only match the older one, and
+each of its views is aliased to the older look's view with the same ring
+unit (or relabelled to the older look if that view doesn't exist yet). The
+aliased-away clones stay as unused columns; no transition counts are moved.
+The expert ruled it local (QA.md § Learners, 2026-12-07): it compares two
+look units' own prototypes, the comparison nearest-prototype competition
+already makes, and touches no transition row.
+
+- Off by default (`merge` None), so PR #48's settings and staging's memory
+  region stay byte-identical (D30, D38). On anywhere else is a D1 change.
+- Tuning, spent seeds only, no verdict: `merge` in {0.5, 1, 2} (true looks
+  are at least 8 apart; twins settle under 0.2). Check that 732 and 809
+  recover, and that 201–210 and the other 198 seeds of 701–900 stay
+  byte-identical (merge never fires there).
+- Whether adding it to the learner Nano approved (D40) needs his OK is
+  #1184's first step.
+- It does not touch the leftover centre-vs-dark mistakes on long side-box
+  visits that every seed makes. Those still fall with training; at the
+  current rates about 2–3 seeds in 200 will miss the 100-step window by
+  chance even with no twins, so a re-judge with the same marks and 400,000
+  steps would sit close to the line (mark 1 needs about 196 of 200). That
+  is a question for #1184's marks (steps, window), not something this card
+  changes.
