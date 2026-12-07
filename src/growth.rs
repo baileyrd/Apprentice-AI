@@ -17,6 +17,7 @@ use std::fmt;
 use serde::Serialize;
 
 use crate::apprentice::Mind;
+use crate::body::{Observation, VIEW};
 use crate::dials::{BadValue, Change, Dials, Turned};
 use crate::life::{
     BUSH_STEPS, Learner, RAISED, Setting, Stay, WORLD_STEPS, bushes, live_tuned, test_offset,
@@ -139,6 +140,8 @@ pub struct Growth {
 #[derive(Debug, Default)]
 struct Here {
     eaten: HashSet<Pos>,
+    /// Grid squares that have been in view in this world.
+    viewed: HashSet<Pos>,
     found: HashSet<Milestone>,
     bumped: bool,
 }
@@ -153,6 +156,8 @@ pub struct Recorder {
     meals: u32,
     bumps: u32,
     active: usize,
+    /// Maps made, after the last step.
+    maps: usize,
     naps: u64,
     snapshots: Vec<Snapshot>,
     consolidations: Vec<Consolidation>,
@@ -175,14 +180,30 @@ impl Recorder {
         self.t += 1;
         self.energy += u64::from(outcome.energy);
         self.surprise += mind.surprise();
+        self.view(sim, at);
         self.count(outcome, at);
         self.consolidate(memory, outcome);
-        if memory.active() != self.active && memory.active() + 1 < memory.contexts() {
+        // A switch with no new map made is a recall of one made earlier.
+        if memory.active() != self.active && memory.contexts() == self.maps {
             self.first(Milestone::RecalledOldMap);
         }
         self.active = memory.active();
+        self.maps = memory.contexts();
         if self.t.is_multiple_of(EVERY) {
             self.snap(memory, sim, outcome);
+        }
+    }
+
+    /// Notes the squares in view where it stood and where it stands now.
+    fn view(&mut self, sim: &Sim, at: Pos) {
+        for centre in [at, sim.pos()] {
+            for i in 0..VIEW * VIEW {
+                let (dx, dy) = Observation::view_delta(i);
+                let p = centre.shift(dx, dy);
+                if sim.grid().in_bounds(p) {
+                    self.here.viewed.insert(p);
+                }
+            }
         }
     }
 
@@ -240,7 +261,8 @@ impl Recorder {
         if self.bumps == 0 && self.here.bumped {
             self.first(Milestone::NoBumps);
         }
-        let snapshot = snapshot(memory, sim, self.t, self.world.unwrap_or(0));
+        let world = self.world.unwrap_or(0);
+        let snapshot = snapshot(memory, sim, &self.here.viewed, self.t, world);
         if snapshot.coverage >= COVERED && snapshot.accuracy.is_some_and(|a| a >= SETTLED) {
             self.first(Milestone::MapSettled);
         }
@@ -264,9 +286,16 @@ impl Recorder {
     }
 }
 
-/// The believed and real maps, memory's size and accuracy at step `t`; the
-/// counters are left at zero for the recorder to fill.
-fn snapshot(memory: &Memory, sim: &Sim, step: usize, world: usize) -> Snapshot {
+/// The believed and real maps, memory's size, and coverage and accuracy over
+/// the squares `viewed` in this world, at step `t`; the counters are left at
+/// zero for the recorder to fill.
+fn snapshot(
+    memory: &Memory,
+    sim: &Sim,
+    viewed: &HashSet<Pos>,
+    step: usize,
+    world: usize,
+) -> Snapshot {
     let start = sim.start();
     let (mut real, mut believed, mut source, mut sure) =
         (String::new(), String::new(), String::new(), String::new());
@@ -280,7 +309,7 @@ fn snapshot(memory: &Memory, sim: &Sim, step: usize, world: usize) -> Snapshot {
         believed.push(glyph(guess));
         source.push(source_letter(from));
         sure.push(sureness(&belief));
-        if known && sim.grid().in_bounds(p) {
+        if viewed.contains(&p) {
             seen += 1;
             right += i32::from(guess == Some(cell));
         }
