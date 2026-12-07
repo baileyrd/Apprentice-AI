@@ -1,9 +1,11 @@
 # Walls: the stage after walking (card #1164)
 
-Status: design and marks pinned before any run (D13). Design rows D96–D99.
+Status: design and marks pinned before any run (D13). Design rows D96–D101.
 Built and tuned on spent seeds only; **not judged**. The judging run waits
 until #633 accepts a learner (#1184 reports met) and Nano OKs the fresh
-block (D96, D99).
+block (D96, D99). On tuning seeds the provisional learner does **not** meet
+the walls marks (§ Changes before judging). Open: Q23 (edge rule), Q22
+(cost and chooser).
 
 ## Why
 
@@ -30,11 +32,11 @@ byte-identical (D30).
   never in again. While down, forward into the dark does nothing and there is
   no touch (today's Walking).
 - **A bump** is a forward that does not move it while walls are up.
-- **Touch.** The percept carries extra raw numbers from birth, in every phase
-  of this world, so its width never changes: on the step after a bump a
-  per-seed random pattern plus the usual noise (0.3), otherwise zeros plus
-  noise. Nothing says which motor is forward. The view does not change on a
-  bump. Percept = look (8) + touch + ring (4).
+- **Touch.** The percept carries 2 extra raw numbers from birth, in every
+  phase of this world, so its width never changes: on the step after a bump a
+  per-seed random pattern of ±2 (D100) plus the usual noise (0.3), otherwise
+  zeros plus noise. Nothing says which motor is forward. The view does not
+  change on a bump. Percept = look (8) + touch (2) + ring (4).
 
 ## The life (D98)
 
@@ -113,6 +115,54 @@ mark becomes: bumps per 1,000 steps fall with the cost on, paired against
 cost off. That needs a chooser that picks motors from its forecasts and the
 cost; the facing harness has a random driver and no energy. Whether to build
 cost and chooser is Q22, asked with this card's result.
+
+## Changes before judging, disclosed
+
+Everything here ran on spent tuning seeds 201–210 only, clone learner at
+docs/hold's settings (not retuned, D101). Columns: seeds passing mark 1
+(bump one-ahead) and mark 2 (walls world), range of bump one-ahead and of C
+one-ahead, mean drops (after B − after C) with 90% interval.
+
+**Touch strength (D100).** At ±1 a bump is squared distance 2 from no touch,
+under recruit 5, so bump percepts mostly merge into the plain look and touch
+is nearly invisible (false touch 0, bump one-ahead 0.37–0.65 at C 400k).
+Touch on 8 numbers separates bumps but 16 noisy look numbers make early
+prototypes recruit duplicate looks: B one-ahead fell to 0.79–0.90 on 6/10.
+**Picked ±2 on 2 numbers** (squared distance 8): B unchanged, one-ahead
+0.94–1.00 as at ±1.
+
+**C's length (D101 grid, touch ±2, world as pinned).**
+
+| C steps | Mark 1 | Mark 2 | Bump one-ahead | C one-ahead | Turning drop | Walking drop |
+|---|---|---|---|---|---|---|
+| 400,000 | 0/10 | 0/10 | 0.37–0.61 | 0.79–0.87 | 0.000 held | +0.061 [+0.048, +0.074] unclear |
+| 800,000 | 0/10 | 0/10 | 0.79–0.86 | 0.88–0.98 | 0.000 held | +0.055 [+0.041, +0.069] unclear |
+| 1,200,000 | 7/10 | 3/10 | 0.92–0.99 | 0.89–0.97 | 0.000 held | +0.053 [+0.039, +0.067] unclear |
+| 2,000,000 | 10/10 | 7/10 | 0.96–1.00 | 0.92–0.99 | 0.000 held | +0.049 [+0.035, +0.064] unclear |
+
+**Stop rule met (D101): no C up to 2M passes marks 1 and 2 on 10/10, so C
+stays at the pinned 400,000 and the result is: the provisional learner does
+not meet the walls marks on tuning seeds.** Not a reason to retune it.
+
+What the misses are (C 1.2M, seeds 201–202, last 20,000 steps):
+
+- Bumps at the walled box from the centre are all predicted right.
+- About a quarter of misses are bumps from a side box into the dark,
+  predicted as "nothing happens": phase B taught dark → dark 400,000 times
+  and the learner's counts never forget, so C has to outweigh B.
+- About 70% are turns inside a side box with the look wrong: place is lost
+  around edge bumps.
+- False touch is 0 throughout: it never predicts a bump that isn't one.
+- The frozen walking test is worse after C than after B at every C length
+  (e.g. 0.97 → 0.92), although it is run with walls up: learning walls costs
+  some walking.
+
+**Edge-rule variant (Q23, not adopted).** Making the dark edge a wall with
+touch from birth, so only the look-alike box wall is new at C (touch ±2, C
+400k): mark 1 7/10 (0.92–1.00), mark 2 4/10 (C one-ahead 0.87–0.96),
+walking drop −0.031 [−0.038, −0.023] held. But bumps then happen in B, which
+gets harder (B one-ahead 0.85–0.95), and walls come before the walls stage
+(D10). Kept as pinned unless Nano picks it.
 
 ## Seeds (D99)
 

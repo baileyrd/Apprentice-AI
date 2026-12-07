@@ -63,6 +63,8 @@ const DARK: usize = 4;
 
 /// Touch numbers in a walls-world percept, after the look.
 pub const TOUCH: usize = 2;
+/// Size of each touch number after a bump (looks are ±1).
+pub const TOUCH_STRENGTH: f64 = 2.0;
 
 /// The walls of a walls world (`docs/walls`). Hidden from the learner.
 #[derive(Debug, Clone, PartialEq)]
@@ -81,7 +83,13 @@ impl Walls {
     fn new(seed: u64) -> Self {
         let mut rng = Rng::new(seed ^ 0x3a11);
         let side = if rng.chance(0.5) { 0 } else { 2 };
-        let pattern = std::array::from_fn(|_| if rng.chance(0.5) { 1.0 } else { -1.0 });
+        let pattern = std::array::from_fn(|_| {
+            if rng.chance(0.5) {
+                TOUCH_STRENGTH
+            } else {
+                -TOUCH_STRENGTH
+            }
+        });
         Self {
             side,
             up: false,
