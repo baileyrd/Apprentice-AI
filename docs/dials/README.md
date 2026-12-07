@@ -56,7 +56,9 @@ against the defaults.
 `life::live_tuned` lives a world in stretches, stopping before each change
 so `Dials::turn` can set the world's costs (`Sim::set_physiology`), the
 drives (`Apprentice::drives_mut`) and memory decay (`Memory::set_decay`).
-Layout and bush delay go into the next world's config. With no changes it is
+Layout and bush delay go into the next world's config; a change at a world's
+first step (1,000, 2,000, 3,000 or 4,000) is made before that world is built,
+so it shapes that world. With no changes it is
 one stretch, the same steps as `live_watched`.
 
 Checked by tests: default dials give today's `Setting` and world config;
