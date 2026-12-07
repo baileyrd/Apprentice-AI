@@ -22,7 +22,8 @@ Revisit 1/128 (D72), patterns network (D5), neuromod gain `Modulation::TUNED`
 |---|---|---|---|
 | Active-memory gate (`Recall::gate`) | Not yet | Re-judged and missed (D73): no-regressions mark failed. Diary −88%, barren sleeps halve, home test −17% wrong. Harm: false hopes with network patterns (1.7 → 19.6). | None. Needs one (fair mix is the lead). |
 | Fair mix (`Recall::fair_mix`) | Not yet | Removes false hopes, but bush sleeps rise (PR #24). | None. Needs one: keep the fair order, recover bush sleeps. |
-| Selective sleep (`replay_budget`, `net_replay`) | Candidate | Replays −73%, nothing lost (PR #23); left off only because nothing needed the saving. Judged under old rules; not judged on long-run measures. | None. Ask Nano for a flip PR, or fold into the fair-mix fix. |
+| Map replay budget (`replay_budget`) | Candidate | Replays −73%, nothing lost (PR #23); left off only because nothing needed the saving. Judged under old rules, not long-run measures. | None. Ask Nano for a flip PR. |
+| Network replay (`net_replay`) | No | Missed the pinned marks (docs/sleep-net): bush sleeps +41% [+29%, +54%] (+48% [+36%, +60%] with the map budget), barren false hopes +1,986% (+1,358%). Barren sleeps −52%. | None. Needs one: keep the sleep saving, recover bush sleeps (fair mix is the lead). |
 | Stiffness (`hold_stiffness`) | Not in the grid apprentice | All 3 marks met (D34), but it exists only in the facing and retention harness. | #1165 (forgetting with clones), #1185 (clones in grid) |
 | Clone learner (hold a fact, #633) | No | Not in the grid apprentice yet; seed 809 and walls marks open. | #1184, #1185 |
 | Look merging (merge 0.5) | No | PR #84 unmerged; judging on 3301–3500 pending. | #1184 |
