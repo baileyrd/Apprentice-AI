@@ -1,11 +1,12 @@
 # Walls: the stage after walking (card #1164)
 
-Status: design and marks pinned before any run (D13). Design rows D105–D110.
+Status: design and marks pinned before any run (D13). Design rows D105–D111.
 Built and tuned on spent seeds only; **not judged**. The judging run waits
 until #633 accepts a learner (#1184 reports met) and Nano OKs the fresh
 block (D105, D108). On tuning seeds the provisional learner does **not** meet
-the walls marks (§ Changes before judging). Open: Q24 (edge rule), Q23
-(cost and chooser).
+the walls marks (§ Changes before judging). Edge rule settled by Nano
+(Q24, D111: the edge is a wall only when walls go up). Open: Q23 (cost and
+chooser).
 
 ## Why
 
@@ -157,12 +158,13 @@ What the misses are (C 1.2M, seeds 201–202, last 20,000 steps):
   (e.g. 0.97 → 0.92), although it is run with walls up: learning walls costs
   some walking.
 
-**Edge-rule variant (Q24, not adopted).** Making the dark edge a wall with
+**Edge-rule variant (Q24, not adopted, D111).** Making the dark edge a wall with
 touch from birth, so only the look-alike box wall is new at C (touch ±2, C
 400k): mark 1 7/10 (0.92–1.00), mark 2 4/10 (C one-ahead 0.87–0.96),
 walking drop −0.031 [−0.038, −0.023] held. But bumps then happen in B, which
 gets harder (B one-ahead 0.85–0.95), and walls come before the walls stage
-(D10). Kept as pinned unless Nano picks it.
+(D10). Not adopted: Nano kept the edge rule as pinned, walking first,
+then walls (D111, 2026-12-07).
 
 ## Seeds (D108)
 
