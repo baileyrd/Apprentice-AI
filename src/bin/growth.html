@@ -207,7 +207,7 @@ function track() {
   runs.forEach((r, i) => {
     const y = 36 + i * 18;
     out += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="var(--rule)"/>`;
-    out += r.growth.changes.map(t => `<path data-step="${t.step}" d="M${x(t.step)},${y - 2} l5,-8 h-10z" fill="var(${RUNC[i]})" stroke="var(--bg)"><title>${esc(r.name)}: ${esc(turnText(t))}</title></path>`).join('');
+    out += r.growth.changes.map(t => `<path data-step="${t.step + 1}" d="M${x(t.step)},${y - 2} l5,-8 h-10z" fill="var(${RUNC[i]})" stroke="var(--bg)"><title>${esc(r.name)}: ${esc(turnText(t))}</title></path>`).join('');
     out += r.growth.firsts.map(f => `<circle data-step="${f.step}" cx="${x(f.step)}" cy="${y}" r="4.5" fill="var(${RUNC[i]})" stroke="var(--bg)" stroke-width="2"><title>${esc(r.name)}: ${esc(NAMES[f.what])}, step ${fmt(f.step)}</title></circle>`).join('');
   });
   out += `<line id="tcur" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--red)" stroke-width="2"/>`;
@@ -254,7 +254,9 @@ function charts() {
     const stepAt = e => { const r = svg.getBoundingClientRect(); return Math.max(0, Math.min(last, (e.clientX - r.left - c.L) / (c.W - c.L - c.R) * last)); };
     svg.addEventListener('pointermove', e => {
       const st = stepAt(e), rows = series.map((pts, k) => { const p = near(pts, st); return `<div><span class="key" style="background:var(${RUNC[k]})"></span>${esc(runs[k].name)}: <b>${p[1] == null ? '–' : esc(f(p[1]))}</b>${dots ? ` at ${fmt(p[0])}` : ''}</div>`; });
-      const turns = runs.flatMap((r, k) => r.growth.changes.filter(t => Math.abs(t.step - st) <= every).map(t => `<div><span class="key" style="background:var(${RUNC[k]})"></span>${esc(turnText(t))}</div>`));
+      // A turn at step t applies before step t runs, so it first shows after t + 1 steps;
+  // data-step holds that one-based step, like a first's, and both jump with ceil.
+  const turns = runs.flatMap((r, k) => r.growth.changes.filter(t => Math.abs(t.step - st) <= every).map(t => `<div><span class="key" style="background:var(${RUNC[k]})"></span>${esc(turnText(t))}</div>`));
       tip.innerHTML = `<div class="muted">Step ${fmt(Math.round(st / every) * every)}</div>` + rows.join('') + turns.join('');
       const r = el.getBoundingClientRect(); tip.style.display = 'block';
       tip.style.left = Math.min(e.clientX - r.left + 12, r.width - tip.offsetWidth) + 'px'; tip.style.top = '4px';
@@ -291,7 +293,7 @@ function dials() {
   document.getElementById('dials').innerHTML = Object.keys(DIALS).map(k => `<tr class="${a[k] === b[k] ? 'same' : ''}"><td>${esc(DIALS[k])}</td><td class="n">${esc(num(a[k]))}</td><td class="n">${esc(num(b[k]))}</td></tr>`).join('');
   const turns = runs.flatMap((r, i) => r.growth.changes.map(t => ({ i, t }))).sort((p, q) => p.t.step - q.t.step);
   const body = document.getElementById('turns');
-  body.innerHTML = turns.length ? turns.map(({ i, t }) => `<tr tabindex="0" data-step="${t.step}"><td><span class="key" style="background:var(${RUNC[i]})"></span>${esc(runs[i].name)}</td><td class="n">${fmt(t.step)}</td><td>${esc(DIALS[t.dial] || t.dial)}</td><td class="n">${esc(num(t.from))}</td><td class="n">${esc(num(t.to))}</td></tr>`).join('') : '<tr><td colspan="5" class="muted">No dial was turned during either life.</td></tr>';
+  body.innerHTML = turns.length ? turns.map(({ i, t }) => `<tr tabindex="0" data-step="${t.step + 1}"><td><span class="key" style="background:var(${RUNC[i]})"></span>${esc(runs[i].name)}</td><td class="n">${fmt(t.step)}</td><td>${esc(DIALS[t.dial] || t.dial)}</td><td class="n">${esc(num(t.from))}</td><td class="n">${esc(num(t.to))}</td></tr>`).join('') : '<tr><td colspan="5" class="muted">No dial was turned during either life.</td></tr>';
   for (const tr of body.querySelectorAll('tr[data-step]')) {
     const go = () => set(Math.ceil(+tr.dataset.step / every) - 1);
     tr.addEventListener('click', go); tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
