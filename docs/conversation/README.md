@@ -1,11 +1,12 @@
 # Conversation: what "simple conversation" means and how to judge it (card #1225)
 
-Status: **draft spec for Nano's review. Nothing is built, nothing is
-recorded as a decision except Q27 (D129) and Q28 (D128), no seeds are
-allocated.** When Nano approves, the expert records the D# rows and the work
-splits into build cards under #1140, one per exchange. Answered: Q27, a
-frozen LLM is the verbal region (D129); Q28, the person feeds or soothes it
-after a task (D128). Open: Q29 (does D4 lift for these cards). Thresholds below are a draft shape; they are Nano's to set.
+Status: **approved by Nano 2026-12-07 (D145), with the draft marks below as
+the numbers each build card pins.** Recorded: D145 (approval), D146
+(harness), D147 (exchanges and grounding), D148 (build cards); Q27 (D129)
+and Q28 (D128) answered earlier. Nothing is built and no seeds are
+allocated. **The build is held:** Q29 (does D4 lift for these cards) is
+still open, and the cards wait on M4 (#1187, #1191, #1193); the transfer
+card also waits on M5 (#1139).
 
 ## Why
 
@@ -148,7 +149,7 @@ beyond its own state.
   for a live session with a replay test before resume relies on it. Cost:
   replay time grows with life length. A real mind checkpoint waits on Q22.
 
-## Marks (draft shape)
+## Marks (approved, D145)
 
 Each build card re-pins its own marks in its own doc before any run, tunes
 on a disclosed spent range, runs one candidate and is judged once on 200
@@ -177,9 +178,9 @@ end is above 1; differences (D55) are met when the interval excludes 0.
 All rung-4 code stays off by default (D1, D30); D15's home-test limit binds
 only if a default flip is ever proposed.
 
-## Build cards (after approval)
+## Build cards (D148)
 
-Under #1140, each with a prompt in the card style, each off by default:
+Under #1140, held on Q29 and M4 (card 6 also on M5), each with a prompt in the card style, each off by default:
 
 1. `Person` trait, scripted Person, `bin talk`, the local frozen LLM front
    end (text to word units and back, with the no-added-content and parity
@@ -199,4 +200,5 @@ Under #1140, each with a prompt in the card style, each off by default:
 - **Q28** (n): what rewards taking a task (E4)? Answered: (a), the person
   feeds or soothes it after (D128 [stated], 2026-12-07).
 - **Q29** (n): does D4 lift for the rung-4 build cards, or do they wait on
-  #531 and M4/M5? Interim: they wait.
+  #531 and M4/M5? Interim: they wait. Still open after the spec's approval
+  (D145).
