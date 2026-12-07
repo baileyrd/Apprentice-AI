@@ -41,6 +41,9 @@ pub enum Stage {
     /// Matching, plus a forward motor that steps between the centre and
     /// the side boxes; beyond the plus is dark.
     Walking,
+    /// Walking, plus walls that can be raised and a touch sense that
+    /// reports a bump (`docs/walls`).
+    Walls,
 }
 
 impl Stage {
@@ -48,7 +51,7 @@ impl Stage {
     fn sides(self) -> [usize; SIDES] {
         match self {
             Stage::Turning => [0, 1, 2, 3],
-            Stage::Matching | Stage::Walking => [0, 1, 0, 2],
+            Stage::Matching | Stage::Walking | Stage::Walls => [0, 1, 0, 2],
         }
     }
 }
@@ -57,6 +60,44 @@ impl Stage {
 const CENTRE: usize = 3;
 /// Look id of the dark beyond the plus, in the walking stage.
 const DARK: usize = 4;
+
+/// Touch numbers in a walls-world percept, after the look.
+pub const TOUCH: usize = 2;
+/// Size of each touch number after a bump (looks are ±1).
+pub const TOUCH_STRENGTH: f64 = 2.0;
+
+/// The walls of a walls world (`docs/walls`). Hidden from the learner.
+#[derive(Debug, Clone, PartialEq)]
+struct Walls {
+    /// The walled look-alike box: north (0) or south (2).
+    side: usize,
+    up: bool,
+    /// What touch senses after a bump, drawn per seed.
+    pattern: [f64; TOUCH],
+    /// Whether the last motor fired was a bump.
+    bumped: bool,
+}
+
+impl Walls {
+    /// Its own stream, so walls shift no other draw.
+    fn new(seed: u64) -> Self {
+        let mut rng = Rng::new(seed ^ 0x3a11);
+        let side = if rng.chance(0.5) { 0 } else { 2 };
+        let pattern = std::array::from_fn(|_| {
+            if rng.chance(0.5) {
+                TOUCH_STRENGTH
+            } else {
+                -TOUCH_STRENGTH
+            }
+        });
+        Self {
+            side,
+            up: false,
+            pattern,
+            bumped: false,
+        }
+    }
+}
 
 /// What a motor does. Hidden from the learner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,6 +123,8 @@ pub struct World {
     /// against the compass. Drawn per seed, so the ring is unlabelled.
     ring_phase: usize,
     ring_flipped: bool,
+    /// Only in the walls stage.
+    walls: Option<Walls>,
     rng: Rng,
 }
 
@@ -90,12 +133,12 @@ impl World {
     pub fn new(stage: Stage, seed: u64) -> Self {
         let mut rng = Rng::new(seed);
         let sides = stage.sides();
-        let walking = stage == Stage::Walking;
+        let walking = matches!(stage, Stage::Walking | Stage::Walls);
         // Patterned looks: the side boxes', and in walking the centre's.
         let kinds = match stage {
             Stage::Turning => 4,
             Stage::Matching => 3,
-            Stage::Walking => CENTRE + 1,
+            Stage::Walking | Stage::Walls => CENTRE + 1,
         };
         let mut looks = distinct_patterns(kinds, &mut rng);
         let mut motors = vec![Effect::Left, Effect::Right, Effect::Still];
@@ -115,6 +158,7 @@ impl World {
             motors,
             ring_phase: ring_rng.below(SIDES),
             ring_flipped: ring_rng.chance(0.5),
+            walls: (stage == Stage::Walls).then(|| Walls::new(seed)),
             rng,
         }
     }
@@ -171,9 +215,13 @@ impl World {
         units
     }
 
-    /// What it senses, and the ring after it if `ring`.
+    /// What it senses, then in the walls stage its touch, then the ring
+    /// if `ring`.
     pub fn percept(&mut self, ring: bool) -> Vec<f64> {
         let mut p = self.sense().to_vec();
+        if let Some(touch) = self.touch() {
+            p.extend(touch);
+        }
         if ring {
             p.extend(self.ring());
         }
@@ -200,24 +248,67 @@ impl World {
         s
     }
 
-    /// Fires `motor`. A motor it doesn't have is wired to nothing.
-    pub fn fire(&mut self, motor: usize) {
-        match self.motors.get(motor) {
-            Some(Effect::Left) => self.heading = (self.heading + SIDES - 1) % SIDES,
-            Some(Effect::Right) => self.heading = (self.heading + 1) % SIDES,
-            Some(Effect::Forward) => self.step_forward(),
-            Some(Effect::Still) | None => {}
+    /// Senses touch, in the walls stage: the bump pattern after a bump,
+    /// zeros otherwise, plus fresh noise.
+    fn touch(&mut self) -> Option<[f64; TOUCH]> {
+        let w = self.walls.as_ref()?;
+        let mut t = if w.bumped { w.pattern } else { [0.0; TOUCH] };
+        for x in &mut t {
+            *x += NOISE * gaussian(&mut self.rng);
+        }
+        Some(t)
+    }
+
+    /// Raises the walls, in the walls stage; elsewhere does nothing.
+    pub fn raise_walls(&mut self) {
+        if let Some(w) = &mut self.walls {
+            w.up = true;
         }
     }
 
-    /// From the centre, into the faced box; from a side box, back to the
-    /// centre if facing it; into the dark, nowhere.
-    fn step_forward(&mut self) {
-        self.at = match self.at {
+    /// Whether the last motor fired was a bump. For scoring only.
+    pub fn bumped(&self) -> bool {
+        self.walls.as_ref().is_some_and(|w| w.bumped)
+    }
+
+    /// What touch senses after a bump, without noise. For scoring only.
+    pub fn bump_pattern(&self) -> Option<[f64; TOUCH]> {
+        self.walls.as_ref().map(|w| w.pattern)
+    }
+
+    /// The walled box, in the walls stage. For scoring only.
+    pub fn wall(&self) -> Option<usize> {
+        self.walls.as_ref().map(|w| w.side)
+    }
+
+    /// Fires `motor`. A motor it doesn't have is wired to nothing.
+    pub fn fire(&mut self, motor: usize) {
+        let mut bumped = false;
+        match self.motors.get(motor) {
+            Some(Effect::Left) => self.heading = (self.heading + SIDES - 1) % SIDES,
+            Some(Effect::Right) => self.heading = (self.heading + 1) % SIDES,
+            Some(Effect::Forward) => bumped = !self.step_forward(),
+            Some(Effect::Still) | None => {}
+        }
+        if let Some(w) = &mut self.walls {
+            w.bumped = bumped && w.up;
+        }
+    }
+
+    /// From the centre, into the faced box unless walls are up and it is
+    /// the walled one; from a side box, back to the centre if facing it;
+    /// into the dark, nowhere. Returns whether it moved.
+    fn step_forward(&mut self) -> bool {
+        let walled = self.walls.as_ref().filter(|w| w.up).map(|w| w.side);
+        let next = match self.at {
+            None if walled == Some(self.heading) => None,
             None => Some(self.heading),
             Some(side) if self.heading == opposite(side) => None,
             stay => stay,
         };
+        let moved = next != self.at;
+        self.at = next;
+        moved
     }
 }
 
@@ -1026,6 +1117,63 @@ mod tests {
 
     fn motor(world: &World, effect: Effect) -> usize {
         world.motors.iter().position(|&e| e == effect).unwrap_or(0)
+    }
+
+    /// Turns until facing `side`.
+    fn face(w: &mut World, side: usize) {
+        let right = motor(w, Effect::Right);
+        while w.heading() != side {
+            w.fire(right);
+        }
+    }
+
+    #[test]
+    fn walls_world_is_walking_plus_walls_and_touch() {
+        let walking = World::new(Stage::Walking, 8);
+        let mut walls = World::new(Stage::Walls, 8);
+        assert_eq!(walking.looks, walls.looks);
+        assert_eq!(walking.motors, walls.motors);
+        assert_eq!(walking.heading, walls.heading);
+        assert!(matches!(walls.wall(), Some(0 | 2)));
+        assert_eq!(walls.percept(true).len(), FEATURES + TOUCH + SIDES);
+        assert_eq!(
+            World::new(Stage::Walking, 8).percept(true).len(),
+            FEATURES + SIDES
+        );
+    }
+
+    #[test]
+    fn walls_block_only_once_up_and_touch_reports_the_bump() {
+        let mut w = World::new(Stage::Walls, 3);
+        let (wall, forward) = (w.wall().unwrap_or(0), motor(&w, Effect::Forward));
+        let back = motor(&w, Effect::Left);
+        face(&mut w, wall);
+        w.fire(forward);
+        assert_eq!(w.at(), Some(wall), "walls down: it walks in");
+        assert!(!w.bumped());
+        w.raise_walls();
+        w.fire(forward);
+        assert!(w.bumped(), "facing the dark with walls up is a bump");
+        let touch = &w.percept(false)[FEATURES..];
+        let pattern = w.bump_pattern().unwrap_or([0.0; TOUCH]);
+        let near: f64 = touch
+            .iter()
+            .zip(&pattern)
+            .map(|(a, b)| (a - b).powi(2))
+            .sum();
+        assert!(near < 2.0);
+        w.fire(back);
+        assert!(!w.bumped());
+        face(&mut w, opposite(wall));
+        w.fire(forward);
+        assert_eq!(w.at(), None, "it can step out of the walled box");
+        face(&mut w, wall);
+        w.fire(forward);
+        assert_eq!(w.at(), None, "but never back in");
+        assert!(w.bumped());
+        face(&mut w, opposite(wall));
+        w.fire(forward);
+        assert_eq!(w.at(), Some(opposite(wall)), "the other look-alike is open");
     }
 
     #[test]
