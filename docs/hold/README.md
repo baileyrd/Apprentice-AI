@@ -1,6 +1,7 @@
 # Hold: keeping a fact across steps (card #633)
 
-Status: approach approved by Nano (2026-11-05). Marks below were pinned
+Status: approach approved by Nano (2026-11-05). Re-judge with look merging
+pinned in § Re-judge with look merging (card #1184). Marks below were pinned
 before any run (D13); design rows are D36–D39. The learning rule changed after
 tuning showed the approved one fails (see § Changes before judging); Nano
 approved the change before judging (D40).
@@ -287,3 +288,257 @@ already makes, and touches no transition row.
   steps would sit close to the line (mark 1 needs about 196 of 200). That
   is a question for #1184's marks (steps, window), not something this card
   changes.
+
+## Re-judge with look merging (card #1184; D130, D131)
+
+**Code not merged (Nano, 2026-12-08).** This section records results only.
+The look-merging learner code (`clones::Settings::merge`, `hold --merge` and
+`--csv`, the GRU batching in `facing`) stays unmerged on PR #84, branch
+`claude/project-thread-jwz179` at 8a57957; the runs below were made from that
+branch (heads f31d79f and 3383195). Nano held it because the attribution
+rerun can't isolate how much of the gain came from look merging (no
+merging-off run at 400,000 steps). Nothing on main has `merge`.
+
+Status: marks pinned here before any run on the judging block (D13). Nano
+OK'd adding look merging to the learner he approved and spending 3301–3500
+once (D131, decision card 2026-12-07). One candidate, judged once.
+
+**The candidate.** The D40 clone learner (clones 16, recruit 5, persist 1,
+jitter 0.001) with look merging at `merge` 0.5. Look merging, in
+`src/clones.rs` (`Settings::merge`, off as `None` everywhere else):
+
+- After the matched look prototype moves, if another live look lies within
+  squared distance `merge`, the younger of the two is retired into the older:
+  the older's prototype becomes the count-weighted mean of the two, and the
+  counts add.
+- A retired look is never matched again. Each of its views is relabelled to
+  the older look with the same ring unit if the older look has no such view
+  yet; otherwise it stays on the retired look, where no percept reaches it,
+  and its clones go unused.
+- No transition count is moved or rewritten. Ruled local (QA.md § Learners,
+  #1163 entry): it compares two look units' own prototypes, as
+  nearest-prototype competition already does.
+
+It targets the one real failure cause #1163 found, a twin look (§ Seed 809
+diagnosis). It does not touch the centre-vs-dark mistakes on long side-box
+visits that every seed makes; those still fall with training, which is why
+walking now runs longer (below).
+
+**Tuning (spent seeds 201–210 and 701–900, no verdict; D130).** `merge` in
+{0.5, 1, 2}, walking 400,000 steps as PR #48. Pick rule (D130): the smallest
+value where 732 and 809 both fall to a wrong one-ahead rate of 3.5% or less
+over the last 100,000 steps (the highest clean seed in § Seed 809 diagnosis),
+and every other seed of 201–210 and 701–900 is unchanged. Wrong rate is
+one-ahead over the last 25,000 scored steps (a scored step every 4 steps on
+average, mean stare 3), which reproduces #1163's numbers with merging off.
+"Unchanged" means the whole life scores the same in every field (one-, two-,
+after-stare and all probes, over all scored steps) with merging on and off.
+732 and 809 were picked out by the diagnosis, so their recovery is a tuning
+check, not evidence.
+
+Wrong one-ahead over the last 100,000 steps, then the 100-step-window
+scores `hold` judges (one-, two-ahead, after stares ≥ 5):
+
+| `merge` | 732 wrong | 809 wrong | 732 window | 809 window | Other 208 seeds |
+|---|---|---|---|---|---|
+| off (PR #48) | 6.0% | 12.3% | 0.94 / 0.92 / 0.93 | 0.82 / 0.80 / 0.89 | — |
+| 0.5 | 2.3% | 1.1% | 0.97 / 0.96 / 0.98 | 0.99 / 0.99 / 0.99 | unchanged |
+| 1 | 2.3% | 1.1% | — | — | unchanged |
+| 2 | 1.2% | 1.1% | — | — | unchanged |
+
+Every value passes; merging fires only on 732 and 809.
+
+Matching (20,000 steps) and turning (8,000) on 201–210 stay 10/10 at every
+value. With `merge` off, `hold` (matching and turning, `--judge`), `walls`
+and `staged_grid` print the same bytes as main at 77cc882.
+
+**Picked: `merge` 0.5**, the smallest passing value (D130). True looks are
+at least 8 apart, so 0.5 sits far below any real pair.
+
+**Marks (pinned, D130; D36's, unchanged).** Per world, on 3301–3500 (200
+seeds), one run:
+
+1. **Absolute.** A seed passes if one-ahead ≥ 95%, two-ahead ≥ 90% and after
+   stares ≥ 5 ≥ 90%, scored as docs/facing (last 100 scored steps; the
+   long-stare mark over the second half). `Interval::share(..).at_least(0.95)`:
+   met only if the whole 90% interval is at or above 0.95.
+2. **Paired.** Wrong one-ahead over the last 100 scored steps, candidate vs
+   gated context (matching) and gated e-prop (walking) on the same seed.
+   `Interval::change(..).at_most(-0.5)`: met if the whole interval is at or
+   below −50%. Raw difference beside the %.
+3. **Leak check.** No-memory control on matching: median one-ahead ≤ 80%,
+   else stop and find the leak.
+
+Lengths: **walking 800,000 steps** (was 400,000; fixed, not tuned), matching
+20,000, turning 8,000 (sanity row, not judged). Walking baselines and the
+GRU+BPTT ceiling run 800,000 steps too. Why 800,000: at 400,000 a learner
+with no twins sits on mark 1's line (about 2.4 of 200 clean seeds miss the
+100-step window by chance), it is still learning there, and the four
+window-noise seeds score 0.97–1.00 at 800,000 (§ Seed 809 diagnosis).
+
+Reading: #633 is met if marks 1 and 2 are met in both matching and walking.
+Any miss or unclear is reported as such; a miss with this local learner sends
+Q11 to Nano (D35). A pass does not turn merging on anywhere else (D1).
+
+Reported, not judged: GRU+BPTT ceiling (walking), probes, turning row.
+Walking marks at step 400,000 are not reported: the harness scores only at
+the end of a life.
+
+**Run.** `.github/judge/run.sh`, started once by the `judge` label on the PR
+(long runs go on GitHub):
+
+```
+hold --stage matching --judge --from 3301 --seeds 200 --merge 0.5
+hold --stage walking  --judge --from 3301 --seeds 200 --merge 0.5 --steps 800000
+hold --stage turning  --judge --from 3301 --seeds 200 --merge 0.5
+facing --stage walking --gru --from 3301 --seeds 200 --steps 800000
+```
+
+First attempt (run 47818896262, head b17998b): the runner ran out of memory
+about 4 minutes in, when 200 GRU lives of 800,000 steps started at once (BPTT
+holds about 300 MB per life), and was shut down before anything was uploaded.
+No result from it was seen. `facing` now runs GRU lives 8 at a time (same
+output bytes), and the run is started again on the same commit's settings.
+
+Smoke: the same on 101–102 with short lives. Afterwards 3301–3500 are spent;
+#1164 keeps 3501–3700 (D108).
+
+### Re-judge results (judged once, seeds 3301–3500, run 47820201201, head f31d79f)
+
+Medians over 200 seeds; accuracy over the last 100 scored steps; walking
+800,000 steps, matching 20,000, turning 8,000; candidate `merge` 0.5.
+
+| World | Learner | One-ahead | Two-ahead | After stares ≥ 5 | Heading probe | Centre-direction probe | Seeds passing |
+|---|---|---|---|---|---|---|---|
+| Matching | clones + merging | 1.00 | 1.00 | 1.00 | 1.00 | — | 200/200 |
+| | gated context | 0.76 | 0.76 | 0.75 | 0.54 | — | 0/200 |
+| | no memory | 0.75 | 0.75 | 0.75 | 0.68 | — | 0/200 |
+| Walking + ring | clones + merging | 0.99 | 0.99 | 0.99 | 1.00 | 0.99 | 200/200 |
+| | gated e-prop | 0.86 | 0.85 | 0.86 | 0.89 | 0.50 | 0/200 |
+| | GRU+BPTT (ceiling) | 1.00 | 1.00 | 1.00 | — | 0.76 | 195/200 |
+| Turning (sanity) | clones + merging | 1.00 | 1.00 | 1.00 | 1.00 | — | 200/200 |
+| | gated context | 1.00 | 1.00 | 1.00 | 0.58 | — | 200/200 |
+
+**Marks:**
+
+| World | 1. Seeds passing (bottom ≥ 0.95) | 2. Fewer wrong (top ≤ −50%) | 3. Leak |
+|---|---|---|---|
+| Matching | **met**: 200/200, [0.987, 1.000] | **met**: −96% [−96%, −96%]; raw 24.52 → 0.00 wrong per 100 (−24.52) | no leak (0.75) |
+| Walking | **met**: 200/200, [0.987, 1.000] | **met**: −89% [−90%, −88%]; raw 14.48 → 0.95 wrong per 100 (−13.53) | — |
+
+**Reading: #633 is met.** Marks 1 and 2 are met in both worlds, with a local
+learner, so Q11 does not come up. The candidate is the D40 clone learner with
+look merging at 0.5 (D131); merging stays off by default everywhere else, and
+using the clone learner in the grid apprentice is still a D1 change.
+
+- Every walking seed passes, where 194/200 did at 400,000 steps without
+  merging. Which of the two changes (merging, or the longer life) carried it
+  is not separated by this run: one candidate per run (D13).
+- The GRU ceiling misses 5 seeds (3305, 3326, 3333, 3347, 3351) and reads
+  centre direction at 0.76; the clones read it at 0.99.
+- Turning is a sanity row: both learners make no mistakes, so the paired mark
+  has nothing to measure.
+
+Seeds 3301–3500 are now spent; #1164 keeps 3501–3700 (D108).
+
+### Attribution: look merging vs the longer life (report only, D152)
+
+Designed after the verdict, because the judged run changed two things at
+once (merging on, walking 400,000 → 800,000 steps). No verdict, no marks, no
+intervals, no fresh seeds: it reruns the spent, judged walking lives on
+3301–3500 and the § Re-judge results above stand as judged (run 47820201201).
+
+Arms (clone learner, D40 settings, walking with the ring; `hold --csv` writes
+per-seed scores): **B** merging 0.5 at 400,000; **C** merging off at 800,000;
+**D** merging 0.5 at 800,000, which must reproduce the judged walking row
+exactly, or nothing else is reported (checked by hand; the script checks only that arms exit cleanly). Merging off at 400,000 is not run.
+
+Reported per arm: seeds passing D36's per-seed marks (missed seeds listed),
+wrong one-ahead per last 100 scored steps (mean and median), and medians of
+one-, two-ahead and after stares ≥ 5. Seeds whose scores differ between C
+and D are listed, with pass/fail for each in both. That is a proxy for where
+merging acted: no merge event is logged, so a merge that changed no score
+would not show.
+
+**Results (run 47921968426, head 3383195; report only).** The reproduction
+gate holds, checked by hand after the run: D's printed `clones` walking row
+matches the judged one in run 47820201201 byte for byte (200/200, same
+medians). The judged artifact has no per-seed scores, so per-seed identity
+with the judged lives is not checked. `.github/judge/run.sh` itself checks
+only that each arm exits cleanly; it does not compare D with the judged run.
+
+Archives (GitHub Actions artifacts, both expire 2027-03-07 UTC; no durable
+copy exists elsewhere):
+
+- Judged run: [run 47820201201, artifact `judge`](https://github.com/baileyrd/Apprentice-AI/actions/runs/47820201201/artifacts/16086798749),
+  SHA-256 `ce5a6c6d057785ad285689c6d46c156183a9ce37f4deb6e5944777e37c233f7b`.
+- This report-only run: [run 47921968426, artifact `judge`](https://github.com/baileyrd/Apprentice-AI/actions/runs/47921968426/artifacts/16115736771),
+  SHA-256 `5eb56658ca4353ef2ea9aac948c72e7240e92a916f12906091943ae15389fccc`.
+
+| Arm | Merging | Steps | Seeds passing | Wrong per last 100, mean (median) | One / two / after stares (medians) |
+|---|---|---|---|---|---|
+| B | 0.5 | 400,000 | 198/200 (missed 3306, 3324) | 1.55 (1) | 0.99 / 0.98 / 0.98 |
+| C | off | 800,000 | 200/200 | 0.95 (1) | 0.99 / 0.99 / 0.99 |
+| D | 0.5 | 800,000 | 200/200 | 0.95 (1) | 0.99 / 0.99 / 0.99 |
+
+- **Scores differ between C and D on 2 of 200 seeds** (3474, 3477). That
+  is not a direct count of merges, which the run doesn't log; it only shows
+  where merging changed a score. Both seeds pass in C and in D with the same
+  wrong count (1 and 0). On 3474 the place probe moves 0.93 → 0.95 and after
+  stares moves in the fourth decimal; on 3477 two-ahead moves 0.99 → 1.00 and
+  after stares in the fourth decimal. No seed in this block fails without
+  merging at 800,000, so merging had nothing to rescue here (about 1 seed in
+  200 is expected to grow a twin look, § Seed 809 diagnosis).
+- **The longer life carried the walking result on these seeds.** With
+  merging on, 400,000 steps miss 2 seeds (3306, 3324, both 0.94 one-ahead,
+  the window-noise kind) and 800,000 pass them (0.99).
+- **What this can't say.** Merging off at 400,000 was not run, so the
+  interaction is not identified and the original change (PR #48 → judged) is
+  not split into parts. C vs D is merging's effect at 800,000; B vs D is
+  length's effect with merging on. Merging's value rests on the spent-seed
+  tuning (732 and 809 recover), not on this block.
+
+## Re-judge main's learner at 800,000 steps (card #1184; D154, D155)
+
+Status: pinned here before any run on 4101–4300 (D13). Nano OK'd this run
+and the seeds on 2026-12-08 (D154, answering Q34). One candidate, judged once.
+
+**The candidate.** Main's D40 clone learner, unchanged (clones 16, recruit 5,
+persist 1, jitter 0.001), with no look merging (main has no merge option;
+PR #84 closed unmerged).
+
+**Disclosed before the run.** On spent 3301–3500, D152's arm C (this same
+learner, merging off, 800,000 steps) passed 200/200 (§ Attribution). That was
+a report on spent seeds, not a verdict, and it is why this run was chosen.
+
+**Marks (D36's, as in D130, unchanged).** Per world, on 4101–4300 (200
+seeds), one run:
+
+1. **Absolute.** A seed passes if one-ahead ≥ 95%, two-ahead ≥ 90% and after
+   stares ≥ 5 ≥ 90% (last 100 scored steps; the long-stare mark over the
+   second half). `Interval::share(..).at_least(0.95)`.
+2. **Paired.** Wrong one-ahead over the last 100 scored steps vs gated
+   context (matching) and gated e-prop (walking), same seeds.
+   `Interval::change(..).at_most(-0.5)`; raw difference beside the %.
+3. **Leak check.** No-memory control on matching: median one-ahead ≤ 80%.
+
+Lengths: walking with the ring 800,000 steps, matching 20,000, turning 8,000
+(sanity row, not judged). Baselines and the GRU+BPTT ceiling run on the same
+seeds and lengths; the ceiling is reported, not judged.
+
+**Harness changes for the run (D155), code only, no learner change.** `hold`'s
+walking e-prop baseline lives as long as `--steps` (on main it was fixed at
+400,000), and `facing --gru` runs lives 8 at a time to avoid the out-of-memory
+failure of run 47818896262 (same output bytes). At default lengths every
+output is byte-identical to main.
+
+**Reading.** Met (marks 1 and 2 in both matching and walking): #633 moves to
+Done; the learner gate for #1164 and #1165 lifts, each still needing Nano's OK
+for its reserved block. Missed with this local learner: Q11 goes to Nano
+(D35), #633 stays open. Unclear: ask the expert whether to widen or stop.
+
+**Run.** `.github/judge/run.sh` on the run PR, started once by the `judge`
+label: `hold --stage matching|turning --judge --from 4101 --seeds 200`,
+`hold --stage walking --judge --from 4101 --seeds 200 --steps 800000`,
+`facing --stage walking --gru --from 4101 --seeds 200 --steps 800000`.
+Smoke on 101–102. Afterwards 4101–4300 are spent; next fresh 4301+.
