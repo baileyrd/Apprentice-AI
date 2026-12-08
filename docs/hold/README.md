@@ -542,3 +542,26 @@ label: `hold --stage matching|turning --judge --from 4101 --seeds 200`,
 `hold --stage walking --judge --from 4101 --seeds 200 --steps 800000`,
 `facing --stage walking --gru --from 4101 --seeds 200 --steps 800000`.
 Smoke on 101–102. Afterwards 4101–4300 are spent; next fresh 4301+.
+
+### Results (judged once, seeds 4101–4300, run 47966092701, head d40e049)
+
+Read by the marks pinned above, unchanged. Judge run
+[47966092701](https://github.com/baileyrd/Apprentice-AI/actions/runs/47966092701)
+on PR #89, artifact `judge` (id 16143729344, zip SHA-256
+`b14dc69d5103c1e4debe4e1b433b5136f3fe664c7d8e7f0743592f8c1c864e53`, expires
+2027-03-08 UTC). Learner: main's D40 clones (16, recruit 5, persist 1,
+jitter 0.001), no merging.
+
+| World | 1 seeds passing | 2 fewer wrong (paired) | raw wrong /100 | 3 leak | Verdict |
+|---|---|---|---|---|---|
+| matching (20,000) | 200/200, +1.000 [+0.987, +1.000] met | −96.1% [−96.1%, −96.0%] met | gated 24.61 → clones 0.00 (−24.61) | no-memory 0.75 ≤ 0.80, no leak | **met** |
+| walking + ring (800,000) | 200/200, +1.000 [+0.987, +1.000] met | −88.4% [−89.2%, −87.7%] met | gated e-prop 13.78 → clones 0.91 (−12.88) | — | **met** |
+| turning (8,000, sanity) | 200/200 | gated 0.00 → 0.00 | — | — | not judged |
+
+Walking medians: one-ahead 0.99, two-ahead 0.99, after stares 0.99; gated
+e-prop passed 0/200. GRU+BPTT ceiling (walking, 800,000, reported, not
+judged): 197/200 (misses 4123, 4256, 4257).
+
+**Reading (as pinned): #633 met** with main's learner, in both matching and
+walking. Look merging is not needed for this verdict. 4101–4300 are spent;
+next fresh 4301+.
