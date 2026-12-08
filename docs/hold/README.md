@@ -497,3 +497,48 @@ copy exists elsewhere):
   not split into parts. C vs D is merging's effect at 800,000; B vs D is
   length's effect with merging on. Merging's value rests on the spent-seed
   tuning (732 and 809 recover), not on this block.
+
+## Re-judge main's learner at 800,000 steps (card #1184; D154, D155)
+
+Status: pinned here before any run on 4101–4300 (D13). Nano OK'd this run
+and the seeds on 2026-12-08 (D154, answering Q34). One candidate, judged once.
+
+**The candidate.** Main's D40 clone learner, unchanged (clones 16, recruit 5,
+persist 1, jitter 0.001), with no look merging (main has no merge option;
+PR #84 closed unmerged).
+
+**Disclosed before the run.** On spent 3301–3500, D152's arm C (this same
+learner, merging off, 800,000 steps) passed 200/200 (§ Attribution). That was
+a report on spent seeds, not a verdict, and it is why this run was chosen.
+
+**Marks (D36's, as in D130, unchanged).** Per world, on 4101–4300 (200
+seeds), one run:
+
+1. **Absolute.** A seed passes if one-ahead ≥ 95%, two-ahead ≥ 90% and after
+   stares ≥ 5 ≥ 90% (last 100 scored steps; the long-stare mark over the
+   second half). `Interval::share(..).at_least(0.95)`.
+2. **Paired.** Wrong one-ahead over the last 100 scored steps vs gated
+   context (matching) and gated e-prop (walking), same seeds.
+   `Interval::change(..).at_most(-0.5)`; raw difference beside the %.
+3. **Leak check.** No-memory control on matching: median one-ahead ≤ 80%.
+
+Lengths: walking with the ring 800,000 steps, matching 20,000, turning 8,000
+(sanity row, not judged). Baselines and the GRU+BPTT ceiling run on the same
+seeds and lengths; the ceiling is reported, not judged.
+
+**Harness changes for the run (D155), code only, no learner change.** `hold`'s
+walking e-prop baseline lives as long as `--steps` (on main it was fixed at
+400,000), and `facing --gru` runs lives 8 at a time to avoid the out-of-memory
+failure of run 47818896262 (same output bytes). At default lengths every
+output is byte-identical to main.
+
+**Reading.** Met (marks 1 and 2 in both matching and walking): #633 moves to
+Done; the learner gate for #1164 and #1165 lifts, each still needing Nano's OK
+for its reserved block. Missed with this local learner: Q11 goes to Nano
+(D35), #633 stays open. Unclear: ask the expert whether to widen or stop.
+
+**Run.** `.github/judge/run.sh` on the run PR, started once by the `judge`
+label: `hold --stage matching|turning --judge --from 4101 --seeds 200`,
+`hold --stage walking --judge --from 4101 --seeds 200 --steps 800000`,
+`facing --stage walking --gru --from 4101 --seeds 200 --steps 800000`.
+Smoke on 101–102. Afterwards 4101–4300 are spent; next fresh 4301+.
