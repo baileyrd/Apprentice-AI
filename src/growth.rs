@@ -550,7 +550,10 @@ mod tests {
 
     #[test]
     fn snapshots_are_regular_and_firsts_come_once_per_world() {
-        let setting = Setting::from(crate::memory::Recall::default());
+        let setting = Setting::from(crate::memory::Recall {
+            replay_budget: None,
+            ..crate::memory::Recall::default()
+        });
         let (g, stays) = grow(&Plan::plain(setting), SEED).expect("world");
         assert_eq!(g.snapshots.len(), LIFE_STEPS / EVERY);
         assert!(

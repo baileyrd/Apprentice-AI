@@ -99,7 +99,8 @@ pub struct Recall {
     /// `None` keeps the table.
     pub pattern_net: Option<PatternNet>,
     /// Most diary entries, besides meals, one sleep replays into the map:
-    /// the most "surprising". `None` replays them all.
+    /// the most "surprising". `None` replays them all. The default is
+    /// [`Recall::REPLAY_BUDGET`] (D157).
     pub replay_budget: Option<usize>,
     /// How sleep teaches the patterns' network; `None` teaches it every
     /// diary entry.
@@ -163,6 +164,12 @@ pub struct Traffic {
     pub taught: u64,
 }
 
+impl Recall {
+    /// Most diary entries one sleep replays by default (D157): PR #23 cut
+    /// replays by 73% with nothing lost.
+    pub const REPLAY_BUDGET: usize = 144;
+}
+
 impl Default for Recall {
     fn default() -> Self {
         Self {
@@ -179,7 +186,7 @@ impl Default for Recall {
             pattern_min: 20,
             gate: None,
             pattern_net: Some(PatternNet::default()),
-            replay_budget: None,
+            replay_budget: Some(Self::REPLAY_BUDGET),
             net_replay: None,
             fair_mix: false,
         }
@@ -905,7 +912,14 @@ mod tests {
     }
 
     fn memory() -> Memory {
-        Memory::new(Rates::default(), Recall::default())
+        // Tests here read what a sleep replays, so they replay everything.
+        Memory::new(
+            Rates::default(),
+            Recall {
+                replay_budget: None,
+                ..Recall::default()
+            },
+        )
     }
 
     fn at(offset: Pos, view: [Cell; VIEW * VIEW]) -> Observation {
@@ -1154,6 +1168,7 @@ mod tests {
             Recall {
                 capacity: 1_000,
                 patterns,
+                replay_budget: None,
                 ..Recall::default()
             },
         )
