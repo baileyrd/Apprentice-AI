@@ -1,9 +1,11 @@
 # Walls: the stage after walking (card #1164)
 
-Status: design and marks pinned before any run (D13). Design rows D105–D112, D126.
-Built and tuned on spent seeds only; **not judged**. The judging run waits
-until #633 accepts a learner (#1184 reports met) and Nano OKs the fresh
-block (D105, D108). On tuning seeds the provisional learner does **not** meet
+Status: design and marks pinned before any run (D13). Design rows D105–D112, D126, D159.
+Built and tuned on spent seeds only; **judged once on fresh 3501–3700: walls
+not learned, walking decayed during C** (D160, § Results).
+#633 accepted main's D40 clone learner (D156) and Nano OKed a walls block
+(2026-12-08T19:27Z, D159); the candidate is that learner, unchanged, at the
+life and marks below. On tuning seeds the provisional learner does **not** meet
 the walls marks (§ Changes before judging). Edge rule: the edge is a wall
 only when walls go up (Q24, D111), Nano's pick on a decision card in the
 project thread, 2026-12-07T08:44Z, as reported by the #1164 thread; not
@@ -189,15 +191,35 @@ gets harder (B one-ahead 0.85–0.95), and walls come before the walls stage
 (D10). Not adopted: Nano kept the edge rule as pinned, walking first,
 then walls (D111, 2026-12-07; reported, see Status).
 
+## Results (seeds 3501–3700, D160)
+
+Judge run 48145421441 (PR #91, head 1ce2f43): main's D40 clone learner,
+pinned life, marks as pinned (reading B). Judged once; nothing recast.
+
+| Mark | Result | Raw |
+|---|---|---|
+| 1 bump one-ahead | 0/200, share +0.000 [+0.000, +0.013]: **missed** | mean 0.530 (0.40–0.67) |
+| 2 walls world | 0/200, share +0.000 [+0.000, +0.013]: **missed** | C one-ahead 0.830, two-ahead 0.821, after stares 0.812 |
+| 3 turning drop | +0.000 [+0.000, +0.000]: **held** | 1.000 after B and after C |
+| 4 walking drop | +0.056 [+0.053, +0.058]: **decayed** | 0.978 after B, 0.922 after C |
+
+Reported, not judged: false touch 0.000; bumps per 1,000 C steps 61.1;
+end-of-B one-ahead 0.985, two-ahead 0.979, after stares 0.981.
+
+**Reading (D160):** walls not learned (marks 1 and 2 missed). Mark 4's
+"decayed" line holds too, but its "learned" contradicts marks 1 and 2, so it
+reads in its own terms: walking decayed during C while walls were not
+learned; this goes to #1165 as a forgetting result. Tuning seeds 201–210 had
+predicted the miss (0/10, § Changes before judging). Next, per D151: fix the
+learner as a follow-on to #633 (D105, D110), local only, tuned on spent seeds,
+then re-judge walls as pinned on a new block Nano OKs. Q23 (bump cost) stays
+parked: D11 adds a cost only once bumps are predicted.
+
 ## Seeds (D108)
 
-Tune on spent 201–210, smoke on spent 101–102. Judge once on 200 fresh
-seeds, spent only after #633 accepts a learner and Nano OKs a block for this
-card. No walls block is reserved or approved yet. Blocks already taken by
-other cards: 3101–3300 are spent (card #544, PR #73), and 3301–3500 are in
-use by #1184's judge (PR #84, owner-started run 47820201201), so neither is
-available to walls. Any walls block would come after those, chosen and
-approved separately (D108); nothing here names one.
+Tune on spent 201–210, smoke on spent 101–102. Judge once on fresh
+3501–3700 (D108, D159; Nano's OK 2026-12-08), spent once the judge run
+starts. `src/bin/walls.rs` prints a reading only for that block.
 
 ## Layout (D108)
 

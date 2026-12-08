@@ -3,21 +3,11 @@
 # run it once on GitHub (long runs go there). Output: the `judge`
 # artifact (stdout plus runs/).
 #
-# Card #1184/#633 (D154, D155): main's clone learner, unchanged, judged once
-# on fresh seeds 4101-4300. Marks pinned in docs/hold § Re-judge main's
-# learner at 800,000 steps (PR #88). Walking, its e-prop baseline and the GRU
-# ceiling run 800,000 steps.
+# Card #1164 (D108; Nano's OK 2026-12-08): the walls stage, main's D40 clone
+# learner at the pinned life, judged once on fresh seeds 3501-3700. Marks
+# pinned in docs/walls § Marks (reading B, D126).
 set -euo pipefail
-cargo build --release --bin hold --bin facing
+cargo build --release --bin walls
 mkdir -p runs
-B=./target/release
-S="--from 4101 --seeds 200"
-$B/hold --stage matching --judge $S > runs/matching.txt
-$B/hold --stage turning --judge $S > runs/turning.txt
-$B/hold --stage walking --judge $S --steps 800000 > runs/walking.txt &
-w=$!
-$B/facing --stage walking --gru $S --steps 800000 > runs/gru.txt &
-g=$!
-wait "$w"
-wait "$g"
-for f in matching turning walking gru; do echo "== $f"; cat "runs/$f.txt"; done
+./target/release/walls --from 3501 --seeds 200 > runs/walls.txt
+cat runs/walls.txt
