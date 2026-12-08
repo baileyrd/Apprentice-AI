@@ -455,8 +455,10 @@ exactly, or nothing else is reported (checked by hand; the script checks only th
 
 Reported per arm: seeds passing D36's per-seed marks (missed seeds listed),
 wrong one-ahead per last 100 scored steps (mean and median), and medians of
-one-, two-ahead and after stares ≥ 5. "Merging fires" is read as the seeds
-whose scores differ between C and D, with pass/fail for each in both.
+one-, two-ahead and after stares ≥ 5. Seeds whose scores differ between C
+and D are listed, with pass/fail for each in both. That is a proxy for where
+merging acted: no merge event is logged, so a merge that changed no score
+would not show.
 
 **Results (run 47921968426, head 3383195; report only).** The reproduction
 gate holds, checked by hand after the run: D's printed `clones` walking row
@@ -465,18 +467,28 @@ medians). The judged artifact has no per-seed scores, so per-seed identity
 with the judged lives is not checked. `.github/judge/run.sh` itself checks
 only that each arm exits cleanly; it does not compare D with the judged run.
 
+Archives (GitHub Actions artifacts, both expire 2027-03-07 UTC; no durable
+copy exists elsewhere):
+
+- Judged run: [run 47820201201, artifact `judge`](https://github.com/baileyrd/Apprentice-AI/actions/runs/47820201201/artifacts/16086798749),
+  SHA-256 `ce5a6c6d057785ad285689c6d46c156183a9ce37f4deb6e5944777e37c233f7b`.
+- This report-only run: [run 47921968426, artifact `judge`](https://github.com/baileyrd/Apprentice-AI/actions/runs/47921968426/artifacts/16115736771),
+  SHA-256 `5eb56658ca4353ef2ea9aac948c72e7240e92a916f12906091943ae15389fccc`.
+
 | Arm | Merging | Steps | Seeds passing | Wrong per last 100, mean (median) | One / two / after stares (medians) |
 |---|---|---|---|---|---|
 | B | 0.5 | 400,000 | 198/200 (missed 3306, 3324) | 1.55 (1) | 0.99 / 0.98 / 0.98 |
 | C | off | 800,000 | 200/200 | 0.95 (1) | 0.99 / 0.99 / 0.99 |
 | D | 0.5 | 800,000 | 200/200 | 0.95 (1) | 0.99 / 0.99 / 0.99 |
 
-- **Merging fires on 2 of 200 seeds** (3474, 3477: scores differ between C
-  and D). Both pass in C and in D with the same wrong count (1 and 0); only
-  the two-ahead or after-stare score and the place probe move, in the third
-  decimal or less. No twin look broke a seed in this block, so merging had
-  nothing to rescue here (about 1 seed in 200 is expected to grow one,
-  § Seed 809 diagnosis).
+- **Scores differ between C and D on 2 of 200 seeds** (3474, 3477). That
+  is not a direct count of merges, which the run doesn't log; it only shows
+  where merging changed a score. Both seeds pass in C and in D with the same
+  wrong count (1 and 0). On 3474 the place probe moves 0.93 → 0.95 and after
+  stares moves in the fourth decimal; on 3477 two-ahead moves 0.99 → 1.00 and
+  after stares in the fourth decimal. No seed in this block fails without
+  merging at 800,000, so merging had nothing to rescue here (about 1 seed in
+  200 is expected to grow a twin look, § Seed 809 diagnosis).
 - **The longer life carried the walking result on these seeds.** With
   merging on, 400,000 steps miss 2 seeds (3306, 3324, both 0.94 one-ahead,
   the window-noise kind) and 800,000 pass them (0.99).
