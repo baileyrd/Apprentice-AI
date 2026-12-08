@@ -178,13 +178,17 @@ fn show(i: &Interval) -> String {
 }
 
 /// The best earlier local learner for `stage`, on the same settings as
-/// docs/facing judged it.
-fn baseline(stage: Stage, seeds: &[u64]) -> Result<(&'static str, Vec<Score>), String> {
+/// docs/facing judged it; walking lives as long as the clones' (`steps`).
+fn baseline(
+    stage: Stage,
+    steps: usize,
+    seeds: &[u64],
+) -> Result<(&'static str, Vec<Score>), String> {
     match stage {
         Stage::Walking | Stage::Walls => {
             let life = EpropLife {
                 stage,
-                steps: 400_000,
+                steps,
                 units: 64,
                 leaks: (0.5, 0.95),
                 rate: 0.01,
@@ -230,7 +234,7 @@ fn context(life: &Life, seeds: &[u64]) -> Result<Vec<Score>, String> {
 fn judge(a: &Args, clones: &[Score]) -> Result<(), String> {
     let n = a.seeds.len();
     let passed = clones.iter().filter(|s| passes(a.stage, s)).count();
-    let (name, base) = baseline(a.stage, &a.seeds)?;
+    let (name, base) = baseline(a.stage, a.life.steps, &a.seeds)?;
     report(a.stage, name, &a.seeds, &base);
     let leak = if a.stage == Stage::Matching {
         let none = context(&memory_life(a.stage, Memory::None), &a.seeds)?;

@@ -181,6 +181,11 @@ fn report(stage: Stage, label: &str, seeds: &[u64], scores: &[Score]) -> usize {
     passed
 }
 
+/// GRU lives run at once. BPTT keeps the whole life in memory (about
+/// 0.4 KB a step, so 300 MB at 800,000 steps): 200 at once ran a 16 GB
+/// runner out of memory (#1184).
+const CEILING_BATCH: usize = 8;
+
 /// The GRU ceiling check: 32 units, 20 epochs of BPTT in 40-step chunks,
 /// then 4,000 frozen steps scored. Always with the ring.
 fn execute_ceiling(a: &Args) -> Result<(), String> {
@@ -207,15 +212,16 @@ fn execute_ceiling(a: &Args) -> Result<(), String> {
     println!(
         "learner    one    two  stare5+  probe  probe NS  most NS  place  centre   passed (medians)"
     );
-    let handles: Vec<_> = a
-        .seeds
-        .iter()
-        .map(|&seed| thread::spawn(move || ceiling(&c, seed)))
-        .collect();
-    let scores = handles
-        .into_iter()
-        .map(|h| h.join().map_err(|_| "a life panicked".to_string()))
-        .collect::<Result<Vec<Score>, String>>()?;
+    let mut scores = Vec::with_capacity(a.seeds.len());
+    for batch in a.seeds.chunks(CEILING_BATCH) {
+        let handles: Vec<_> = batch
+            .iter()
+            .map(|&seed| thread::spawn(move || ceiling(&c, seed)))
+            .collect();
+        for h in handles {
+            scores.push(h.join().map_err(|_| "a life panicked".to_string())?);
+        }
+    }
     verdict(a, "gru", &scores);
     Ok(())
 }
