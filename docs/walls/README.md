@@ -1,9 +1,10 @@
 # Walls: the stage after walking (card #1164)
 
-Status: design and marks pinned before any run (D13). Design rows D105–D112, D126.
-Built and tuned on spent seeds only; **not judged**. The judging run waits
-until #633 accepts a learner (#1184 reports met) and Nano OKs the fresh
-block (D105, D108). On tuning seeds the provisional learner does **not** meet
+Status: design and marks pinned before any run (D13). Design rows D105–D112, D126, D159.
+Built and tuned on spent seeds only; judging once on fresh 3501–3700 (D159).
+#633 accepted main's D40 clone learner (D156) and Nano OKed a walls block
+(2026-12-08T19:27Z, D159); the candidate is that learner, unchanged, at the
+life and marks below. On tuning seeds the provisional learner does **not** meet
 the walls marks (§ Changes before judging). Edge rule: the edge is a wall
 only when walls go up (Q24, D111), Nano's pick on a decision card in the
 project thread, 2026-12-07T08:44Z, as reported by the #1164 thread; not
@@ -191,13 +192,9 @@ then walls (D111, 2026-12-07; reported, see Status).
 
 ## Seeds (D108)
 
-Tune on spent 201–210, smoke on spent 101–102. Judge once on 200 fresh
-seeds, spent only after #633 accepts a learner and Nano OKs a block for this
-card. No walls block is reserved or approved yet. Blocks already taken by
-other cards: 3101–3300 are spent (card #544, PR #73), and 3301–3500 are in
-use by #1184's judge (PR #84, owner-started run 47820201201), so neither is
-available to walls. Any walls block would come after those, chosen and
-approved separately (D108); nothing here names one.
+Tune on spent 201–210, smoke on spent 101–102. Judge once on fresh
+3501–3700 (D108, D159; Nano's OK 2026-12-08), spent once the judge run
+starts. `src/bin/walls.rs` prints a reading only for that block.
 
 ## Layout (D108)
 

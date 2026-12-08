@@ -13,7 +13,7 @@ usage: walls [--from SEED] [--seeds N] [--turning S] [--walking S] [--walls S]
 
 Seeds FROM..FROM+N-1 (default 101..102, smoke; tune on --from 201 --seeds 10).
 Prints each seed, then the marks. A reading is printed only for the judging
-block, which is not allocated yet (D108): it is set here once Nano OKs it.";
+block, 3501..3700 (Nano's OK 2026-12-08, D108).";
 
 const PASS_ONE: f64 = 0.95;
 const PASS_TWO: f64 = 0.90;
@@ -21,8 +21,8 @@ const PASS_LONG: f64 = 0.90;
 const PASS_SHARE: f64 = 0.95;
 /// Marks 3 and 4: largest drop that counts as held.
 const HELD_DROP: f64 = 0.05;
-/// The judging block (D108): none until Nano OKs one, so no run reads.
-const JUDGED: Option<std::ops::RangeInclusive<u64>> = None;
+/// The judging block (D108; Nano's OK 2026-12-08): judged once.
+const JUDGED: Option<std::ops::RangeInclusive<u64>> = Some(3501..=3700);
 
 struct Args {
     seeds: Vec<u64>,
