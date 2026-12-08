@@ -52,10 +52,14 @@ fn parse(args: &[String]) -> Result<Args, String> {
     if life.clones == 0 || n == 0 {
         return Err("--clones and --seeds must be at least 1".into());
     }
-    Ok(Args {
-        seeds: (from..from + n).collect(),
-        life,
-    })
+    let seeds: Vec<u64> = (from..from + n).collect();
+    let touches_block = JUDGED.is_some_and(|b| seeds.iter().any(|s| b.contains(s)));
+    if touches_block && life != Life::PINNED {
+        return Err(
+            "the judging block runs only the pinned life (D159): drop the overrides".into(),
+        );
+    }
+    Ok(Args { seeds, life })
 }
 
 fn at_least(x: Option<f64>, mark: f64) -> bool {
@@ -194,5 +198,36 @@ fn main() -> ExitCode {
             eprintln!("{e}\n{USAGE}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|a| a.to_string()).collect()
+    }
+
+    #[test]
+    fn judging_block_refuses_overrides() {
+        let bad = parse(&args(&[
+            "--from", "3501", "--seeds", "200", "--walls", "2000000",
+        ]));
+        assert!(bad.is_err());
+        let edge = parse(&args(&["--from", "3700", "--seeds", "1", "--clones", "8"]));
+        assert!(edge.is_err());
+    }
+
+    #[test]
+    fn judging_block_and_spent_seeds_accept_their_runs() {
+        let judged = parse(&args(&["--from", "3501", "--seeds", "200"])).unwrap();
+        assert_eq!(judged.life, Life::PINNED);
+        assert!(
+            parse(&args(&[
+                "--from", "201", "--seeds", "10", "--walls", "2000000"
+            ]))
+            .is_ok()
+        );
     }
 }
