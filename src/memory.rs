@@ -110,12 +110,12 @@ pub struct Recall {
     /// proportions.
     pub fair_mix: bool,
     /// Weights squares that never change more when judging a map's fit
-    /// (card #511, D161); `None` weighs every square alike.
+    /// (card #511, D166); `None` weighs every square alike.
     pub landmarks: Option<Landmarks>,
 }
 
 /// Self-learned landmarks: a square's stability is read from the
-/// apprentice's own sightings of it, never from what it is (D161).
+/// apprentice's own sightings of it, never from what it is (D166).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Landmarks {
     /// Extra weight a fully stable, well-seen square gets.

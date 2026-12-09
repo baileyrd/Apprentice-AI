@@ -90,7 +90,7 @@ Per-seed numbers are in [relearn/relearn.csv](relearn/relearn.csv) (column
 
 ## Landmarks
 
-Card #511, rows D161–D164. Pinned here before any run (D13). Off by default
+Card #511, rows D166–D169. Pinned here before any run (D13). Off by default
 (`Recall::landmarks: None`); with it off every output is byte-identical (D30).
 
 **The piece.** Each map keeps, per square it has sighted while active, `n`
@@ -120,13 +120,13 @@ Met only if M1, M2 and M3 all hold. A miss means fix the piece, not drop it
 
 **Tuning.** `gain` ∈ {1, 2, 4} × `cap` ∈ {4, 8, 16}, spent seeds 101–110,
 smoke on 101–102, picked by M1 first, never by M2 or M3. Every row is
-disclosed below before judging. Judging: reserved block 4301–4500, **not
+disclosed below before judging. Judging: reserved block 4501–4700, **not
 allocated, not spent** until Nano OKs it (D14); one candidate, one run.
 
 Reproduce: `cargo run --release --bin landmarks -- --grid` (tuning),
-`--seeds 4301-4500 --gain G --cap C` (judging, only after the OK).
+`--seeds 4501-4700 --gain G --cap C` (judging, only after the OK).
 
-### Tuning, disclosed (spent seeds 101–110, home test only, D164)
+### Tuning, disclosed (spent seeds 101–110, home test only, D169)
 
 Wrong answers per home test after 100 steps, mean over 10 seeds; off = 0.600.
 Raw on − off, 90% interval.
@@ -144,7 +144,7 @@ Raw on − off, 90% interval.
 | 4 | 16 | 0.400 | −0.200 [−0.419, +0.019] |
 
 Pick by M1 first: gain 2 with cap 4 and cap 8 tie. The tie was not pinned;
-I took cap 8, the design default (D161). **Candidate: gain 2, cap 8.** All
+I took cap 8, the design default (D166). **Candidate: gain 2, cap 8.** All
 but one cell stay inside the D15 limit; nothing here is a verdict (ten seeds,
 spent, tuning only).
 
@@ -152,4 +152,4 @@ Smoke of the candidate on the same spent seeds (full `landmarks` run, 101–110;
 not a verdict, these seeds shaped the pick): M1 −0.400 [−0.903, +0.103];
 wrong@300 −0.200 [−0.610, +0.210]; M2 carry E meals first 1k +0.8%
 [−2.4%, +4.2%] (67.8 → 68.3); M3 bush meals +0.5% [−0.3%, +1.3%], bush
-sleeps −12.6% [−22.4%, −1.6%] (4.50 → 3.60). Judging on 4301–4500 is not run.
+sleeps −12.6% [−22.4%, −1.6%] (4.50 → 3.60). Judging on 4501–4700 is not run.

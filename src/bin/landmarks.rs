@@ -1,4 +1,4 @@
-//! Self-learned landmarks (card #511, D161-D164): does weighting squares that
+//! Self-learned landmarks (card #511, D166-D169): does weighting squares that
 //! never change more, when judging a map's fit, keep the home test, adaptation
 //! and bush sleeps intact? Marks are in docs/recognition/README.md § Landmarks.
 
@@ -16,7 +16,7 @@ usage: landmarks [--seeds LIST] [--gain G] [--cap C] [--grid] [--out DIR]
 
 Seeds as ranges (default 101-110, spent tuning seeds). Lives each seed with
 landmarks off and on (gain G default 2, cap C default 8), paired. With --grid
-runs the pinned tuning grid, gain 1,2,4 x cap 4,8,16, home test only (D164
+runs the pinned tuning grid, gain 1,2,4 x cap 4,8,16, home test only (D169
 picks by M1), and prints M1 for each.
 Prints M1 home test wrong after 100 steps (raw), M2 carry arm E meals in the
 first 1,000 steps, M3 bush meals and sleeps; writes DIR/landmarks.csv
@@ -26,7 +26,7 @@ type Error = Box<dyn std::error::Error>;
 
 /// D15 hard limit: raw upper end of the paired home-test difference.
 const HOME_LIMIT: f64 = 0.25;
-/// D163 no-regression bar for M2 and M3.
+/// D168 no-regression bar for M2 and M3.
 const FLOOR: f64 = -0.05;
 const GRID_GAIN: [f64; 3] = [1.0, 2.0, 4.0];
 const GRID_CAP: [u32; 3] = [4, 8, 16];
@@ -186,7 +186,7 @@ fn csv(seeds: &[u64], r: &Run) -> String {
     out
 }
 
-/// Home-test wrong after 100 steps, per seed, one thread each (D164 picks
+/// Home-test wrong after 100 steps, per seed, one thread each (D169 picks
 /// by M1 alone, so the grid runs the home test only).
 fn homes(seeds: &[u64], landmarks: Option<Landmarks>) -> Result<Vec<f64>, Error> {
     let setting = Setting::from(Recall {
