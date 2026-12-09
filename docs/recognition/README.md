@@ -151,5 +151,10 @@ spent, tuning only).
 Smoke of the candidate on the same spent seeds (full `landmarks` run, 101–110;
 not a verdict, these seeds shaped the pick): M1 −0.400 [−0.903, +0.103];
 wrong@300 −0.200 [−0.610, +0.210]; M2 carry E meals first 1k +0.8%
-[−2.4%, +4.2%] (67.8 → 68.3); M3 bush meals +0.5% [−0.3%, +1.3%], bush
-sleeps −12.6% [−22.4%, −1.6%] (4.50 → 3.60). Judging on 4501–4700 is not run.
+[−2.4%, +4.2%] (67.8 → 68.3); M3 (per 1,000 steps) bush meals +0.5%
+[−0.3%, +1.3%], bush sleeps −8.8% [−16.0%, −1.1%] (1.12 → 0.90). Home rules
+off → on: at 100 steps home 9 → 10 of 10, changed 9 → 9, strangers 26 → 29 of
+30; at 300 steps strangers 26 → 29, changed 10 → 9. Carry settle step E 160 →
+110, P 250 → 170, M 80 → 80; meals P 69.2 → 67.0, M 69.1 → 69.1. (An earlier
+smoke on 4,000-step totals gave sleeps −12.6%; the per-1k rates are the pinned
+measure.) Judging on 4501–4700 is not run.
