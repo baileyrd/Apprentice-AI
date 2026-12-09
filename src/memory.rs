@@ -789,12 +789,15 @@ impl Memory {
 }
 
 impl WorldModel for Memory {
-    fn observe(&mut self, obs: &Observation) -> f64 {
+    fn observe_with(&mut self, obs: &Observation, mut each: impl FnMut(Pos, Cell, f64)) -> f64 {
         let squares = obs.view.len() as f64;
         let mut surprise = 0.0;
         for (i, &sensed) in obs.view.iter().enumerate() {
             let (dx, dy) = Observation::view_delta(i);
-            surprise += self.learn(obs.offset.shift(dx, dy), sensed);
+            let at = obs.offset.shift(dx, dy);
+            let err = self.learn(at, sensed);
+            each(at, sensed, err);
+            surprise += err;
         }
         self.t += 1;
         self.reconsider(obs.view.len());

@@ -27,6 +27,7 @@ use std::collections::{BinaryHeap, HashMap, HashSet};
 use crate::agent::Agent;
 use crate::body::{Action, Needs, Observation, Said, Word};
 use crate::caregiver::CRIES;
+use crate::curiosity::{Curiosity, Progression};
 use crate::model::{Belief, KINDS, PredictiveCoding, Rates, WorldModel, error, kind, one_hot};
 use crate::mushroom::{Graft, Teach, Wired, Wiring};
 use crate::neuromod::{Neuromod, Sensitivity, Signals, learn};
@@ -298,6 +299,9 @@ pub struct Apprentice<M = PredictiveCoding> {
     /// The mushroom region (docs/routing § Mushroom route, D86);
     /// [`Graft::FELT`] by default (D94), `None` without one.
     mushroom: Option<Wired>,
+    /// Curiosity as learning progress (docs/curiosity, D162); `None`, the
+    /// default, keeps the entropy-plus-staleness novelty.
+    curious: Option<Progression>,
 }
 
 /// Meaning of a word on its first check, before what was seen is learned.
@@ -331,6 +335,7 @@ impl<M: WorldModel> Apprentice<M> {
             table: None,
             stages: None,
             mushroom: Some(Wired::new(Graft::FELT.wiring(seed))),
+            curious: None,
         }
     }
 
@@ -356,6 +361,9 @@ impl<M: WorldModel> Apprentice<M> {
         self.told.clear();
         self.lexicon.clear();
         self.neuromod = Neuromod::new();
+        if let Some(c) = &mut self.curious {
+            c.clear();
+        }
         if let Some(c) = &mut self.crier {
             *c = Crier::new(c.drive);
         }
@@ -388,6 +396,19 @@ impl<M: WorldModel> Apprentice<M> {
     pub fn staged(mut self, stages: Stages) -> Self {
         self.stages = Some(stages);
         self
+    }
+
+    /// The same apprentice whose curiosity is learning progress (docs/
+    /// curiosity, D162): its novelty is progress in the target's block,
+    /// scaled by `1 - hunger`, plus staleness. Fails on a bad setting.
+    pub fn curious(mut self, set: Curiosity) -> Result<Self, String> {
+        self.curious = Some(Progression::new(set)?);
+        Ok(self)
+    }
+
+    /// Its learning progress so far; `None` if not curious.
+    pub fn progression(&self) -> Option<&Progression> {
+        self.curious.as_ref()
     }
 
     /// The same apprentice with a mushroom region wired by `wiring`
@@ -539,10 +560,17 @@ impl<M: WorldModel> Apprentice<M> {
         ((self.drives.setpoint - f64::from(energy)) / self.drives.setpoint).clamp(0.0, 1.0)
     }
 
-    /// How much there is to learn by looking at `at`.
-    fn novelty(&self, at: Pos) -> f64 {
-        let b = self.forecast(Route::ForecastToPlan, at);
-        let unsure = 1.0 - b.iter().map(|p| p * p).sum::<f64>();
+    /// How much there is to learn by looking at `at`. With learning
+    /// progress on, the entropy term gives way to progress in `at`'s block,
+    /// which hunger switches off (D162); staleness stays.
+    fn novelty(&self, at: Pos, hunger: f64) -> f64 {
+        let unsure = match &self.curious {
+            Some(c) => c.bonus(at) * (1.0 - hunger),
+            None => {
+                let b = self.forecast(Route::ForecastToPlan, at);
+                1.0 - b.iter().map(|p| p * p).sum::<f64>()
+            }
+        };
         let stale = match self.last_seen.get(&at) {
             Some(&last) => {
                 let rate = self.volatility.max(self.drives.revisit);
@@ -576,7 +604,7 @@ impl<M: WorldModel> Apprentice<M> {
         if let Some(meaning) = told.filter(|_| self.carries(Route::Meaning)) {
             food += self.food(&meaning);
         }
-        hunger * food / self.drives.scale + self.drives.curiosity * self.novelty(at)
+        hunger * food / self.drives.scale + self.drives.curiosity * self.novelty(at, hunger)
     }
 
     /// Best discounted utility reachable through each first step, and the
@@ -720,10 +748,13 @@ impl<M: WorldModel> Agent for Apprentice<M> {
             s.advance();
         }
         self.learn_volatility(obs);
-        self.surprise = if self.carries(Route::View) {
-            self.model.observe(obs)
-        } else {
+        self.surprise = if !self.carries(Route::View) {
             0.0
+        } else if let Some(c) = &mut self.curious {
+            self.model
+                .observe_with(obs, |at, sensed, err| c.saw(at, err, sensed))
+        } else {
+            self.model.observe(obs)
         };
         let surprise = if self.carries(Route::Surprise) {
             self.surprise
@@ -1246,10 +1277,63 @@ mod tests {
         a.drives.revisit = 0.0;
         a.last_seen.insert(ORIGIN, 0);
         a.t = 8;
-        let before = a.novelty(ORIGIN);
+        let before = a.novelty(ORIGIN, 0.0);
         a.drives.revisit = 1.0 / 8.0;
-        let after = a.novelty(ORIGIN);
+        let after = a.novelty(ORIGIN, 0.0);
         assert!((after - before - 1.0).abs() < 1e-12, "{before} -> {after}");
+    }
+
+    const LEARNING: Pos = Pos { x: 1, y: 1 };
+    const NOISY: Pos = Pos { x: 9, y: 9 };
+    const FOOD_AT: Pos = Pos { x: -9, y: 9 };
+
+    /// Curious, food known at `FOOD_AT`; `LEARNING`'s block has been
+    /// learning, `NOISY`'s block is as bad as the control.
+    fn curious(mastered: bool) -> Apprentice {
+        let mut a = taught(0.5).curious(Curiosity::default()).unwrap();
+        for _ in 0..8 {
+            a.model.learn(FOOD_AT, Cell::Food);
+        }
+        let c = a.curious.as_mut().unwrap();
+        let alt = |i: usize| if i % 2 == 0 { Cell::Food } else { Cell::Empty };
+        for i in 0..100 {
+            c.saw(LEARNING, 0.5 * (1.0 - i as f64 / 100.0), alt(i));
+        }
+        for i in 0..100 * usize::from(mastered) {
+            c.saw(LEARNING, 0.0, alt(i));
+        }
+        for i in 0..100 {
+            let sensed = if i % 2 == 0 { Cell::Food } else { Cell::Empty };
+            let control = error(&[0.5, 0.0, 0.5, 0.0], sensed);
+            c.saw(NOISY, control, sensed);
+        }
+        a
+    }
+
+    #[test]
+    fn progress_curiosity_prefers_learnable_to_noise() {
+        let a = curious(false);
+        assert!(a.utility(LEARNING, 0.0) > a.utility(NOISY, 0.0) + 0.1);
+    }
+
+    #[test]
+    fn progress_curiosity_leaves_a_mastered_region() {
+        let (learning, mastered) = (curious(false), curious(true));
+        let unseen = mastered.utility(Pos { x: 40, y: 40 }, 0.0);
+        assert!(learning.utility(LEARNING, 0.0) > unseen + 0.1);
+        assert!((mastered.utility(LEARNING, 0.0) - unseen).abs() < 1e-9);
+    }
+
+    #[test]
+    fn hunger_switches_progress_curiosity_to_food() {
+        let a = curious(false);
+        assert!(a.utility(LEARNING, 0.0) > a.utility(FOOD_AT, 0.0));
+        assert!(a.utility(FOOD_AT, 1.0) > a.utility(LEARNING, 1.0));
+    }
+
+    #[test]
+    fn curiosity_off_by_default() {
+        assert!(apprentice(0.5).progression().is_none());
     }
 
     #[test]
