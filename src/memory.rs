@@ -109,6 +109,36 @@ pub struct Recall {
     /// network budget split between changes and non-changes in the day's
     /// proportions.
     pub fair_mix: bool,
+    /// Weights squares that never change more when judging a map's fit
+    /// (card #511, D161); `None` weighs every square alike.
+    pub landmarks: Option<Landmarks>,
+}
+
+/// Self-learned landmarks: a square's stability is read from the
+/// apprentice's own sightings of it, never from what it is (D161).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Landmarks {
+    /// Extra weight a fully stable, well-seen square gets.
+    pub gain: f64,
+    /// Sightings at which a square's stability counts in full.
+    pub cap: u32,
+}
+
+/// What one map has seen of a square: the last cell, sightings, changes.
+#[derive(Debug, Clone, Copy)]
+struct Stability {
+    last: Cell,
+    n: u32,
+    changes: u32,
+}
+
+impl Landmarks {
+    /// The weight of a square seen so far as `st` says.
+    fn weight(self, st: Option<&Stability>) -> f64 {
+        let Some(st) = st else { return 1.0 };
+        let stable = 1.0 - f64::from(st.changes) / f64::from(st.n);
+        1.0 + self.gain * stable * f64::from(st.n.min(self.cap)) / f64::from(self.cap)
+    }
 }
 
 /// Selective sleep for the patterns: today's most "surprising" entries,
@@ -182,6 +212,7 @@ impl Default for Recall {
             replay_budget: None,
             net_replay: None,
             fair_mix: false,
+            landmarks: None,
         }
     }
 }
@@ -308,6 +339,10 @@ struct Context {
     /// it rests on.
     fit: f64,
     samples: usize,
+    /// Weighted error and weight behind `fit`, kept only with landmarks on.
+    weighted: (f64, f64),
+    /// How steady each square has been while this map was active.
+    stability: HashMap<Pos, Stability>,
     /// How each square last changed, when, and when it was last sensed.
     seen: HashMap<Pos, Seen>,
 }
@@ -319,22 +354,43 @@ impl Context {
             stiffness: HashMap::new(),
             fit: 0.0,
             samples: 0,
+            weighted: (0.0, 0.0),
+            stability: HashMap::new(),
             seen: HashMap::new(),
         }
     }
 
     /// Scores the map on one sighting.
-    fn judge(&mut self, at: Pos, sensed: Cell, rate: f64) {
+    fn judge(&mut self, at: Pos, sensed: Cell, rate: f64, landmarks: Option<Landmarks>) {
         if !self.map.knows(at) {
             return;
         }
         let e = error(&self.map.predict(at), sensed);
-        self.fit = if self.samples == 0 {
-            e
-        } else {
-            self.fit + rate * (e - self.fit)
+        self.fit = match landmarks {
+            None if self.samples == 0 => e,
+            None => self.fit + rate * (e - self.fit),
+            Some(l) => {
+                let w = l.weight(self.stability.get(&at));
+                let (num, den) = self.weighted;
+                let keep = if self.samples == 0 { 0.0 } else { 1.0 - rate };
+                let r = if self.samples == 0 { 1.0 } else { rate };
+                self.weighted = (keep * num + r * w * e, keep * den + r * w);
+                self.weighted.0 / self.weighted.1
+            }
         };
         self.samples += 1;
+    }
+
+    /// Notes a sighting of a square for its stability.
+    fn note(&mut self, at: Pos, sensed: Cell) {
+        let st = self.stability.entry(at).or_insert(Stability {
+            last: sensed,
+            n: 0,
+            changes: 0,
+        });
+        st.changes += u32::from(st.n > 0 && st.last != sensed);
+        st.n += 1;
+        st.last = sensed;
     }
 }
 
@@ -848,8 +904,12 @@ impl WorldModel for Memory {
         };
         self.contexts[self.active].seen.insert(at, next);
         let rate = self.recall.fit_rate;
+        let landmarks = self.recall.landmarks;
         for ctx in &mut self.contexts {
-            ctx.judge(at, sensed, rate);
+            ctx.judge(at, sensed, rate, landmarks);
+        }
+        if landmarks.is_some() {
+            self.contexts[self.active].note(at, sensed);
         }
         surprise
     }
@@ -1472,6 +1532,32 @@ mod tests {
         m.diary = (0..16).map(|x| entry(x, f64::from(x))).collect();
         m.sleep();
         assert_eq!(m.traffic().taught, 2 + 2 + 2, "both kept, then the budget");
+    }
+
+    #[test]
+    fn landmarks_weigh_steady_squares_and_off_changes_nothing() {
+        let l = Landmarks { gain: 2.0, cap: 4 };
+        assert_eq!(l.weight(None), 1.0);
+        let st = |n, changes| Stability {
+            last: Cell::Empty,
+            n,
+            changes,
+        };
+        assert_eq!(l.weight(Some(&st(4, 0))), 3.0);
+        assert_eq!(l.weight(Some(&st(8, 0))), 3.0, "capped");
+        assert_eq!(l.weight(Some(&st(2, 0))), 2.0);
+        assert!(l.weight(Some(&st(4, 2))) < l.weight(Some(&st(4, 0))));
+        assert_eq!(l.weight(Some(&st(4, 4))), 1.0, "always changing");
+    }
+
+    #[test]
+    fn a_changing_square_counts_changes() {
+        let mut c = Context::new(PredictiveCoding::new(Rates::default()));
+        for cell in [Cell::Empty, Cell::Empty, Cell::Wall, Cell::Wall] {
+            c.note(ORIGIN, cell);
+        }
+        let st = c.stability[&ORIGIN];
+        assert_eq!((st.n, st.changes), (4, 1));
     }
 
     #[test]
