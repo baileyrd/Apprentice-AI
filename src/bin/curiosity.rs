@@ -3,7 +3,7 @@
 //! curiosity, and reports sleeps and meals; then lives them again with a
 //! noise block as a fixture (every sensing there replaced by a random one,
 //! the block the reference visits most) and reports steps spent in the noise
-//! block and in its twin (the reference's second most visited). Reported, not judged: spent seeds only (D162).
+//! block and in its twin (the reference's second most visited). Reported, not judged: spent seeds only (D165).
 
 use std::collections::HashMap;
 use std::process::ExitCode;

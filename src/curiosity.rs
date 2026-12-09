@@ -1,4 +1,4 @@
-//! Curiosity as learning progress (docs/curiosity, card #444, D161, D162).
+//! Curiosity as learning progress (docs/curiosity, card #444, D164, D165).
 //!
 //! The apprentice divides its own dead-reckoned frame into square blocks
 //! (no world id, D16). Each viewed square's prediction error is charged to
@@ -125,7 +125,15 @@ mod tests {
     fn learn(p: &mut Progression, at: Pos, n: usize) {
         for i in 0..n {
             let err = 0.5 * (1.0 - i as f64 / n as f64);
-            p.saw(at, err, if i % 2 == 0 { Cell::Food } else { Cell::Empty });
+            p.saw(
+                at,
+                err,
+                if i.is_multiple_of(2) {
+                    Cell::Food
+                } else {
+                    Cell::Empty
+                },
+            );
         }
     }
 
@@ -150,8 +158,12 @@ mod tests {
         let mut p = progression();
         learn(&mut p, LEARNABLE, 100);
         // Noise: error as bad as the control, however long it looks.
-        for i in 0..100 {
-            let sensed = if i % 2 == 0 { Cell::Food } else { Cell::Empty };
+        for i in 0..100usize {
+            let sensed = if i.is_multiple_of(2) {
+                Cell::Food
+            } else {
+                Cell::Empty
+            };
             let control = error(&p.base(), sensed);
             p.saw(NOISE, control, sensed);
         }
@@ -164,11 +176,15 @@ mod tests {
     fn a_mastered_block_gains_nothing() {
         let mut p = progression();
         learn(&mut p, LEARNABLE, 100);
-        for i in 0..200 {
+        for i in 0..200usize {
             p.saw(
                 LEARNABLE,
                 0.0,
-                if i % 2 == 0 { Cell::Food } else { Cell::Empty },
+                if i.is_multiple_of(2) {
+                    Cell::Food
+                } else {
+                    Cell::Empty
+                },
             );
         }
         assert_eq!(p.gain(LEARNABLE), 0.0);

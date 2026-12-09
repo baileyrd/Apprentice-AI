@@ -299,7 +299,7 @@ pub struct Apprentice<M = PredictiveCoding> {
     /// The mushroom region (docs/routing § Mushroom route, D86);
     /// [`Graft::FELT`] by default (D94), `None` without one.
     mushroom: Option<Wired>,
-    /// Curiosity as learning progress (docs/curiosity, D162); `None`, the
+    /// Curiosity as learning progress (docs/curiosity, D165); `None`, the
     /// default, keeps the entropy-plus-staleness novelty.
     curious: Option<Progression>,
 }
@@ -399,7 +399,7 @@ impl<M: WorldModel> Apprentice<M> {
     }
 
     /// The same apprentice whose curiosity is learning progress (docs/
-    /// curiosity, D162): its novelty is progress in the target's block,
+    /// curiosity, D165): its novelty is progress in the target's block,
     /// scaled by `1 - hunger`, plus staleness. Fails on a bad setting.
     pub fn curious(mut self, set: Curiosity) -> Result<Self, String> {
         self.curious = Some(Progression::new(set)?);
@@ -562,7 +562,7 @@ impl<M: WorldModel> Apprentice<M> {
 
     /// How much there is to learn by looking at `at`. With learning
     /// progress on, the entropy term gives way to progress in `at`'s block,
-    /// which hunger switches off (D162); staleness stays.
+    /// which hunger switches off (D165); staleness stays.
     fn novelty(&self, at: Pos, hunger: f64) -> f64 {
         let unsure = match &self.curious {
             Some(c) => c.bonus(at) * (1.0 - hunger),
@@ -1295,15 +1295,25 @@ mod tests {
             a.model.learn(FOOD_AT, Cell::Food);
         }
         let c = a.curious.as_mut().unwrap();
-        let alt = |i: usize| if i % 2 == 0 { Cell::Food } else { Cell::Empty };
+        let alt = |i: usize| {
+            if i.is_multiple_of(2) {
+                Cell::Food
+            } else {
+                Cell::Empty
+            }
+        };
         for i in 0..100 {
             c.saw(LEARNING, 0.5 * (1.0 - i as f64 / 100.0), alt(i));
         }
         for i in 0..100 * usize::from(mastered) {
             c.saw(LEARNING, 0.0, alt(i));
         }
-        for i in 0..100 {
-            let sensed = if i % 2 == 0 { Cell::Food } else { Cell::Empty };
+        for i in 0..100usize {
+            let sensed = if i.is_multiple_of(2) {
+                Cell::Food
+            } else {
+                Cell::Empty
+            };
             let control = error(&[0.5, 0.0, 0.5, 0.0], sensed);
             c.saw(NOISY, control, sensed);
         }

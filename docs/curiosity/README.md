@@ -1,6 +1,6 @@
 # Curiosity as learning progress (card #444)
 
-Design D161 (rescope) and D162 (smallest form); open question Q36 (does a
+Design D164 (rescope) and D165 (smallest form); open question Q37 (does a
 never-seen block need an exploration bonus beyond staleness). Off by default;
 with it off every output is byte-identical (D30; checked: `staged_grid`
 stdout and CSVs, main 173e7da vs this branch). A default change is its own
@@ -27,7 +27,7 @@ PR with Nano's OK (D1, D151). Nothing here is judged on fresh seeds.
 - `bin curiosity`: bush lives with and without progress curiosity, then again
   with a noise fixture (every sensing in one block replaced by a random
   one; the fixture lives in the bin, not in `sim::Config`).
-- The neuromod reward tie (#1597) is a later PR under the same card (D162).
+- The neuromod reward tie (#1597) is a later PR under the same card (D165).
 
 ## Marks (pinned before any judging run, D13)
 
@@ -69,4 +69,10 @@ costs about 1.2 sleeps and 2.8 meals per 3,000 steps against the revisit
 reference. Mark 1 holds at the unit level (the planner's choice); in a real
 run the noise block is also visited for staleness and on the way elsewhere.
 This is a reference for a fix, not a verdict (D151): the likely levers are
-block size, windows, and Q36 (an exploration bonus for never-seen blocks).
+block size, windows, and Q37 (an exploration bonus for never-seen blocks).
+
+## Seeds
+
+Nothing fresh is spent here. #1189 (PR #92) holds 4301-4500 (its Q36). A
+#444 judging run, if Nano OKs one, would take **4501+**; none is reserved
+until he does.
