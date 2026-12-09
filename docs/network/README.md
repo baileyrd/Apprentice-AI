@@ -199,3 +199,64 @@ cannot: squares it has never seen, and what actions do. That means
 combining them, with the network as the map's prior, behind the gate.
 That is the next slice to plan. Separately, the tests need a body that
 lives longer than 3,000 random steps, or one that moves with purpose.
+
+## Prior: the completion net as the map's prior (card #1189)
+
+**Built, tuned on spent seeds, not yet judged.** Decisions D161-D163; judging
+waits on Nano's OK for fresh seeds 4301-4500 (Q36). Off by default
+(`Recall::completion: None`); off is byte-identical (the golden tests pass
+unchanged).
+
+**What it is.** The map's prior for a square it has never seen is one global
+kind distribution. Neither net above can improve on that: the physics net
+sees only the 3x3 view, and the patterns net (D5) works on squares already
+seen. So a third small head, `src/completion.rs`, reads what the map and
+diary believe about a square's eight neighbours (kind distribution plus a
+known flag each) and predicts the square's kind. Local predictive-coding
+updates only; it learns from each first sighting, the squares it is used
+for. It replaces the global prior only where the map knows nothing
+(`Source::Unknown`), so the planner's forecast, the apprentice's expectation
+of unseen ground, and nothing else, change. Blending by the map's confidence
+is a later card. Its map is not wiped when the maps are (`forget_maps`),
+like the patterns: general knowledge.
+
+**Rules fixed before any run** (D162; paired per seed, 90% interval from
+`apprentice::judge`, met only if the whole interval is on the right side;
+arms P = completion on, N = global prior). `cargo run --release --bin prior
+-- --list 4301-4500` prints them.
+
+| | Mark | Bar |
+|---|---|---|
+| a | First-visit loss: log-loss of the believed kind at a square's first sighting in the map in use, per first sighting, bush test world | typical change <= -3% |
+| b | Bush test world: sleeps and meals | sleeps <= +10%, meals >= -10% (guards) |
+| c | Home test (D15) | raw wrong per test, upper 90% <= +0.25 |
+| d | Baseline sleeps: barren test and raised worlds | <= +10% each |
+| e | Byte identity with it off, seeds 101-102 | exact |
+
+The worlds are iid (12% walls, 5% hazards, 5 food, outside the grid is wall),
+so only borders and neighbour structure can help; the bar in (a) is
+modest on purpose. One amendment before any run: (a) was written "first
+1,000 steps"; the counter lives in the memory's traffic and covers the whole
+4,000-step bush test world, where nearly every first sighting is in the
+first hundreds.
+
+**Tuning (spent seeds 101-110, 10 lives per row; every row run).** Picked by
+viability (nothing blows up, no guard visibly broken), not by the marked
+gap (D138 pattern). Ten seeds are noisy: intervals are wide.
+
+| Rate | Hidden | (a) first-visit loss | (b) bush sleeps | (d) barren sleeps | (c) home wrong, raw |
+|--:|--:|--|--|--|--|
+| 0.1 (2 seeds only) | 16 | +5% [-9%, +22%] | -6% [-47%, +67%] | +29% [-37%, +165%] | +1.50 [+0.68, +2.32] |
+| 0.01 | 16 | -5% [-9%, -0%] | +18% [-9%, +54%] | -24% [-42%, -0%] | +0.00 [-0.43, +0.43] |
+| **0.03** | **16** | -7% [-10%, -3%] | -11% [-29%, +10%] | -19% [-28%, -9%] | -0.40 [-0.76, -0.04] |
+| 0.03 | 8 | -8% [-12%, -3%] | -12% [-32%, +13%] | -11% [-28%, +11%] | +0.00 [-0.49, +0.49] |
+| 0.03 | 32 | -5% [-9%, -0%] | +3% [-12%, +21%] | -12% [-28%, +8%] | -0.30 [-0.55, -0.05] |
+
+The first try at rate 0.1 (2 seeds) was visibly worse: an under-trained net
+guesses worse than the global prior's base rate, and the home test went
+wrong 1.5 more times per test. The rates 0.05 and 0.2 named in D163 were not run: the rate
+trend pointed the other way. Chosen: **rate 0.03, 16 hidden units**; the
+defaults in code. Meals were within 1% in every row. Expect (a) to be the
+hard mark: in an iid world most of the gain is at the edge.
+
+Not run: the judging run. No default changes with this PR (D1).
