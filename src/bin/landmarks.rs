@@ -262,7 +262,7 @@ fn mean(xs: &[f64]) -> f64 {
 
 fn csv(seeds: &[u64], r: &Run) -> String {
     let mut out = String::from(
-        "seed,landmarks,home_wrong_100,home_wrong_300,bush_meals,bush_sleeps,carry_E_meals_1k\n",
+        "seed,landmarks,home_wrong_100,home_wrong_300,bush_meals,bush_sleeps,home_100,changed_100,strangers_right_100,home_300,changed_300,strangers_right_300,carry_E_meals_1k,carry_P_meals_1k,carry_M_meals_1k,carry_E_settle,carry_P_settle,carry_M_settle\n",
     );
     let sets = [
         ("off", &r.off, &r.carry_off, &r.trials_off),
