@@ -3,11 +3,11 @@
 # run it once on GitHub (long runs go there). Output: the `judge`
 # artifact (stdout plus runs/).
 #
-# Card #1164 (D108; Nano's OK 2026-12-08): the walls stage, main's D40 clone
-# learner at the pinned life, judged once on fresh seeds 3501-3700. Marks
-# pinned in docs/walls § Marks (reading B, D126).
+# Card #1189 (D162, D163, D170; Nano's OK 2026-12-09): the completion-net
+# prior (P) against today's global prior (N), judged once on fresh seeds
+# 4301-4500. Marks pinned in docs/network/README.md § Prior.
 set -euo pipefail
-cargo build --release --bin walls
+cargo build --release --bin prior
 mkdir -p runs
-./target/release/walls --from 3501 --seeds 200 > runs/walls.txt
-cat runs/walls.txt
+./target/release/prior --list 4301-4500 --out runs/prior > runs/prior.txt
+cat runs/prior.txt
