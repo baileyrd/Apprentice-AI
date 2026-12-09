@@ -60,14 +60,19 @@ fn parse(args: &[String]) -> Result<Args, String> {
     Ok(Args { seeds, net, out })
 }
 
+/// A count over the bush test world (`BUSH_STEPS`) per 1,000 steps, as D162 pins (b).
+fn per_1k(count: u32) -> f64 {
+    f64::from(count) * 1000.0 / apprentice::life::BUSH_STEPS as f64
+}
+
 /// Per-seed measures, in CSV column order. First-visit loss is per first
 /// sighting, in nats, over the bush test world.
 const MEASURES: [Measure; 8] = [
     ("first_loss", |l| {
         l.bush.traffic.first_loss_milli as f64 / 1000.0 / (l.bush.traffic.firsts.max(1)) as f64
     }),
-    ("bush_sleeps", |l| f64::from(l.bush.sleeps)),
-    ("bush_meals", |l| f64::from(l.bush.meals)),
+    ("bush_sleeps_1k", |l| per_1k(l.bush.sleeps)),
+    ("bush_meals_1k", |l| per_1k(l.bush.meals)),
     ("barren_sleeps", |l| f64::from(l.barren.sleeps)),
     ("barren_meals", |l| f64::from(l.barren.meals)),
     ("raised_sleeps", |l| f64::from(l.raised.sleeps)),

@@ -264,14 +264,19 @@ hard mark: in an iid world most of the gain is at the edge.
 ## Prior: judged once on fresh seeds 4301-4500 (D170, D171)
 
 Judge run 48298818155 (PR #95, head 9b63974), `prior --list 4301-4500`,
-paired per seed, 90% intervals, bars as pinned above. **No mark missed, and
-the surprise mark was not met.**
+paired per seed, 90% intervals, bars as pinned above. **No mark missed; the
+surprise mark was not met.** Correction (Nano, PR #95): (b) is pinned per
+1,000 steps. The first printout used 4,000-step totals (sleeps +5% [+0%,
++11%], unclear; meals unchanged). The table is recomputed from the original
+artifact with counts divided by 4 before the paired log ratio; `bin prior`
+now prints per 1,000 steps. Barren sleeps (d) are pinned as a count, not
+per 1k (per 1k they would read +7.4% [+2.2%, +12.9%], also unclear).
 
 | Mark | Change P vs N | Raw (N -> P) | Verdict |
 |---|---|---|---|
 | a. first-visit loss, nats per first sighting | -3% [-4%, -1%] | 1.053 -> 1.005 | unclear (bar <= -3%) |
-| b. bush meals | -0% [-1%, +0%] | 290.5 -> 289.7 | met |
-| b. bush sleeps | +5% [+0%, +11%] | 6.38 -> 6.75 | unclear (bar <= +10%) |
+| b. bush meals per 1k | -0.28% [-0.61%, +0.05%] | 72.6 -> 72.4 | met |
+| b. bush sleeps per 1k | +3.09% [-0.26%, +6.56%] | 1.60 -> 1.69 | met (bar <= +10%) |
 | c. home wrong per test, raw | -0.01 [-0.10, +0.08] | 0.405 -> 0.395 | met (<= +0.25) |
 | d. raised sleeps | +3% [+1%, +5%] | 22.1 -> 22.9 | met |
 | d. barren sleeps | +9% [+3%, +16%] | 5.40 -> 6.14 | unclear (bar <= +10%) |
@@ -279,8 +284,8 @@ the surprise mark was not met.**
 
 Reading (D151): the net gives a small real gain in what it expects of
 unseen squares (the point sits at the bar), as the iid worlds predicted: only
-borders carry structure. Sleeps drift up, about +0.4 to +0.7 per life,
-and the upper ends sit just above the guards. The piece stays **off**, and no
+borders carry structure. Barren sleeps drift up, about +0.7 per life,
+and its upper end sits above the guard. The piece stays **off**, and no
 flip is proposed. A fix, not a drop: the likely cost is a confident wrong
 guess on a few squares, which sends the apprentice to look again. Next step
 for the card is a variant that blends by the map's confidence (D161's later
