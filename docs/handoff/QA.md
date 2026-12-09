@@ -52,3 +52,6 @@ Harvest pack: starts empty. The expert adds a question here only when one was ac
 ## #1164 verdict (2026-12-08, D159 run)
 - Q: The walls run (48145421441, seeds 3501–3700) missed marks 1 and 2 and walking decayed (mark 4). Which pinned reading applies? — A: docs/walls § Marks sets no order between "1 or 2 missed: walls not learned" and "3 or 4 decayed: learned at the cost of earlier skills". Both conditions hold; the reading is **walls not learned**, and mark 4 is stated as its pinned word: walking decayed during C while walls were not learned. Nothing recast (D13). Recorded as D160.
 - Q: After the miss, what next, and is anything Nano's call now? — A: D151: fix the piece, so a learner-fix follow-on goes to #633 (D105, D110, D159); then #1164 is re-judged on a new fresh block with the marks and life as pinned, Nano's OK asked for that block. Q23 stays parked (D11: no cost before bumps are predicted). Q11 is not triggered (#633 met its own marks, D35, D156). #1165's block stays reserved behind Nano's OK (D122). Recorded as D160.
+
+## #1189 seed OK (2026-12-09, Q36)
+- Q: Did Nano OK spending seeds 4301-4500 on #1189's judge run, and does that cover a default flip? — A: He replied "Ok" to the seed ask only. Seeds 4301-4500 allocated, spent once the run starts; no default flip OK (D1), Q36's second half stays open. Recorded as D170.
