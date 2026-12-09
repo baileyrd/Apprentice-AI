@@ -152,7 +152,7 @@ impl Default for Gate {
 }
 
 /// Counts of what memory did with its sightings.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub struct Traffic {
     pub sightings: u64,
     /// Sightings written into the diary.
@@ -173,6 +173,23 @@ pub struct Traffic {
     /// thousandths of a nat, summed (card #1189, D162).
     pub firsts: u64,
     pub first_loss_milli: u64,
+}
+
+/// Debug shows the original counters only, so the whole-life golden hash of
+/// a default life stays a check of default preservation (D30, card #1189);
+/// the first-sighting counters are read through their fields.
+impl std::fmt::Debug for Traffic {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Traffic")
+            .field("sightings", &self.sightings)
+            .field("written", &self.written)
+            .field("naps", &self.naps)
+            .field("unexpected", &self.unexpected)
+            .field("unexpected_written", &self.unexpected_written)
+            .field("replayed", &self.replayed)
+            .field("taught", &self.taught)
+            .finish()
+    }
 }
 
 impl Default for Recall {

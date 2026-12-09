@@ -204,8 +204,10 @@ lives longer than 3,000 random steps, or one that moves with purpose.
 
 **Built, tuned on spent seeds, not yet judged.** Decisions D161-D163; judging
 waits on Nano's OK for fresh seeds 4301-4500 (Q36). Off by default
-(`Recall::completion: None`); off is byte-identical (the golden tests pass
-unchanged).
+(`Recall::completion: None`); off is byte-identical (all golden tests,
+including the ignored whole-life one run with `--include-ignored`, pass
+against their unchanged hashes; `Traffic`'s Debug shows only the original
+counters so the new first-sighting ones stay outside that check).
 
 **What it is.** The map's prior for a square it has never seen is one global
 kind distribution. Neither net above can improve on that: the physics net
