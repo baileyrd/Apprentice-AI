@@ -53,19 +53,23 @@ saves noise visits. Means over 10 seeds, reference/progress:
 
 | weight | sleeps | meals | steps in noise block | in its twin block |
 |---|---|---|---|---|
-| 5 | 11.3 / 12.5 | 192.3 / 189.5 | 595 / 490 (-18%) | 254 / 230 (-9%) |
-| 15 | 11.3 / 16.2 | 192.3 / 182.9 | 595 / 486 | 254 / 232 |
-| 40 | 11.3 / 17.6 | 192.3 / 180.8 | 595 / 512 | 254 / 241 |
+| 5 | 11.3 / 12.0 | 192.3 / 190.1 | 595 / 529 (-11%) | 254 / 230 (-9%) |
+| 15 | 11.3 / 16.6 | 192.3 / 182.6 | 595 / 505 | 254 / 225 |
+| 40 | 11.3 / 19.1 | 192.3 / 177.6 | 595 / 491 | 254 / 239 |
+
+(Rerun after Codex's review of the first push: the control is now each
+block's own sighting counts, so sightings elsewhere cannot fake progress;
+regression test `sightings_elsewhere_do_not_make_a_stationary_block_look_like_learning`.)
 
 The noise block is the reference's most visited block (not the start's), its
-twin the second most. **Weight 5 is kept.** More weight costs sleeps and meals
-and avoids noise no better.
+twin the second most. **Weight 5 is kept.** More weight costs more sleeps and meals
+and avoids noise only a little better.
 
 ## Reading, honestly
 
-On spent seeds the drive avoids the noise block only modestly (-18% of steps,
-about -9% in the twin too: much of it is general, not noise-specific) and
-costs about 1.2 sleeps and 2.8 meals per 3,000 steps against the revisit
+On spent seeds the drive avoids the noise block only modestly (-11% of steps,
+-9% in the twin too: the drive is not yet noise-specific here) and
+costs about 0.7 sleeps and 2.2 meals per 3,000 steps against the revisit
 reference. Mark 1 holds at the unit level (the planner's choice); in a real
 run the noise block is also visited for staleness and on the way elsewhere.
 This is a reference for a fix, not a verdict (D151): the likely levers are

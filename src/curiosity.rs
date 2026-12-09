@@ -45,9 +45,28 @@ impl Default for Curiosity {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Progression {
     set: Curiosity,
-    blocks: HashMap<(i32, i32), Progress>,
-    /// Sightings per kind of square, over every block.
+    blocks: HashMap<(i32, i32), Block>,
+}
+
+/// One block: its progress, and its own sightings per kind of square, so
+/// its control is comparable across its two windows whatever is seen
+/// elsewhere.
+#[derive(Debug, Clone, PartialEq)]
+struct Block {
+    progress: Progress,
     seen: [f64; KINDS],
+}
+
+impl Block {
+    /// The control: what a predictor that ignores the square would say.
+    fn base(&self) -> Belief {
+        let total: f64 = self.seen.iter().sum::<f64>() + KINDS as f64;
+        let mut b = [0.0; KINDS];
+        for (p, n) in b.iter_mut().zip(self.seen) {
+            *p = (n + 1.0) / total;
+        }
+        b
+    }
 }
 
 impl Progression {
@@ -60,7 +79,6 @@ impl Progression {
         Ok(Self {
             set,
             blocks: HashMap::new(),
-            seen: [0.0; KINDS],
         })
     }
 
@@ -71,31 +89,23 @@ impl Progression {
         )
     }
 
-    /// The control: what a predictor that ignores the square would say.
-    fn base(&self) -> Belief {
-        let total: f64 = self.seen.iter().sum::<f64>() + KINDS as f64;
-        let mut b = [0.0; KINDS];
-        for (p, n) in b.iter_mut().zip(self.seen) {
-            *p = (n + 1.0) / total;
-        }
-        b
-    }
-
     /// Charges the prediction `error` made at `at` (sensed as `sensed`) to
     /// its block.
     pub fn saw(&mut self, at: Pos, err: f64, sensed: Cell) {
-        let control = error(&self.base(), sensed);
         let rule = self.set.rule;
-        self.blocks
-            .entry(self.key(at))
-            .or_insert_with(|| Progress::new(rule))
-            .record(err, control);
-        self.seen[crate::model::kind(sensed)] += 1.0;
+        let b = self.blocks.entry(self.key(at)).or_insert_with(|| Block {
+            progress: Progress::new(rule),
+            seen: [0.0; KINDS],
+        });
+        b.progress.record(err, error(&b.base(), sensed));
+        b.seen[crate::model::kind(sensed)] += 1.0;
     }
 
     /// Learning progress of the block holding `at`; 0 if it is unseen.
     pub fn gain(&self, at: Pos) -> f64 {
-        self.blocks.get(&self.key(at)).map_or(0.0, Progress::gain)
+        self.blocks
+            .get(&self.key(at))
+            .map_or(0.0, |b| b.progress.gain())
     }
 
     /// The utility curiosity adds for `at`: weight times gain.
@@ -106,7 +116,6 @@ impl Progression {
     /// Forgets all progress, as at birth.
     pub fn clear(&mut self) {
         self.blocks.clear();
-        self.seen = [0.0; KINDS];
     }
 }
 
@@ -164,12 +173,30 @@ mod tests {
             } else {
                 Cell::Empty
             };
-            let control = error(&p.base(), sensed);
-            p.saw(NOISE, control, sensed);
+            p.saw(NOISE, 0.5, sensed);
         }
         assert!(p.gain(LEARNABLE) > 0.0);
         assert_eq!(p.gain(NOISE), 0.0);
         assert!(p.bonus(LEARNABLE) > p.bonus(NOISE));
+    }
+
+    #[test]
+    fn sightings_elsewhere_do_not_make_a_stationary_block_look_like_learning() {
+        let mut p = progression();
+        let alt = |i: usize| {
+            if i.is_multiple_of(2) {
+                Cell::Food
+            } else {
+                Cell::Empty
+            }
+        };
+        let window = |p: &mut Progression| (0..40).for_each(|i| p.saw(NOISE, 0.5, alt(i)));
+        window(&mut p);
+        for _ in 0..10_000 {
+            p.saw(LEARNABLE, 0.0, Cell::Empty);
+        }
+        window(&mut p);
+        assert_eq!(p.gain(NOISE), 0.0);
     }
 
     #[test]
