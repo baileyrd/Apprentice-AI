@@ -159,3 +159,29 @@ off → on: at 100 steps home 9 → 10 of 10, changed 9 → 9, strangers 26 → 
 110, P 250 → 170, M 80 → 80; meals P 69.2 → 67.0, M 69.1 → 69.1. (An earlier
 smoke on 4,000-step totals gave sleeps −12.6%; the per-1k rates are the pinned
 measure.) Judging on 4501–4700 is started from the `judge` label; results are added below.
+
+### Judging results (seeds 4501–4700, one run, GitHub run 48343923153)
+
+Landmarks on (gain 2, cap 8) against the same code off, paired per seed, 200
+seeds, 8 shards merged by `landmarks --merge`. **All three marks met (D172).**
+
+| Mark | Result | Met? |
+|---|---|---|
+| M1 home wrong@100, raw on − off, upper ≤ +0.25 | +0.000 [−0.061, +0.061] (0.420 → 0.420) | met |
+| M2 carry E meals first 1k, lower ≥ −5% | +0.4% [−0.1%, +1.0%] (66.3 → 66.6) | met |
+| M3 bush meals per 1k, lower ≥ −5% | +0.3% [+0.1%, +0.5%] | met |
+| M3 bush sleeps per 1k, upper ≤ +5% | −3.2% [−5.8%, −0.5%] (1.62 → 1.53) | met |
+
+Reported, not judged: wrong@300 −0.040 [−0.106, +0.026]. Home rules, off → on,
+at 100 steps: home 199 → 199 of 200, changed home 180 → 189 of 200,
+strangers 537 → 528 of 600; at 300 steps: changed 178 → 191, strangers
+537 → 532. Carry settle step E 390 → 448, P 452 → 376, M 350 → 420; meals P
+66.1 → 66.0, M 67.5 → 67.6.
+
+Reading: nothing breaks. The home test total is unchanged at 100 steps,
+because the landmark weighting trades about nine more changed homes
+recognised for about nine more strangers taken for home. The one clear gain
+is a small fall in bush sleeps. Per D151 the piece is not a candidate on
+trial, so it can be offered on by default in its own PR; that needs Nano's OK
+(D1) and the home test limit holds (M1 upper +0.061). The stranger trade is
+worth his eye before he decides.
