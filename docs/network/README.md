@@ -199,3 +199,94 @@ cannot: squares it has never seen, and what actions do. That means
 combining them, with the network as the map's prior, behind the gate.
 That is the next slice to plan. Separately, the tests need a body that
 lives longer than 3,000 random steps, or one that moves with purpose.
+
+## Prior: the completion net as the map's prior (card #1189)
+
+**Built, tuned on spent seeds, not yet judged.** Decisions D161-D163; judging
+waits on Nano's OK for fresh seeds 4301-4500 (Q36). Off by default
+(`Recall::completion: None`); off is byte-identical (all golden tests,
+including the ignored whole-life one run with `--include-ignored`, pass
+against their unchanged hashes; `Traffic`'s Debug shows only the original
+counters so the new first-sighting ones stay outside that check).
+
+**What it is.** The map's prior for a square it has never seen is one global
+kind distribution. Neither net above can improve on that: the physics net
+sees only the 3x3 view, and the patterns net (D5) works on squares already
+seen. So a third small head, `src/completion.rs`, reads what the map and
+diary believe about a square's eight neighbours (kind distribution plus a
+known flag each) and predicts the square's kind. Local predictive-coding
+updates only; it learns from each first sighting, the squares it is used
+for. It replaces the global prior only where the map knows nothing
+(`Source::Unknown`), so the planner's forecast, the apprentice's expectation
+of unseen ground, and nothing else, change. Blending by the map's confidence
+is a later card. Its map is not wiped when the maps are (`forget_maps`),
+like the patterns: general knowledge.
+
+**Rules fixed before any run** (D162; paired per seed, 90% interval from
+`apprentice::judge`, met only if the whole interval is on the right side;
+arms P = completion on, N = global prior). `cargo run --release --bin prior
+-- --list 4301-4500` prints them.
+
+| | Mark | Bar |
+|---|---|---|
+| a | First-visit loss: log-loss of the believed kind at a square's first sighting in the map in use, per first sighting, bush test world | typical change <= -3% |
+| b | Bush test world: sleeps and meals | sleeps <= +10%, meals >= -10% (guards) |
+| c | Home test (D15) | raw wrong per test, upper 90% <= +0.25 |
+| d | Baseline sleeps: barren test and raised worlds | <= +10% each |
+| e | Byte identity with it off, seeds 101-102 | exact |
+
+The worlds are iid (12% walls, 5% hazards, 5 food, outside the grid is wall),
+so only borders and neighbour structure can help; the bar in (a) is
+modest on purpose. One amendment before any run: (a) was written "first
+1,000 steps"; the counter lives in the memory's traffic and covers the whole
+4,000-step bush test world, where nearly every first sighting is in the
+first hundreds.
+
+**Tuning (spent seeds 101-110, 10 lives per row; every row run).** Picked by
+viability (nothing blows up, no guard visibly broken), not by the marked
+gap (D138 pattern). Ten seeds are noisy: intervals are wide.
+
+| Rate | Hidden | (a) first-visit loss | (b) bush sleeps | (d) barren sleeps | (c) home wrong, raw |
+|--:|--:|--|--|--|--|
+| 0.1 (2 seeds only) | 16 | +5% [-9%, +22%] | -6% [-47%, +67%] | +29% [-37%, +165%] | +1.50 [+0.68, +2.32] |
+| 0.01 | 16 | -5% [-9%, -0%] | +18% [-9%, +54%] | -24% [-42%, -0%] | +0.00 [-0.43, +0.43] |
+| **0.03** | **16** | -7% [-10%, -3%] | -11% [-29%, +10%] | -19% [-28%, -9%] | -0.40 [-0.76, -0.04] |
+| 0.03 | 8 | -8% [-12%, -3%] | -12% [-32%, +13%] | -11% [-28%, +11%] | +0.00 [-0.49, +0.49] |
+| 0.03 | 32 | -5% [-9%, -0%] | +3% [-12%, +21%] | -12% [-28%, +8%] | -0.30 [-0.55, -0.05] |
+
+The first try at rate 0.1 (2 seeds) was visibly worse: an under-trained net
+guesses worse than the global prior's base rate, and the home test went
+wrong 1.5 more times per test. The rates 0.05 and 0.2 named in D163 were not run: the rate
+trend pointed the other way. Chosen: **rate 0.03, 16 hidden units**; the
+defaults in code. Meals were within 1% in every row. Expect (a) to be the
+hard mark: in an iid world most of the gain is at the edge.
+
+## Prior: judged once on fresh seeds 4301-4500 (D170, D171)
+
+Judge run 48298818155 (PR #95, head 9b63974), `prior --list 4301-4500`,
+paired per seed, 90% intervals, bars as pinned above. **No mark missed; the
+surprise mark was not met.** Correction (Nano, PR #95): (b) is pinned per
+1,000 steps. The first printout used 4,000-step totals (sleeps +5% [+0%,
++11%], unclear; meals unchanged). The table is recomputed from the original
+artifact with counts divided by 4 before the paired log ratio; `bin prior`
+now prints per 1,000 steps. Barren sleeps (d) are pinned as a count, not
+per 1k (per 1k they would read +7.4% [+2.2%, +12.9%], also unclear).
+
+| Mark | Change P vs N | Raw (N -> P) | Verdict |
+|---|---|---|---|
+| a. first-visit loss, nats per first sighting | -3% [-4%, -1%] | 1.053 -> 1.005 | unclear (bar <= -3%) |
+| b. bush meals per 1k | -0.28% [-0.61%, +0.05%] | 72.6 -> 72.4 | met |
+| b. bush sleeps per 1k | +3.09% [-0.26%, +6.56%] | 1.60 -> 1.69 | met (bar <= +10%) |
+| c. home wrong per test, raw | -0.01 [-0.10, +0.08] | 0.405 -> 0.395 | met (<= +0.25) |
+| d. raised sleeps | +3% [+1%, +5%] | 22.1 -> 22.9 | met |
+| d. barren sleeps | +9% [+3%, +16%] | 5.40 -> 6.14 | unclear (bar <= +10%) |
+| e. byte identity (off) | | | met (goldens unchanged) |
+
+Reading (D151): the net gives a small real gain in what it expects of
+unseen squares (the point sits at the bar), as the iid worlds predicted: only
+borders carry structure. Barren sleeps drift up, about +0.7 per life,
+and its upper end sits above the guard. The piece stays **off**, and no
+flip is proposed. A fix, not a drop: the likely cost is a confident wrong
+guess on a few squares, which sends the apprentice to look again. Next step
+for the card is a variant that blends by the map's confidence (D161's later
+card), judged on a new block with Nano's OK.

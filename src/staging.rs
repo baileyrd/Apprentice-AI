@@ -140,6 +140,18 @@ impl Progress {
         Some((now, flat.then(|| self.label(now))))
     }
 
+    /// Learning progress: how far normalised error fell between the last
+    /// two windows, floored at 0; 0 until two windows are in. Read-only.
+    pub fn gain(&self) -> f64 {
+        let per = (self.rule.window / self.rule.check).max(1);
+        if self.blocks.len() < 2 * per {
+            return 0.0;
+        }
+        let now = self.normalised(0, per).unwrap_or(1.0);
+        let before = self.normalised(per, 2 * per).unwrap_or(1.0);
+        (before - now).max(0.0)
+    }
+
     /// Error over control, across the `from..to` newest blocks.
     fn normalised(&self, from: usize, to: usize) -> Option<f64> {
         let n = self.blocks.len();

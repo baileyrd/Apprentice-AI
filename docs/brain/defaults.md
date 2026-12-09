@@ -21,6 +21,7 @@ Revisit 1/128 (D72), patterns network (D5), neuromod gain `Modulation::TUNED`
 | Piece | Turn on now? | What it breaks / what is missing | Fix card |
 |---|---|---|---|
 | Active-memory gate (`Recall::gate`) | Not yet | Re-judged and missed (D73): no-regressions mark failed. Diary −88%, barren sleeps halve, home test −17% wrong. Harm: false hopes with network patterns (1.7 → 19.6). | None. Needs one (fair mix is the lead). |
+| Completion-net prior (`Recall::completion`) | Not yet | Built off by default (card #1189, D161-D163); tuned on spent 101-110, judging waits on Nano's seed OK (Q36). See docs/network § Prior. | Judge once on 4301-4500, then a flip PR. |
 | Fair mix (`Recall::fair_mix`) | Not yet | Removes false hopes, but bush sleeps rise (PR #24). | None. Needs one: keep the fair order, recover bush sleeps. |
 | Map replay budget (`replay_budget`) | Candidate | Replays −73%, nothing lost (PR #23); left off only because nothing needed the saving. Judged under old rules, not long-run measures. | None. Ask Nano for a flip PR. |
 | Network replay (`net_replay`) | No | Missed the pinned marks (docs/sleep-net): bush sleeps +41% [+29%, +54%] (+48% [+36%, +60%] with the map budget), barren false hopes +1,986% (+1,358%). Barren sleeps −52%. | None. Needs one: keep the sleep saving, recover bush sleeps (fair mix is the lead). |

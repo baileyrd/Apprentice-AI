@@ -88,6 +88,8 @@ fn since(before: Traffic, after: Traffic) -> Traffic {
         unexpected_written: after.unexpected_written - before.unexpected_written,
         replayed: after.replayed - before.replayed,
         taught: after.taught - before.taught,
+        firsts: after.firsts - before.firsts,
+        first_loss_milli: after.first_loss_milli - before.first_loss_milli,
     }
 }
 
@@ -365,6 +367,8 @@ fn add(a: Traffic, b: Traffic) -> Traffic {
         unexpected_written: a.unexpected_written + b.unexpected_written,
         replayed: a.replayed + b.replayed,
         taught: a.taught + b.taught,
+        firsts: a.firsts + b.firsts,
+        first_loss_milli: a.first_loss_milli + b.first_loss_milli,
     }
 }
 
