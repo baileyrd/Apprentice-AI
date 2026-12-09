@@ -6,7 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use apprentice::carry::{Plan, Row, Unseen, rows};
+use apprentice::carry::{Plan, Row, rows};
 use apprentice::judge::{Interval, seed_list};
 use apprentice::life::{
     Answers, BUSH_STEPS, Life, Setting, home_test, home_trial, lives_under, trial_places,
@@ -15,6 +15,7 @@ use apprentice::memory::{Landmarks, Recall};
 
 const USAGE: &str = "\
 usage: landmarks [--seeds LIST] [--gain G] [--cap C] [--grid] [--out DIR]
+       landmarks --merge DIR
 
 Seeds as ranges (default 101-110, spent tuning seeds). Lives each seed with
 landmarks off and on (gain G default 2, cap C default 8), paired. With --grid
@@ -22,7 +23,8 @@ runs the pinned tuning grid, gain 1,2,4 x cap 4,8,16, home test only (D169
 picks by M1), and prints M1 for each.
 Prints M1 home test wrong after 100 steps (raw), M2 carry arm E meals in the
 first 1,000 steps, M3 bush meals and sleeps; writes DIR/landmarks.csv
-(default DIR: runs/landmarks).";
+(default DIR: runs/landmarks). --merge DIR reports from the shard files
+DIR/*/landmarks.csv (judging shards), living no lives.";
 
 type Error = Box<dyn std::error::Error>;
 
@@ -39,6 +41,8 @@ struct Args {
     cap: u32,
     grid: bool,
     out: PathBuf,
+    /// Report from shard CSVs already written, living no lives.
+    merge: Option<PathBuf>,
 }
 
 fn parse(args: &[String]) -> Result<Args, String> {
@@ -48,6 +52,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         cap: 8,
         grid: false,
         out: PathBuf::from("runs/landmarks"),
+        merge: None,
     };
     let mut it = args.iter();
     while let Some(flag) = it.next() {
@@ -62,6 +67,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--gain" => a.gain = value.parse().map_err(|_| bad())?,
             "--cap" => a.cap = value.parse().map_err(|_| bad())?,
             "--out" => a.out = PathBuf::from(value),
+            "--merge" => a.merge = Some(PathBuf::from(value)),
             _ => return Err(format!("unknown flag: {flag}")),
         }
     }
@@ -142,8 +148,140 @@ fn pct(i: &Interval) -> String {
     )
 }
 
-fn column(lives: &[Life], f: fn(&Life) -> f64) -> Vec<f64> {
-    lives.iter().map(f).collect()
+/// Everything one seed showed under one setting: the CSV's row, and what the
+/// report reads (so a merged run and a direct run report the same way).
+#[derive(Debug, Clone, PartialEq)]
+struct Rec {
+    seed: u64,
+    /// Wrong home-test answers after 100 and 300 steps (of five trials).
+    wrong: [u32; 2],
+    bush_meals: u32,
+    bush_sleeps: u32,
+    /// Right answers: home, changed home, strangers (of 3), at 100 then 300.
+    rules: [u32; 6],
+    /// Carry arms E, P, M: meals in the first 1,000 steps, settle step.
+    meals: [u32; 3],
+    settle: [u32; 3],
+}
+
+const HEADER: &str = "seed,landmarks,home_wrong_100,home_wrong_300,bush_meals,bush_sleeps,home_100,changed_100,strangers_right_100,home_300,changed_300,strangers_right_300,carry_E_meals_1k,carry_P_meals_1k,carry_M_meals_1k,carry_E_settle,carry_P_settle,carry_M_settle";
+
+impl Rec {
+    fn line(&self, name: &str) -> String {
+        let nums: Vec<String> = self
+            .wrong
+            .iter()
+            .chain(&[self.bush_meals, self.bush_sleeps])
+            .chain(&self.rules)
+            .chain(&self.meals)
+            .chain(&self.settle)
+            .map(u32::to_string)
+            .collect();
+        format!("{},{name},{}", self.seed, nums.join(","))
+    }
+
+    /// A row of the CSV: its setting name ("off" or "on") and the record.
+    fn parse(line: &str) -> Result<(String, Self), String> {
+        let f: Vec<&str> = line.split(',').collect();
+        if f.len() != 18 {
+            return Err(format!("expected 18 fields: {line}"));
+        }
+        let n = |i: usize| {
+            f[i].parse::<u32>()
+                .map_err(|_| format!("bad field {i}: {line}"))
+        };
+        let seed = f[0]
+            .parse::<u64>()
+            .map_err(|_| format!("bad seed: {line}"))?;
+        Ok((
+            f[1].to_string(),
+            Self {
+                seed,
+                wrong: [n(2)?, n(3)?],
+                bush_meals: n(4)?,
+                bush_sleeps: n(5)?,
+                rules: [n(6)?, n(7)?, n(8)?, n(9)?, n(10)?, n(11)?],
+                meals: [n(12)?, n(13)?, n(14)?],
+                settle: [n(15)?, n(16)?, n(17)?],
+            },
+        ))
+    }
+}
+
+/// The records of one setting from a run's lives, carry rows and trials.
+fn recs(seeds: &[u64], lives: &[Life], carry: &[Row], trials: &[Vec<Answers>]) -> Vec<Rec> {
+    let mut out = Vec::new();
+    for (((&seed, l), c), t) in seeds.iter().zip(lives).zip(carry).zip(trials) {
+        let strangers = |last: bool| {
+            t[2..]
+                .iter()
+                .filter(|a| if last { a.last } else { a.asked })
+                .count() as u32
+        };
+        let one = |i: usize, last: bool| u32::from(if last { t[i].last } else { t[i].asked });
+        out.push(Rec {
+            seed,
+            wrong: [l.home.0, l.home.1],
+            bush_meals: l.bush.meals,
+            bush_sleeps: l.bush.sleeps,
+            rules: [
+                one(0, false),
+                one(1, false),
+                strangers(false),
+                one(0, true),
+                one(1, true),
+                strangers(true),
+            ],
+            meals: std::array::from_fn(|i| c.arms[i].meals_first_1k),
+            settle: std::array::from_fn(|i| c.arms[i].settle_step as u32),
+        });
+    }
+    out
+}
+
+fn csv(off: &[Rec], on: &[Rec]) -> String {
+    let lines = off
+        .iter()
+        .map(|r| r.line("off"))
+        .chain(on.iter().map(|r| r.line("on")));
+    std::iter::once(HEADER.to_string())
+        .chain(lines)
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n"
+}
+
+/// Merges shard CSVs: every `landmarks.csv` one level under `dir`, paired
+/// off/on by seed in seed order. Refuses repeated or unpaired seeds.
+fn merge(dir: &std::path::Path) -> Result<(Vec<Rec>, Vec<Rec>), Error> {
+    let (mut off, mut on) = (Vec::new(), Vec::new());
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path().join("landmarks.csv");
+        if !path.exists() {
+            continue;
+        }
+        for line in fs::read_to_string(&path)?.lines().skip(1) {
+            let (name, rec) = Rec::parse(line)?;
+            match name.as_str() {
+                "off" => off.push(rec),
+                "on" => on.push(rec),
+                other => return Err(format!("unknown setting {other}: {line}").into()),
+            }
+        }
+    }
+    off.sort_by_key(|r| r.seed);
+    on.sort_by_key(|r| r.seed);
+    let seeds = |v: &[Rec]| v.iter().map(|r| r.seed).collect::<Vec<_>>();
+    let mut distinct = seeds(&off);
+    distinct.dedup();
+    if distinct.len() != off.len() || seeds(&off) != seeds(&on) {
+        return Err("shards repeat seeds or off/on seeds differ".into());
+    }
+    Ok((off, on))
+}
+
+fn column(recs: &[Rec], f: impl Fn(&Rec) -> f64) -> Vec<f64> {
+    recs.iter().map(f).collect()
 }
 
 /// Raw paired mean difference, on minus off.
@@ -153,10 +291,9 @@ fn raw(off: &[f64], on: &[f64]) -> Result<Interval, Error> {
 }
 
 /// Prints the three marks; returns M1's raw interval.
-fn report(r: &Run) -> Result<Interval, Error> {
-    let w100 = |l: &Life| f64::from(l.home.0);
-    let w300 = |l: &Life| f64::from(l.home.1);
-    let m1 = raw(&column(&r.off, w100), &column(&r.on, w100))?;
+fn report(off: &[Rec], on: &[Rec]) -> Result<Interval, Error> {
+    let w = |k: usize| move |r: &Rec| f64::from(r.wrong[k]);
+    let m1 = raw(&column(off, w(0)), &column(on, w(0)))?;
     println!(
         "M1 home wrong@100 on-off raw {:+.3} [{:+.3}, {:+.3}], upper <= {HOME_LIMIT}: {}",
         m1.mid,
@@ -164,21 +301,17 @@ fn report(r: &Run) -> Result<Interval, Error> {
         m1.hi,
         m1.at_most(HOME_LIMIT)
     );
-    let l300 = raw(&column(&r.off, w300), &column(&r.on, w300))?;
+    let l300 = raw(&column(off, w(1)), &column(on, w(1)))?;
     println!(
         "   (reported) wrong@300 raw {:+.3} [{:+.3}, {:+.3}]; mean wrong@100 off {:.3} on {:.3}",
         l300.mid,
         l300.lo,
         l300.hi,
-        mean(&column(&r.off, w100)),
-        mean(&column(&r.on, w100))
+        mean(&column(off, w(0))),
+        mean(&column(on, w(0)))
     );
-    let meals = |rows: &[Row]| -> Vec<f64> {
-        rows.iter()
-            .map(|row| f64::from(row.arms[0].meals_first_1k))
-            .collect()
-    };
-    let (e_off, e_on) = (meals(&r.carry_off), meals(&r.carry_on));
+    let meals = |r: &Rec| f64::from(r.meals[0]);
+    let (e_off, e_on) = (column(off, meals), column(on, meals));
     let m2 = Interval::change(&e_off, &e_on)?;
     println!(
         "M2 carry E meals first 1k {} (raw means {:.1} -> {:.1}), lower >= {FLOOR}: {}",
@@ -187,10 +320,10 @@ fn report(r: &Run) -> Result<Interval, Error> {
         mean(&e_on),
         m2.at_least(FLOOR)
     );
-    let bm = |l: &Life| per_1k(l.bush.meals);
-    let bs = |l: &Life| per_1k(l.bush.sleeps);
-    let m3m = Interval::change(&column(&r.off, bm), &column(&r.on, bm))?;
-    let m3s = Interval::change(&column(&r.off, bs), &column(&r.on, bs))?;
+    let bm = |r: &Rec| per_1k(r.bush_meals);
+    let bs = |r: &Rec| per_1k(r.bush_sleeps);
+    let m3m = Interval::change(&column(off, bm), &column(on, bm))?;
+    let m3s = Interval::change(&column(off, bs), &column(on, bs))?;
     println!(
         "M3 bush meals per 1k {} : {}",
         pct(&m3m),
@@ -199,54 +332,45 @@ fn report(r: &Run) -> Result<Interval, Error> {
     println!(
         "M3 bush sleeps per 1k {} (raw means {:.2} -> {:.2}), upper <= {}: {}",
         pct(&m3s),
-        mean(&column(&r.off, bs)),
-        mean(&column(&r.on, bs)),
+        mean(&column(off, bs)),
+        mean(&column(on, bs)),
         -FLOOR,
         m3s.at_most(-FLOOR)
     );
-    diagnostics(r);
+    diagnostics(off, on);
     Ok(m1)
 }
 
 /// Reported, not judged (D168): the three home rules, and carry arms P, M
 /// meals and settle steps (arms in `ARMS` order: E, P, M).
-fn diagnostics(r: &Run) {
-    for (name, t) in [("off", &r.trials_off), ("on", &r.trials_on)] {
-        let n = t.len();
-        let right = |places: std::ops::Range<usize>, last: bool| -> usize {
-            t.iter()
-                .map(|s| {
-                    places
-                        .clone()
-                        .filter(|&i| if last { s[i].last } else { s[i].asked })
-                        .count()
-                })
-                .sum()
-        };
+fn diagnostics(off: &[Rec], on: &[Rec]) {
+    for (name, recs) in [("off", off), ("on", on)] {
+        let n = recs.len();
+        let sum = |k: usize| recs.iter().map(|r| r.rules[k]).sum::<u32>();
         println!(
             "   home rules {name}@100: home {}/{n}, changed {}/{n}, strangers {}/{}; @300: home {}/{n}, changed {}/{n}, strangers {}/{}",
-            right(0..1, false),
-            right(1..2, false),
-            right(2..5, false),
+            sum(0),
+            sum(1),
+            sum(2),
             3 * n,
-            right(0..1, true),
-            right(1..2, true),
-            right(2..5, true),
+            sum(3),
+            sum(4),
+            sum(5),
             3 * n
         );
     }
     for (i, arm) in ["E", "P", "M"].iter().enumerate() {
-        let col = |rows: &[Row], f: fn(&Unseen) -> f64| -> f64 {
-            mean(&rows.iter().map(|x| f(&x.arms[i])).collect::<Vec<_>>())
+        let col = |recs: &[Rec], f: fn(&Rec, usize) -> u32| -> f64 {
+            mean(&recs.iter().map(|r| f64::from(f(r, i))).collect::<Vec<_>>())
         };
-        let meals: fn(&Unseen) -> f64 = |u| f64::from(u.meals_first_1k);
-        let settle: fn(&Unseen) -> f64 = |u| u.settle_step as f64;
+        let meals: fn(&Rec, usize) -> u32 = |r, i| r.meals[i];
+        let settle: fn(&Rec, usize) -> u32 = |r, i| r.settle[i];
         println!(
             "   carry {arm}: meals first 1k {:.1} -> {:.1}, settle step {:.0} -> {:.0}",
-            col(&r.carry_off, meals),
-            col(&r.carry_on, meals),
-            col(&r.carry_off, settle),
-            col(&r.carry_on, settle)
+            col(off, meals),
+            col(on, meals),
+            col(off, settle),
+            col(on, settle)
         );
     }
 }
@@ -258,47 +382,6 @@ fn per_1k(count: u32) -> f64 {
 
 fn mean(xs: &[f64]) -> f64 {
     xs.iter().sum::<f64>() / xs.len() as f64
-}
-
-fn csv(seeds: &[u64], r: &Run) -> String {
-    let mut out = String::from(
-        "seed,landmarks,home_wrong_100,home_wrong_300,bush_meals,bush_sleeps,home_100,changed_100,strangers_right_100,home_300,changed_300,strangers_right_300,carry_E_meals_1k,carry_P_meals_1k,carry_M_meals_1k,carry_E_settle,carry_P_settle,carry_M_settle\n",
-    );
-    let sets = [
-        ("off", &r.off, &r.carry_off, &r.trials_off),
-        ("on", &r.on, &r.carry_on, &r.trials_on),
-    ];
-    for (name, lives, carry, trials) in sets {
-        for (((seed, l), c), t) in seeds.iter().zip(lives).zip(carry).zip(trials) {
-            let strangers = |last: bool| {
-                t[2..]
-                    .iter()
-                    .filter(|a| if last { a.last } else { a.asked })
-                    .count()
-            };
-            let a = &c.arms;
-            out.push_str(&format!(
-                "{seed},{name},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
-                l.home.0,
-                l.home.1,
-                l.bush.meals,
-                l.bush.sleeps,
-                u8::from(t[0].asked),
-                u8::from(t[1].asked),
-                strangers(false),
-                u8::from(t[0].last),
-                u8::from(t[1].last),
-                strangers(true),
-                a[0].meals_first_1k,
-                a[1].meals_first_1k,
-                a[2].meals_first_1k,
-                a[0].settle_step,
-                a[1].settle_step,
-                a[2].settle_step
-            ));
-        }
-    }
-    out
 }
 
 /// Home-test wrong after 100 steps, per seed, one thread each (D169 picks
@@ -345,6 +428,16 @@ fn grid(seeds: &[u64]) -> Result<(), Error> {
 }
 
 fn execute(a: &Args) -> Result<(), Error> {
+    if let Some(dir) = &a.merge {
+        let (off, on) = merge(dir)?;
+        println!(
+            "landmarks merged: {} seeds from {}",
+            off.len(),
+            dir.display()
+        );
+        report(&off, &on)?;
+        return Ok(());
+    }
     if a.grid {
         return grid(&a.seeds);
     }
@@ -361,9 +454,13 @@ fn execute(a: &Args) -> Result<(), Error> {
         a.cap,
         a.seeds.len()
     );
-    report(&r)?;
+    let plan = (
+        recs(&a.seeds, &r.off, &r.carry_off, &r.trials_off),
+        recs(&a.seeds, &r.on, &r.carry_on, &r.trials_on),
+    );
+    report(&plan.0, &plan.1)?;
     fs::create_dir_all(&a.out)?;
-    fs::write(a.out.join("landmarks.csv"), csv(&a.seeds, &r))?;
+    fs::write(a.out.join("landmarks.csv"), csv(&plan.0, &plan.1))?;
     Ok(())
 }
 

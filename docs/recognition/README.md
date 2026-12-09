@@ -120,11 +120,12 @@ Met only if M1, M2 and M3 all hold. A miss means fix the piece, not drop it
 
 **Tuning.** `gain` ∈ {1, 2, 4} × `cap` ∈ {4, 8, 16}, spent seeds 101–110,
 smoke on 101–102, picked by M1 first, never by M2 or M3. Every row is
-disclosed below before judging. Judging: reserved block 4501–4700, **not
-allocated, not spent** until Nano OKs it (D14); one candidate, one run.
+disclosed below before judging. Judging: block 4501–4700, allocated by
+Nano's OK on 2026-12-09 and spent once the run starts (D14); one candidate
+(gain 2, cap 8), one run, in 8 shards of 25 seeds merged by `--merge`.
 
 Reproduce: `cargo run --release --bin landmarks -- --grid` (tuning),
-`--seeds 4501-4700 --gain G --cap C` (judging, only after the OK).
+`--seeds 4501-4700 --gain 2 --cap 8` (judging; on GitHub, the `judge` label).
 
 ### Tuning, disclosed (spent seeds 101–110, home test only, D169)
 
@@ -157,4 +158,4 @@ off → on: at 100 steps home 9 → 10 of 10, changed 9 → 9, strangers 26 → 
 30; at 300 steps strangers 26 → 29, changed 10 → 9. Carry settle step E 160 →
 110, P 250 → 170, M 80 → 80; meals P 69.2 → 67.0, M 69.1 → 69.1. (An earlier
 smoke on 4,000-step totals gave sleeps −12.6%; the per-1k rates are the pinned
-measure.) Judging on 4501–4700 is not run.
+measure.) Judging on 4501–4700 is started from the `judge` label; results are added below.
