@@ -1,8 +1,9 @@
 name: judge
 # Long judging runs, started on purpose: adding the `judge` label to a PR
-# runs .github/judge/run.sh once and keeps what it printed and wrote as the
-# `judge` artifact. Pushes never start it, so a pinned block is judged once
-# (D13, D71).
+# runs .github/judge/run.sh once per shard (SHARD 0-7, in parallel jobs) and
+# keeps what each printed and wrote as a `judge-N` artifact; the `report` job
+# then runs .github/judge/report.sh over all shards. Pushes never start it, so
+# a pinned block is judged once (D13, D71).
 on:
   pull_request:
     types: [labeled]
@@ -13,14 +14,41 @@ jobs:
     if: github.event.label.name == 'judge'
     runs-on: ubuntu-latest
     timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       # Explicit bash gets -o pipefail, so a failed run fails the job.
       - shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
         run: mkdir -p runs && bash .github/judge/run.sh 2>&1 | tee runs/judging.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: judge
+          name: judge-${{ matrix.shard }}
           path: runs/
+  report:
+    needs: run
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: judge-*
+          path: shards
+      - shell: bash
+        run: |
+          mkdir -p runs
+          for d in shards/judge-*; do cp -r "$d"/shard-* runs/; done
+          bash .github/judge/report.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report
+          path: runs/report.txt

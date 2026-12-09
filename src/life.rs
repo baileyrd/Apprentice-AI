@@ -376,7 +376,7 @@ fn add(a: Traffic, b: Traffic) -> Traffic {
 /// steps and after `TRIAL_STEPS`, and strangers taken as home after `ASKED`.
 /// The apprentice always names a place; if it ever named none, that trial
 /// would count as wrong.
-fn home_test(setting: Setting, seed: u64) -> Result<((u32, u32), u32), SimError> {
+pub fn home_test(setting: Setting, seed: u64) -> Result<((u32, u32), u32), SimError> {
     let (mut wrong, mut strangers) = ((0, 0), 0);
     for place in trial_places() {
         let mut mind = setting.mind(seed);

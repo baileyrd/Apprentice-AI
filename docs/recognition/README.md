@@ -87,3 +87,101 @@ Per-seed numbers are in [relearn/relearn.csv](relearn/relearn.csv) (column
   mix-up. On 1–10 it removed one of four.
 - **One cost.** Re-mapping moved walls in the bush world now takes 333 steps
   against 222. Still 10 of 10, well within the rule.
+
+## Landmarks
+
+Card #511, rows D166–D169. Pinned here before any run (D13). Off by default
+(`Recall::landmarks: None`); with it off every output is byte-identical (D30).
+
+**The piece.** Each map keeps, per square it has sighted while active, `n`
+sightings and `c` of them that differed from the previous sighting of that
+square. Stability `s = 1 − c/n`; weight `w = 1 + gain · s · min(n, cap)/cap`.
+A map's fit (the running error the `misfit` line and `margin` compare)
+becomes a `w`-weighted running mean over the squares in view. Nothing reads
+what a square holds, and nothing says which world it is (D7, D8, D16). The
+earlier hard filter (docs/home § Tuning) met none of the home rules; this
+weights instead of dropping.
+
+**Marks.** One candidate (the tuned `gain`, `cap`) against the same code
+off, paired per seed, 90% intervals (docs/judging), met only if the whole
+interval is on the right side.
+
+1. **M1, home test (hard limit, D15).** Wrong answers per home test after
+   100 steps, raw on − off, upper end ≤ +0.25. Reported beside it: wrong
+   after 300 steps and the three home rules. A gain is read as the whole
+   interval below 0, never required.
+2. **M2, adaptation.** #1219 carry harness, arm E in the unseen world, meals
+   in the first 1,000 steps, typical change, lower end ≥ −5%.
+3. **M3, bush sleeps.** Bush test meals lower end ≥ −5%; bush test sleeps
+   upper end ≤ +5% (the better direction for each).
+
+Met only if M1, M2 and M3 all hold. A miss means fix the piece, not drop it
+(D151); the marks are never recast.
+
+**Tuning.** `gain` ∈ {1, 2, 4} × `cap` ∈ {4, 8, 16}, spent seeds 101–110,
+smoke on 101–102, picked by M1 first, never by M2 or M3. Every row is
+disclosed below before judging. Judging: block 4501–4700, allocated by
+Nano's OK on 2026-12-09 and spent once the run starts (D14); one candidate
+(gain 2, cap 8), one run, in 8 shards of 25 seeds merged by `--merge`.
+
+Reproduce: `cargo run --release --bin landmarks -- --grid` (tuning),
+`--seeds 4501-4700 --gain 2 --cap 8` (judging; on GitHub, the `judge` label).
+
+### Tuning, disclosed (spent seeds 101–110, home test only, D169)
+
+Wrong answers per home test after 100 steps, mean over 10 seeds; off = 0.600.
+Raw on − off, 90% interval.
+
+| gain | cap | wrong@100 | on − off |
+|--:|--:|--:|---|
+| 1 | 4 | 0.700 | +0.100 [−0.195, +0.395] |
+| 1 | 8 | 0.400 | −0.200 [−0.610, +0.210] |
+| 1 | 16 | 0.400 | −0.200 [−0.610, +0.210] |
+| 2 | 4 | 0.200 | −0.400 [−0.903, +0.103] |
+| 2 | 8 | 0.200 | −0.400 [−0.903, +0.103] |
+| 2 | 16 | 0.400 | −0.200 [−0.610, +0.210] |
+| 4 | 4 | 0.400 | −0.200 [−0.419, +0.019] |
+| 4 | 8 | 0.400 | −0.200 [−0.419, +0.019] |
+| 4 | 16 | 0.400 | −0.200 [−0.419, +0.019] |
+
+Pick by M1 first: gain 2 with cap 4 and cap 8 tie. The tie was not pinned;
+I took cap 8, the design default (D166). **Candidate: gain 2, cap 8.** All
+but one cell stay inside the D15 limit; nothing here is a verdict (ten seeds,
+spent, tuning only).
+
+Smoke of the candidate on the same spent seeds (full `landmarks` run, 101–110;
+not a verdict, these seeds shaped the pick): M1 −0.400 [−0.903, +0.103];
+wrong@300 −0.200 [−0.610, +0.210]; M2 carry E meals first 1k +0.8%
+[−2.4%, +4.2%] (67.8 → 68.3); M3 (per 1,000 steps) bush meals +0.5%
+[−0.3%, +1.3%], bush sleeps −8.8% [−16.0%, −1.1%] (1.12 → 0.90). Home rules
+off → on: at 100 steps home 9 → 10 of 10, changed 9 → 9, strangers 26 → 29 of
+30; at 300 steps strangers 26 → 29, changed 10 → 9. Carry settle step E 160 →
+110, P 250 → 170, M 80 → 80; meals P 69.2 → 67.0, M 69.1 → 69.1. (An earlier
+smoke on 4,000-step totals gave sleeps −12.6%; the per-1k rates are the pinned
+measure.) Judging on 4501–4700 is started from the `judge` label; results are added below.
+
+### Judging results (seeds 4501–4700, one run, GitHub run 48343923153)
+
+Landmarks on (gain 2, cap 8) against the same code off, paired per seed, 200
+seeds, 8 shards merged by `landmarks --merge`. **All three marks met (D172).**
+
+| Mark | Result | Met? |
+|---|---|---|
+| M1 home wrong@100, raw on − off, upper ≤ +0.25 | +0.000 [−0.061, +0.061] (0.420 → 0.420) | met |
+| M2 carry E meals first 1k, lower ≥ −5% | +0.4% [−0.1%, +1.0%] (66.3 → 66.6) | met |
+| M3 bush meals per 1k, lower ≥ −5% | +0.3% [+0.1%, +0.5%] | met |
+| M3 bush sleeps per 1k, upper ≤ +5% | −3.2% [−5.8%, −0.5%] (1.62 → 1.53) | met |
+
+Reported, not judged: wrong@300 −0.040 [−0.106, +0.026]. Home rules, off → on,
+at 100 steps: home 199 → 199 of 200, changed home 180 → 189 of 200,
+strangers 537 → 528 of 600; at 300 steps: changed 178 → 191, strangers
+537 → 532. Carry settle step E 390 → 448, P 452 → 376, M 350 → 420; meals P
+66.1 → 66.0, M 67.5 → 67.6.
+
+Reading: nothing breaks. The home test total is unchanged at 100 steps,
+because the landmark weighting trades about nine more changed homes
+recognised for about nine more strangers taken for home. The one clear gain
+is a small fall in bush sleeps. Per D151 the piece is not a candidate on
+trial, so it can be offered on by default in its own PR; that needs Nano's OK
+(D1) and the home test limit holds (M1 upper +0.061). The stranger trade is
+worth his eye before he decides.
