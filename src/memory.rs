@@ -59,7 +59,10 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::body::{Observation, Said, VIEW, Voice};
-use crate::model::{Belief, PredictiveCoding, Rates, WorldModel, error, most_likely, one_hot};
+use crate::completion::{Completer, CompletionNet};
+use crate::model::{
+    Belief, PredictiveCoding, Rates, WorldModel, error, kind, most_likely, one_hot,
+};
 use crate::patterns::{Last, PatternNet, Patterns, group_start};
 use crate::world::{Cell, Pos};
 
@@ -109,6 +112,10 @@ pub struct Recall {
     /// network budget split between changes and non-changes in the day's
     /// proportions.
     pub fair_mix: bool,
+    /// A network that guesses a square the map has never seen from its
+    /// neighbours, in place of the one global prior (card #1189, D161);
+    /// `None` keeps the global prior.
+    pub completion: Option<CompletionNet>,
 }
 
 /// Selective sleep for the patterns: today's most "surprising" entries,
@@ -145,7 +152,7 @@ impl Default for Gate {
 }
 
 /// Counts of what memory did with its sightings.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub struct Traffic {
     pub sightings: u64,
     /// Sightings written into the diary.
@@ -161,6 +168,28 @@ pub struct Traffic {
     pub replayed: u64,
     /// Samples the patterns learned from in sleep.
     pub taught: u64,
+    /// Squares sensed for the first time in the map in use, and what the
+    /// belief held beforehand cost: the log-loss of the sensed kind, in
+    /// thousandths of a nat, summed (card #1189, D162).
+    pub firsts: u64,
+    pub first_loss_milli: u64,
+}
+
+/// Debug shows the original counters only, so the whole-life golden hash of
+/// a default life stays a check of default preservation (D30, card #1189);
+/// the first-sighting counters are read through their fields.
+impl std::fmt::Debug for Traffic {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Traffic")
+            .field("sightings", &self.sightings)
+            .field("written", &self.written)
+            .field("naps", &self.naps)
+            .field("unexpected", &self.unexpected)
+            .field("unexpected_written", &self.unexpected_written)
+            .field("replayed", &self.replayed)
+            .field("taught", &self.taught)
+            .finish()
+    }
 }
 
 impl Default for Recall {
@@ -182,6 +211,7 @@ impl Default for Recall {
             replay_budget: None,
             net_replay: None,
             fair_mix: false,
+            completion: None,
         }
     }
 }
@@ -360,6 +390,8 @@ pub struct Memory {
     /// Diary and meal entries made before the doubt began.
     doubt: (usize, usize),
     patterns: Patterns,
+    /// Guesses unseen squares from their neighbours, with completion on.
+    completer: Option<Completer>,
     /// Active memory, with the gate on: the squares seen most recently,
     /// oldest first.
     working: Vec<(Pos, Belief)>,
@@ -408,6 +440,7 @@ impl Memory {
             lost_since: 0,
             doubt: (0, 0),
             patterns: fresh_patterns(recall),
+            completer: recall.completion.map(Completer::new),
             working: Vec::new(),
             confirmed: HashSet::new(),
             tally: Vec::new(),
@@ -427,6 +460,7 @@ impl Memory {
     pub fn forget_maps(&mut self, rates: Rates) {
         let old = std::mem::replace(self, Self::new(rates, self.recall));
         self.patterns = old.patterns;
+        self.completer = old.completer;
         self.t = old.t;
         self.owed = old.owed;
         self.traffic = old.traffic;
@@ -435,6 +469,20 @@ impl Memory {
     /// What it did with its sightings so far.
     pub fn traffic(&self) -> Traffic {
         self.traffic
+    }
+
+    /// What the map and diary believe about a neighbour; `None` if unseen.
+    fn neighbour(&self, at: Pos) -> Option<Belief> {
+        let map = &self.contexts[self.active].map;
+        self.fast
+            .get(&at)
+            .copied()
+            .or_else(|| map.knows(at).then(|| map.predict(at)))
+    }
+
+    /// What `at`'s eight neighbours are believed to be.
+    fn surroundings(&self, at: Pos) -> [Option<Belief>; 8] {
+        Completer::neighbours(at).map(|p| self.neighbour(p))
     }
 
     /// Active memory's belief about `at`, if it holds the square.
@@ -525,7 +573,10 @@ impl Memory {
         } else {
             Source::Unknown
         };
-        (map.predict(at), source)
+        match (&self.completer, source) {
+            (Some(c), Source::Unknown) => (c.predict(&self.surroundings(at)), source),
+            _ => (map.predict(at), source),
+        }
     }
 
     /// What map `i` alone holds about `at`; `None` if it never learned it.
@@ -809,6 +860,15 @@ impl WorldModel for Memory {
         let predicted = self.predict(at);
         let surprise = error(&predicted, sensed);
         let target = one_hot(sensed);
+        if self.neighbour(at).is_none() {
+            let cost = -predicted[kind(sensed)].max(1e-6).ln();
+            self.traffic.firsts += 1;
+            self.traffic.first_loss_milli += (1000.0 * cost).round() as u64;
+            let around = self.surroundings(at);
+            if let Some(c) = &mut self.completer {
+                c.learn(&around, &target);
+            }
+        }
         let fast =
             std::array::from_fn(|k| predicted[k] + self.sensory * (target[k] - predicted[k]));
         let t = self.t;

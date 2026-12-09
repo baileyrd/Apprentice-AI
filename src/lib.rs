@@ -11,6 +11,7 @@ pub mod body;
 pub mod caregiver;
 pub mod carry;
 pub mod clones;
+pub mod completion;
 pub mod dials;
 pub mod episode;
 pub mod eprop;
