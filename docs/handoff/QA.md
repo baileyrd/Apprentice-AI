@@ -55,3 +55,7 @@ Harvest pack: starts empty. The expert adds a question here only when one was ac
 
 ## #1189 seed OK (2026-12-09, Q36)
 - Q: Did Nano OK spending seeds 4301-4500 on #1189's judge run, and does that cover a default flip? — A: He replied "Ok" to the seed ask only. Seeds 4301-4500 allocated, spent once the run starts; no default flip OK (D1), Q36's second half stays open. Recorded as D170.
+## Card #444 rescope and smallest form (2026-12-09)
+- Q: Does the neuromod reward tie ship in the first #444 PR? — A: No. D164: PR 1 is the planner bonus, gate, fixture and marks; the tie is PR 2 behind the routing table (D46, D75 pattern), scope not narrowed.
+- Q: Which seeds may #444 tune on, and is a default flip its own PR? — A: Spent 101–110 (smoke 101–102); fresh 4301+ only with Nano's OK in a later judging card. The flip is its own PR with his OK (D1, D151). D165.
+- Q: Which D/Q numbers were free? — A: main holds D160 and Q34; open PR #90 holds D157, D158 and Q35; so D164, D165 and Q37 (checked 2026-12-09).

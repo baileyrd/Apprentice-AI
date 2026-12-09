@@ -76,11 +76,20 @@ pub trait WorldModel {
     /// Returns the surprise: mean squared prediction error per square,
     /// measured before any update.
     fn observe(&mut self, obs: &Observation) -> f64 {
+        self.observe_with(obs, |_, _, _| {})
+    }
+
+    /// As [`Self::observe`], also telling `each` the square, what was
+    /// sensed there and its error (docs/curiosity).
+    fn observe_with(&mut self, obs: &Observation, mut each: impl FnMut(Pos, Cell, f64)) -> f64 {
         let squares = obs.view.len() as f64;
         let mut surprise = 0.0;
         for (i, &sensed) in obs.view.iter().enumerate() {
             let (dx, dy) = Observation::view_delta(i);
-            surprise += self.learn(obs.offset.shift(dx, dy), sensed);
+            let at = obs.offset.shift(dx, dy);
+            let err = self.learn(at, sensed);
+            each(at, sensed, err);
+            surprise += err;
         }
         surprise / squares
     }
