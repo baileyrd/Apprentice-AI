@@ -82,7 +82,7 @@ Per-seed numbers: [foretell.csv](foretell.csv), [unlearn.csv](unlearn.csv).
 
 No code changes are kept; patterns still learn at a fixed 0.05.
 
-## Surprise-weighted rate (card #513, D173–D175)
+## Surprise-weighted rate (card #513, D177–D179)
 
 The earlier try tied stubbornness to age and lost either way. This one ties
 it to evidence: each context (last outcome × age group) keeps a running
@@ -93,7 +93,7 @@ back to D5's 0.2. Local, one scalar per context, no world label.
 `PatternNet::surprise: Option<Surprise { lo, tau }>`, off by default,
 byte-identical off. Measured by `unlearn --lo L --tau T [--burst N]`.
 
-### Marks, pinned before any judged run (D175)
+### Marks, pinned before any judged run (D179)
 
 Paired per seed, 90% interval, met only if all four hold.
 
@@ -141,9 +141,9 @@ a world change, not noise; it is kept here as a row, not as the mark.
 - **Reading:** this form does not yet separate noise from change; both
   look the same to a context's own error. The follow-up to try is surprise
   counted per sleep (or a stronger `lo`-to-`hi` contrast with tau in
-  sleeps), then D34's per-weight stiffness as the fallback (D173).
+  sleeps), then D34's per-weight stiffness as the fallback (D177).
   A miss means fix the piece, not drop it (D151).
 
-**Status:** tuned only, marks 3 and 4 not run (1 and 2 came first, D175).
-Nothing judged, no fresh seeds spent, off by default. Q38's judging-block ask
+**Status:** tuned only, marks 3 and 4 not run (1 and 2 came first, D179).
+Nothing judged, no fresh seeds spent, off by default. Q40's judging-block ask
 need not be answered until a setting passes 1 and 2 on the tuning seeds.
