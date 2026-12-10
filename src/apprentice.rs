@@ -28,6 +28,7 @@ use crate::agent::Agent;
 use crate::body::{Action, Needs, Observation, Said, Word};
 use crate::caregiver::CRIES;
 use crate::curiosity::{Curiosity, Progression};
+use crate::hippo::Hippo;
 use crate::model::{Belief, KINDS, PredictiveCoding, Rates, WorldModel, error, kind, one_hot};
 use crate::mushroom::{Graft, Teach, Wired, Wiring};
 use crate::neuromod::{Neuromod, Sensitivity, Signals, learn};
@@ -302,6 +303,9 @@ pub struct Apprentice<M = PredictiveCoding> {
     /// Curiosity as learning progress (docs/curiosity, D165); `None`, the
     /// default, keeps the entropy-plus-staleness novelty.
     curious: Option<Progression>,
+    /// The clone learner watching the view (docs/hippo, D173); `None`, the
+    /// default, adds nothing.
+    hippo: Option<Hippo>,
 }
 
 /// Meaning of a word on its first check, before what was seen is learned.
@@ -336,6 +340,7 @@ impl<M: WorldModel> Apprentice<M> {
             stages: None,
             mushroom: Some(Wired::new(Graft::FELT.wiring(seed))),
             curious: None,
+            hippo: None,
         }
     }
 
@@ -404,6 +409,19 @@ impl<M: WorldModel> Apprentice<M> {
     pub fn curious(mut self, set: Curiosity) -> Result<Self, String> {
         self.curious = Some(Progression::new(set)?);
         Ok(self)
+    }
+
+    /// The same apprentice with the clone learner in its hippocampus,
+    /// watching (docs/hippo, D173): it scores its next-view forecast beside
+    /// the map's and changes no behaviour.
+    pub fn hippocampus(mut self, hippo: Hippo) -> Self {
+        self.hippo = Some(hippo);
+        self
+    }
+
+    /// Its hippocampus occupant; `None` if it has none.
+    pub fn hippo(&self) -> Option<&Hippo> {
+        self.hippo.as_ref()
     }
 
     /// Its learning progress so far; `None` if not curious.
@@ -748,6 +766,12 @@ impl<M: WorldModel> Agent for Apprentice<M> {
             s.advance();
         }
         self.learn_volatility(obs);
+        if self.hippo.is_some() && self.is_awake(Region::Hippocampus) {
+            let model = &self.model;
+            if let Some(h) = &mut self.hippo {
+                h.see(obs, |at| model.believes(at));
+            }
+        }
         self.surprise = if !self.carries(Route::View) {
             0.0
         } else if let Some(c) = &mut self.curious {
@@ -774,6 +798,11 @@ impl<M: WorldModel> Agent for Apprentice<M> {
             c.before = c.now;
         }
         let (action, tried) = self.choose(obs);
+        if self.hippo.is_some() && self.is_awake(Region::Hippocampus) {
+            if let Some(h) = &mut self.hippo {
+                h.plan(action);
+            }
+        }
         self.pending = Some((tried, f64::from(obs.energy), obs.offset));
         // A stage woken here (or in `feel`) waits for the next `act`.
         if let Some(s) = &mut self.stages {
@@ -783,6 +812,9 @@ impl<M: WorldModel> Agent for Apprentice<M> {
     }
 
     fn feel(&mut self, outcome: &Outcome) {
+        if let (true, Some(h)) = (outcome.slept, &mut self.hippo) {
+            h.jump();
+        }
         if outcome.slept && self.carries(Route::Slept) {
             self.model.sleep();
         }

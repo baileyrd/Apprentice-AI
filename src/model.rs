@@ -36,7 +36,7 @@ pub fn kind(cell: Cell) -> usize {
     }
 }
 
-const BY_KIND: [Cell; KINDS] = [Cell::Empty, Cell::Wall, Cell::Food, Cell::Hazard];
+pub(crate) const BY_KIND: [Cell; KINDS] = [Cell::Empty, Cell::Wall, Cell::Food, Cell::Hazard];
 
 /// The certain belief that a square holds `cell`.
 pub fn one_hot(cell: Cell) -> Belief {
