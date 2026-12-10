@@ -13,6 +13,7 @@ use std::thread;
 use crate::adaptation::{Change, Setup};
 use crate::apprentice::{Apprentice, Drives};
 use crate::episode::{Port, RunError, Step, Watch, run, run_agent};
+use crate::hippo::Hippo;
 use crate::home::{self, HOME_STEPS, Place, world};
 use crate::memory::{Memory, Recall, Traffic};
 use crate::model::{Rates, WorldModel, kind};
@@ -450,6 +451,11 @@ impl Setting {
     pub fn mind(self, seed: u64) -> Learner {
         let memory = Memory::new(Rates::default(), self.recall);
         let mind = Apprentice::with_model(self.drives, memory, seed);
+        // The clone forecast needs its maker (docs/hippo step 2, D181).
+        let mind = match self.recall.clone_prior {
+            Some(_) => mind.hippocampus(Hippo::new(seed)),
+            None => mind,
+        };
         match self.mushroom {
             Some(g) => mind.mushroom(g.wiring(seed)),
             None => mind.without_mushroom(),

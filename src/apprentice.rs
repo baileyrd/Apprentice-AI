@@ -770,7 +770,9 @@ impl<M: WorldModel> Agent for Apprentice<M> {
             && let Some(h) = &mut self.hippo
         {
             let model = &self.model;
-            h.see(obs, |at| model.believes(at));
+            if let Some((view, confidence)) = h.see(obs, |at| model.believes(at)) {
+                self.model.hint(obs.offset, &view, confidence);
+            }
         }
         self.surprise = if !self.carries(Route::View) {
             0.0

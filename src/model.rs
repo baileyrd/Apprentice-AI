@@ -113,6 +113,11 @@ pub trait WorldModel {
     /// learn what such squares become, and whom to believe.
     fn hear(&mut self, _at: Pos, _said: Said) {}
 
+    /// A forecast of the view about to be sensed at `offset`, made before
+    /// sensing, one kind distribution per square, and how sure its maker is
+    /// (docs/hippo step 2). Models that ignore it keep today's path.
+    fn hint(&mut self, _offset: Pos, _view: &[Belief; 9], _confidence: f64) {}
+
     /// Which of its own maps it is using; `None` if it keeps only one.
     fn map_in_use(&self) -> Option<usize> {
         None

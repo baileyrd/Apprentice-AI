@@ -210,6 +210,38 @@ impl Clones {
         };
     }
 
+    /// The look prototypes of every view, weighted by `belief`'s mass on
+    /// it and normalised; zeros when `belief` holds no mass (docs/hippo
+    /// step 2). Changes nothing.
+    pub fn mix(&self, belief: &[f64]) -> Vec<f64> {
+        let mut out = vec![0.0; self.s.look];
+        let mut total = 0.0;
+        for v in 0..self.views.len() {
+            let mass: f64 = belief[self.span(v)].iter().sum();
+            total += mass;
+            for (o, p) in out.iter_mut().zip(&self.looks[self.views[v].0].0) {
+                *o += mass * p;
+            }
+        }
+        if total > 0.0 {
+            out.iter_mut().for_each(|o| *o /= total);
+        }
+        out
+    }
+
+    /// The largest share of `belief` any one view holds, from 0 to 1.
+    /// Changes nothing.
+    pub fn top_share(&self, belief: &[f64]) -> f64 {
+        let masses: Vec<f64> = (0..self.views.len())
+            .map(|v| belief[self.span(v)].iter().sum())
+            .collect();
+        let total: f64 = masses.iter().sum();
+        if total <= 0.0 {
+            return 0.0;
+        }
+        masses.iter().copied().fold(0.0, f64::max) / total
+    }
+
     /// [`Clones::restart`], also dropping the pending view-change credit: for
     /// a learner that jumps (sleeps, respawns) and goes on learning, so no
     /// credit crosses the jump (docs/hippo).
