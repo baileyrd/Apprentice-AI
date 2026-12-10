@@ -81,3 +81,69 @@ Per-seed numbers: [foretell.csv](foretell.csv), [unlearn.csv](unlearn.csv).
   single learning rate can't get both.
 
 No code changes are kept; patterns still learn at a fixed 0.05.
+
+## Surprise-weighted rate (card #513, D173–D175)
+
+The earlier try tied stubbornness to age and lost either way. This one ties
+it to evidence: each context (last outcome × age group) keeps a running
+surprise `s` (mean of 1 − the probability it gave the outcome, averaged over
+`tau` samples, starting at 1), and its pattern-net rate is
+`lo + (0.2 − lo)·s`. Confirmed beliefs drop to `lo`; contradicted ones climb
+back to D5's 0.2. Local, one scalar per context, no world label.
+`PatternNet::surprise: Option<Surprise { lo, tau }>`, off by default,
+byte-identical off. Measured by `unlearn --lo L --tau T [--burst N]`.
+
+### Marks, pinned before any judged run (D175)
+
+Paired per seed, 90% interval, met only if all four hold.
+
+1. **Unlearn.** `unlearn` harness, 3,000 and 9,000 steps raised in the bush
+   world, then the barren world; steps until belief in regrowth at age 64
+   falls under 0.5. Met if the upper end of the typical change is ≤ +25%.
+2. **Noise burst.** After 3,000 raised, 30 barren steps, then back (burst
+   length pinned at 30: long enough to span a sleep, short enough not to be
+   a new world). Damage = belief before − belief at the burst's end. Met if
+   the upper end of the typical change is < 0.
+3. **Bush sleeps.** No median rise over 10% or 2 sleeps (rule 4 wording).
+4. **Home test.** Hard limit, +0.25 wrong, upper 90%, raw (D15).
+
+### Tuning, disclosed (spent seeds 101–110, one run per row, medians)
+
+Not the full 3 × 3 grid: tau 50 was skipped (see below) and lo 0.02 / tau 200
+was not run. The first burst length tried was 200 steps, before I saw it is
+a world change, not noise; it is kept here as a row, not as the mark.
+
+| lo / tau | unlearn, 3k raised | 9k raised | 200-step burst drop |
+|---|---|---|---|
+| off | 47 | 44 | 0.816 |
+| 0.01 / 200 | 66 | 66 | 0.849 |
+| 0.05 / 200 | 76 | 56 | 0.929 |
+| 0.01 / 1000 | 58 | 79 | 0.945 |
+| 0.02 / 1000 | 65 | 68 | 0.948 |
+| 0.05 / 1000 | 62 | 51 | 0.869 |
+
+30-step burst (the mark), off vs 0.01 / 1000: median drop 0.242 vs 0.182;
+10 steps: 0.000 vs 0.000 (no sleep fell inside the burst).
+
+### What it shows (tuning seeds only, not judged)
+
+- **Unlearning is slower by about 25–70%**, which sits at or past mark 1's
+  +25% bound at every setting tried.
+- **Resistance is not shown.** The 30-step drop is smaller (0.18 vs 0.24)
+  but the per-seed rows are noisy, and "before" differs between arms
+  because the rule changes the learning trajectory, so the pairing is not
+  clean. The 200-step burst drops 0.85–0.95 in every arm.
+- **Patterns learn only in sleep**, in batches of many samples. `tau`
+  counts samples, so it runs out in a few sleeps, not in many steps; a
+  burst shorter than a sleep interval changes nothing (10 steps: 0.000).
+  That is why tau 50 was skipped, and why tau may belong in sleeps, not
+  samples.
+- **Reading:** this form does not yet separate noise from change; both
+  look the same to a context's own error. The follow-up to try is surprise
+  counted per sleep (or a stronger `lo`-to-`hi` contrast with tau in
+  sleeps), then D34's per-weight stiffness as the fallback (D173).
+  A miss means fix the piece, not drop it (D151).
+
+**Status:** tuned only, marks 3 and 4 not run (1 and 2 came first, D175).
+Nothing judged, no fresh seeds spent, off by default. Q38's judging-block ask
+need not be answered until a setting passes 1 and 2 on the tuning seeds.
