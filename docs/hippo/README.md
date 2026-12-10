@@ -13,7 +13,9 @@ the next view from view + motor over the apprentice's own life, and forecasts
 it before it is sensed. Its forecast is scored beside the believed map's on
 the same steps and never reaches behaviour. A sleep (respawn) is a jump: no
 motor links the two views, so the belief restarts and nothing is learned
-across it. A cry counts as a rest.
+across it (`Clones::cut`, additive to `clones.rs`: `restart` plus dropping
+the pending view-change credit, so none crosses the jump; found in review).
+A cry counts as a rest.
 
 Score: wrong cells of nine, each side a hard guess (the clones' top view's
 prototype; the map's most likely kind at `offset + delta`, read *before* the
@@ -44,8 +46,8 @@ Run: `hippo --from 1 --seeds 200`. H1 held on all 200 seeds.
 
 | window | wrong cells, map | wrong cells, clones | clones vs map |
 |---|---|---|---|
-| first 1,000 steps | 124.7 | 1,583.1 | +1,179% [+1,136%, +1,224%], raw +1,458 [+1,429, +1,488] |
-| last 1,000 steps | 10.7 | 1,230.2 | +22,448% [+19,450%, +25,907%], raw +1,220 [+1,201, +1,238] |
+| first 1,000 steps | 124.7 | 1,583.8 | +1,180% [+1,136%, +1,225%], raw +1,459 [+1,430, +1,489] |
+| last 1,000 steps | 10.7 | 1,230.0 | +22,495% [+19,492%, +25,958%], raw +1,219 [+1,201, +1,238] |
 
 Never-sighted cells, first 1,000 steps: 186.4 per life; the map (guessing
 Empty) is wrong on 76.9, the clones on 64.2 (−17%, not judged). Late there

@@ -141,7 +141,7 @@ impl Hippo {
             (true, false) => {
                 self.clones.step(self.last_motor.unwrap_or(5), &x);
             }
-            (true, true) => self.clones.restart(&x),
+            (true, true) => self.clones.cut(&x),
             (false, _) => self.clones.start(&x),
         }
         self.jumped = false;
@@ -238,6 +238,24 @@ mod tests {
         h.jump();
         h.see(&obs([W; CELLS]), |_| None);
         assert_eq!(h.tally().steps, 0);
+    }
+
+    #[test]
+    fn a_jump_drops_pending_credit() {
+        let (a, b, c) = ([E; CELLS], [W; CELLS], [Cell::Food; CELLS]);
+        let mut h = Hippo::new(4);
+        let east = Action::Move(Dir::East);
+        h.see(&obs(a), |_| None);
+        h.plan(east);
+        h.see(&obs(b), |_| None); // a view change: credit pending
+        h.plan(east);
+        h.jump();
+        h.see(&obs(a), |_| None);
+        h.plan(Action::Move(Dir::West));
+        let (n, motors) = (h.clones.size(), [0, 1, 2, 3]);
+        let before = h.clones.mass(n, &motors);
+        h.see(&obs(c), |_| None); // the next change must not credit the old tag
+        assert_eq!(h.clones.mass(n, &motors), before);
     }
 
     #[test]

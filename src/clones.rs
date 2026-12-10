@@ -210,6 +210,14 @@ impl Clones {
         };
     }
 
+    /// [`Clones::restart`], also dropping the pending view-change credit: for
+    /// a learner that jumps (sleeps, respawns) and goes on learning, so no
+    /// credit crosses the jump (docs/hippo).
+    pub fn cut(&mut self, percept: &[f64]) {
+        self.tag = None;
+        self.restart(percept);
+    }
+
     /// Fired `motor`, then saw `next`: moves the belief on as
     /// [`Clones::step`] does, learning nothing (no count, prototype, look
     /// or view changes). A percept showing no known view leaves the
