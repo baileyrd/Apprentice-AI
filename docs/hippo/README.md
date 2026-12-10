@@ -1,6 +1,6 @@
 # Hippocampus occupant: clone learner in the grid apprentice
 
-Card #1185. Design D173 (the clone learner becomes a second occupant of
+Card #1185. Design D176 (the clone learner becomes a second occupant of
 `routing::Region::Hippocampus`, beside the believed map, not instead of it).
 Code: `src/hippo.rs`, `Apprentice::hippocampus(..)`, `cargo run --release --bin hippo`.
 Off by default; nothing here flips a default (D1, D30).
@@ -21,13 +21,13 @@ Score: wrong cells of nine, each side a hard guess (the clones' top view's
 prototype; the map's most likely kind at `offset + delta`, read *before* the
 map learns the new view; a never-sighted square counts as a guess of
 `Empty`, and is also tallied apart). For hard guesses squared error on the
-one-hot is exactly 2 × wrong cells, so D173's "mean squared over 36 features"
+one-hot is exactly 2 × wrong cells, so D176's "mean squared over 36 features"
 and this count say the same thing; the count is easier to read.
 
 Note the asymmetry: the map is handed the apprentice's dead-reckoned
 position; the clones get only view and motor.
 
-## Marks (pinned before any run; D173)
+## Marks (pinned before any run; D176)
 
 - **H1** behaviour on vs off identical: sleeps, meals, false hopes, futile
   eats (`tests/hippo.rs`, and per seed in `bin hippo`). Hard.

@@ -1,5 +1,5 @@
 //! Hippocampus occupant: the clone learner over the 3x3 view (card #1185,
-//! D173, docs/hippo). Step 1 only watches: it learns the next view from
+//! D176, docs/hippo). Step 1 only watches: it learns the next view from
 //! the view and the motor, forecasts it, and scores its forecast beside the
 //! believed map's on the same steps. Nothing it learns reaches behaviour.
 //!

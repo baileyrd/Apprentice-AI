@@ -303,7 +303,7 @@ pub struct Apprentice<M = PredictiveCoding> {
     /// Curiosity as learning progress (docs/curiosity, D165); `None`, the
     /// default, keeps the entropy-plus-staleness novelty.
     curious: Option<Progression>,
-    /// The clone learner watching the view (docs/hippo, D173); `None`, the
+    /// The clone learner watching the view (docs/hippo, D176); `None`, the
     /// default, adds nothing.
     hippo: Option<Hippo>,
 }
@@ -412,7 +412,7 @@ impl<M: WorldModel> Apprentice<M> {
     }
 
     /// The same apprentice with the clone learner in its hippocampus,
-    /// watching (docs/hippo, D173): it scores its next-view forecast beside
+    /// watching (docs/hippo, D176): it scores its next-view forecast beside
     /// the map's and changes no behaviour.
     pub fn hippocampus(mut self, hippo: Hippo) -> Self {
         self.hippo = Some(hippo);

@@ -1,4 +1,4 @@
-//! Hippocampus step 1 (card #1185, D173, docs/hippo): the clone learner
+//! Hippocampus step 1 (card #1185, D176, docs/hippo): the clone learner
 //! over the 3x3 view watches a bush life and scores its next-view forecast
 //! beside the believed map's on the same steps. Reported, not judged: spent
 //! seeds only. Also checks H1: behaviour with it on is the same as off.

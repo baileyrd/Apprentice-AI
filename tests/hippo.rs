@@ -1,4 +1,4 @@
-//! D173 H1: the watching clone learner changes no behaviour (D30).
+//! D176 H1: the watching clone learner changes no behaviour (D30).
 
 use apprentice::apprentice::{Apprentice, Drives};
 use apprentice::hippo::Hippo;
