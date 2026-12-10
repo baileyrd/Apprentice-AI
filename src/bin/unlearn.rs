@@ -169,7 +169,10 @@ fn median(mut xs: Vec<f64>) -> f64 {
 }
 
 /// Parsed flags: seed count, first seed, output directory.
-fn parse(args: &[String]) -> Result<(u64, u64, PathBuf, Option<Surprise>, Option<usize>), String> {
+/// Seeds, first seed, output directory, surprise rule, burst-only length.
+type Parsed = (u64, u64, PathBuf, Option<Surprise>, Option<usize>);
+
+fn parse(args: &[String]) -> Result<Parsed, String> {
     let (mut seeds, mut from, mut out) = (10, 1, PathBuf::from("runs/unlearn"));
     let (mut lo, mut tau): (Option<f64>, Option<f64>) = (None, None);
     let mut only = None;

@@ -459,7 +459,10 @@ mod tests {
 
     #[test]
     fn a_confirmed_belief_resists_a_short_burst_but_yields_to_a_long_one() {
-        let rule = Some(Surprise { lo: 0.01, tau: 100.0 });
+        let rule = Some(Surprise {
+            lo: 0.01,
+            tau: 100.0,
+        });
         let (fixed, steady) = (after_burst(None, 10), after_burst(rule, 10));
         assert!(steady > fixed + 0.1, "fixed {fixed}, surprise {steady}");
         assert!(after_burst(rule, 400) < 0.3, "never lets go");
