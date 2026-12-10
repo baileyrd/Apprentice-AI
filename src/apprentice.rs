@@ -766,11 +766,11 @@ impl<M: WorldModel> Agent for Apprentice<M> {
             s.advance();
         }
         self.learn_volatility(obs);
-        if self.hippo.is_some() && self.is_awake(Region::Hippocampus) {
+        if self.is_awake(Region::Hippocampus)
+            && let Some(h) = &mut self.hippo
+        {
             let model = &self.model;
-            if let Some(h) = &mut self.hippo {
-                h.see(obs, |at| model.believes(at));
-            }
+            h.see(obs, |at| model.believes(at));
         }
         self.surprise = if !self.carries(Route::View) {
             0.0
@@ -798,10 +798,10 @@ impl<M: WorldModel> Agent for Apprentice<M> {
             c.before = c.now;
         }
         let (action, tried) = self.choose(obs);
-        if self.hippo.is_some() && self.is_awake(Region::Hippocampus) {
-            if let Some(h) = &mut self.hippo {
-                h.plan(action);
-            }
+        if self.is_awake(Region::Hippocampus)
+            && let Some(h) = &mut self.hippo
+        {
+            h.plan(action);
         }
         self.pending = Some((tried, f64::from(obs.energy), obs.offset));
         // A stage woken here (or in `feel`) waits for the next `act`.
