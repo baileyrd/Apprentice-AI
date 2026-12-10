@@ -63,3 +63,7 @@ Harvest pack: starts empty. The expert adds a question here only when one was ac
 - Q: Does #443's gate (basics mastered, surprise floor on food/walls/hazards) hold, and may fire plumbing be built anyway? — A: No, walls are not learned (D160) and seasons shows no seasonal rule (D149); fire was not picked by D127. Stop at docs/fire/README.md with pinned marks, no code. D173, Q38 (waive?).
 - Q: Which numbers were free? — A: D173 used; next D174 and Q39. Only open PR is #90 (D157, D158, Q35).
 - Q (2026-12-10, card #1185): Is the clone learner the brain's Hippocampus memory region, and what is the smallest grid slice? — A: Yes, as a second occupant beside the believed map, behind the routing table, off by default; step 1 is report-only next-view prediction over the 3x3 view (spent seeds, no verdict), step 2 a prior for unseen squares (own PR, fresh block 4701-4900 reserved). Marks in D176.
+
+## #1185 step 2 seed OK and design (2026-12-10, Q39)
+- Q: Did Nano OK spending 4701-4900 on step 2's judge run, and does that cover a default flip? — A: He said "go ahead for the seeds" (23:00Z). Seeds allocated, spent once the run starts; no flip OK (D1), Q39's second half stays open. D180. PR #97 (#513) asked the same block in Q40; it moves to 4901-5100.
+- Q: How does the clone forecast enter the believed map, and must H4 be built before tuning? — A: Soft blend at fixed weight only for Source::Unknown squares, scored as D162 first-visit loss; grid w x floor on spent 101-110; H4 first as its own report-only PR. D181.
