@@ -59,3 +59,6 @@ Harvest pack: starts empty. The expert adds a question here only when one was ac
 - Q: Does the neuromod reward tie ship in the first #444 PR? — A: No. D164: PR 1 is the planner bonus, gate, fixture and marks; the tie is PR 2 behind the routing table (D46, D75 pattern), scope not narrowed.
 - Q: Which seeds may #444 tune on, and is a default flip its own PR? — A: Spent 101–110 (smoke 101–102); fresh 4301+ only with Nano's OK in a later judging card. The flip is its own PR with his OK (D1, D151). D165.
 - Q: Which D/Q numbers were free? — A: main holds D160 and Q34; open PR #90 holds D157, D158 and Q35; so D164, D165 and Q37 (checked 2026-12-09).
+## Card #443 fire lesson gate (2026-12-10)
+- Q: Does #443's gate (basics mastered, surprise floor on food/walls/hazards) hold, and may fire plumbing be built anyway? — A: No, walls are not learned (D160) and seasons shows no seasonal rule (D149); fire was not picked by D127. Stop at docs/fire/README.md with pinned marks, no code. D173, Q38 (waive?).
+- Q: Which numbers were free? — A: D173 used; next D174 and Q39. Only open PR is #90 (D157, D158, Q35).
