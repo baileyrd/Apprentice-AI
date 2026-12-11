@@ -108,6 +108,24 @@ pre-committed tie-break for an all-viable grid: the central weight, **w =
 0.5**, with the simpler **floor 0**. D110's second round (w 0.05, 0.02) is not
 needed. Nothing was tuned on 4701–4900.
 
+#### Rerun with the long-run reads (spent 101–110, `--long`; D185: read and disclosed per row, not a gate)
+
+Per row: walls first-visit loss (6a), carry ratio (6b), relearn savings raw P−N (6c).
+Walls loss: w0.1/c0 +42% [+9,+83] missed; w0.1/c0.5 +42% [+9,+83] missed;
+w0.25/c0 +26% [+3,+55] unclear; w0.5/c0 +26% [−6,+68] unclear; w0.5/c0.5 +25%
+[−6,+67] unclear; w1.0/c0 −18% [−33,0] met; w1.0/c0.5 −18% [−33,0] met
+(w0.25/c0.5 in `/tmp` log, unclear). Carry ratio met or unclear within ±2% on
+every row. Relearn savings: −0.055 to +0.119, all unclear except w0.1/c0.5 and
+w1.0/c0.5 (met). Food meals and first-visit loss met on every row. Marks 1–4
+and home on this run: first-visit loss −2% to −12%; bush sleeps −8% to +12%
+(all unclear); barren met on most rows; home raw met or unclear.
+
+Reading: the walls first-visit loss is worse at low weight and better at w 1.0,
+but w 1.0 had the worst bush sleeps (+9%/+12%, unclear). The w 0.5/floor 0 pick
+stands under the pre-committed rule (not changed after seeing rows; that would
+be a recast). Its walls loss (+26%, unclear) is a known concern to carry into
+the judged run; per D151 a miss there means fix the piece, not drop it.
+
 ### Marks, pinned before the judging run (D181, D13; never recast, D69)
 
 One candidate (w 0.5, floor 0) vs the same code off, paired per seed, 200
