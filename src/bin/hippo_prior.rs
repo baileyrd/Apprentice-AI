@@ -10,7 +10,8 @@ use std::process::ExitCode;
 use apprentice::carry::{self, Plan};
 use apprentice::judge::{Interval, Verdict, seed_list};
 use apprentice::life::{self, Learner, Life, Measure, Setting, lives_under};
-use apprentice::memory::{ClonePrior, Recall};
+use apprentice::memory::{ClonePrior, Recall, Traffic};
+use apprentice::relearn;
 use apprentice::sim::Event;
 use apprentice::world::Cell;
 
@@ -96,7 +97,15 @@ const MEASURES: [Measure; 8] = [
     ("home_wrong_300", |l| f64::from(l.home.1)),
 ];
 /// Mark 6's long-run reads, after the shared-life columns.
-const LONG: [&str; 3] = ["food_meals_1k", "walls_meals_1k", "carry_meals_first_1k"];
+const LONG: [&str; 7] = [
+    "food_meals_1k",
+    "food_first_loss",
+    "walls_meals_1k",
+    "walls_first_loss",
+    "carry_e_meals",
+    "carry_n_meals",
+    "relearn_savings",
+];
 
 /// One seed's arm: a value per column.
 type Arm = Vec<f64>;
@@ -106,17 +115,20 @@ type Row = (u64, [Arm; 2]);
 const LIFE_STEPS: usize = 6_000;
 const CHANGE_AT: usize = LIFE_STEPS / 2;
 
-/// Meals per 1,000 steps after the world changes, in a bush life.
-fn meals_after(setting: Setting, food: bool, seed: u64) -> Result<f64, String> {
+/// After a mid-life change in a bush life: meals per 1,000 steps and loss
+/// per first sighting since the change (D185 (a), the D92 changes).
+fn adapted(setting: Setting, food: bool, seed: u64) -> Result<[f64; 2], String> {
     let mut mind: Learner = setting.mind(seed);
     let (mut t, mut meals) = (0, 0u32);
+    let mut at_change = Traffic::default();
     life::live_tuned(
         &mut mind,
         life::bushes(),
         seed,
         LIFE_STEPS,
         &[CHANGE_AT],
-        |_, _, sim| {
+        |_, m, sim| {
+            at_change = m.model().traffic();
             if food {
                 sim.move_food();
             } else {
@@ -129,22 +141,50 @@ fn meals_after(setting: Setting, food: bool, seed: u64) -> Result<f64, String> {
         },
     )
     .map_err(|e| e.to_string())?;
-    Ok(f64::from(meals) * 1000.0 / (LIFE_STEPS - CHANGE_AT) as f64)
+    let end = mind.model().traffic();
+    let firsts = (end.firsts - at_change.firsts).max(1) as f64;
+    let loss = (end.first_loss_milli - at_change.first_loss_milli) as f64 / 1000.0 / firsts;
+    Ok([
+        f64::from(meals) * 1000.0 / (LIFE_STEPS - CHANGE_AT) as f64,
+        loss,
+    ])
 }
 
-/// Meals in the first 1,000 steps of the unseen world, raised (E, D114).
-fn carried(setting: Setting, seed: u64) -> Result<f64, String> {
+/// Meals in the first 1,000 steps of D114's unseen world: raised (E) and
+/// newborn (N).
+fn carried(setting: Setting, seed: u64) -> Result<[f64; 2], String> {
     let plan = Plan::baseline();
-    let (mut mind, _) = carry::raise(&plan, setting, seed).map_err(|e| e.to_string())?;
-    let seen = carry::unseen(&plan, &mut mind, seed).map_err(|e| e.to_string())?;
-    Ok(f64::from(seen.meals_first_1k))
+    let (mut raised, _) = carry::raise(&plan, setting, seed).map_err(|e| e.to_string())?;
+    let e = carry::unseen(&plan, &mut raised, seed).map_err(|e| e.to_string())?;
+    let n = carry::unseen(&plan, &mut setting.mind(seed), seed).map_err(|e| e.to_string())?;
+    Ok([f64::from(e.meals_first_1k), f64::from(n.meals_first_1k)])
+}
+
+/// A/B/A relearn savings (D185 (c)); `NaN` where undefined.
+fn savings(setting: Setting, seed: u64) -> Result<f64, String> {
+    let setup = relearn::Setup {
+        config: life::bushes(),
+        seed,
+        phase: 3_000,
+    };
+    let trace = relearn::run(&setup, &mut setting.mind(seed)).map_err(|e| e.to_string())?;
+    Ok(relearn::learning(&trace).savings().unwrap_or(f64::NAN))
 }
 
 fn long_reads(setting: Setting, seed: u64) -> Result<Arm, String> {
+    let (f, w) = (
+        adapted(setting, true, seed)?,
+        adapted(setting, false, seed)?,
+    );
+    let c = carried(setting, seed)?;
     Ok(vec![
-        meals_after(setting, true, seed)?,
-        meals_after(setting, false, seed)?,
-        carried(setting, seed)?,
+        f[0],
+        f[1],
+        w[0],
+        w[1],
+        c[0],
+        c[1],
+        savings(setting, seed)?,
     ])
 }
 
@@ -295,45 +335,56 @@ fn report(cols: &[String], rows: &[Row]) -> Result<(), Error> {
         let i = cols.iter().position(|c| c == name)?;
         Some(rows.iter().map(|r| r.1[arm][i]).collect())
     };
+    let pair = |name: &str| Some((col(name, 0)?, col(name, 1)?));
     let change = |name: &str| -> Result<Option<Interval>, Error> {
-        match (col(name, 0), col(name, 1)) {
-            (Some(n), Some(p)) => Ok(Some(Interval::change(&n, &p)?)),
-            _ => Ok(None),
+        match pair(name) {
+            Some((n, p)) => Ok(Some(Interval::change(&n, &p)?)),
+            None => Ok(None),
         }
     };
-    let raw = |name: &str| -> Result<Option<Interval>, Error> {
-        match (col(name, 0), col(name, 1)) {
-            (Some(n), Some(p)) => {
-                let d: Vec<f64> = p.iter().zip(&n).map(|(p, n)| p - n).collect();
-                Ok(Some(Interval::mean(&d)?))
-            }
-            _ => Ok(None),
-        }
+    // Raw P-N on the seeds where both arms have a value, and how many were dropped.
+    let raw = |name: &str| -> Result<Option<(Interval, usize)>, Error> {
+        let Some((n, p)) = pair(name) else {
+            return Ok(None);
+        };
+        let d: Vec<f64> = p
+            .iter()
+            .zip(&n)
+            .map(|(p, n)| p - n)
+            .filter(|x| x.is_finite())
+            .collect();
+        Ok(Some((Interval::mean(&d)?, rows.len() - d.len())))
     };
     println!("{} seeds.", rows.len());
-    let marks: [(&str, &str, bool, f64); 8] = [
+    let marks: [(&str, &str, bool, f64); 9] = [
         ("(4) first-visit loss", "first_loss", false, -0.03),
         ("(1) bush sleeps", "bush_sleeps_1k", false, 0.05),
         ("(1) bush meals", "bush_meals_1k", true, -0.05),
         ("(3) barren sleeps", "barren_sleeps", false, 0.10),
         ("(3) raised sleeps", "raised_sleeps", false, 0.10),
         (
-            "(6) after food moves, meals/1k",
+            "(6a) after food moves, meals/1k",
             "food_meals_1k",
             true,
             -0.05,
         ),
         (
-            "(6) after walls move, meals/1k",
+            "(6a) after food moves, first-visit loss",
+            "food_first_loss",
+            false,
+            0.05,
+        ),
+        (
+            "(6a) after walls move, meals/1k",
             "walls_meals_1k",
             true,
             -0.05,
         ),
         (
-            "(6) carry E, meals first 1k",
-            "carry_meals_first_1k",
-            true,
-            -0.05,
+            "(6a) after walls move, first-visit loss",
+            "walls_first_loss",
+            false,
+            0.05,
         ),
     ];
     for (label, name, at_least, bar) in marks {
@@ -345,27 +396,77 @@ fn report(cols: &[String], rows: &[Row]) -> Result<(), Error> {
         };
         println!("{label} {}: {v}", pct(&i));
     }
-    for (label, name) in [
-        ("(2) home wrong per test, raw P-N", "home_wrong_100"),
-        (
-            "(6) forgetting: home wrong at 300 steps, raw P-N",
-            "home_wrong_300",
-        ),
-    ] {
-        if let Some(i) = raw(name)? {
-            println!(
-                "{label} {:+.3} [{:+.3}, {:+.3}]: {}",
-                i.mid,
-                i.lo,
-                i.hi,
-                i.at_most(0.25)
-            );
-        }
+    carry_mark(rows, cols)?;
+    if let Some((i, dropped)) = raw("relearn_savings")? {
+        println!(
+            "(6c) forgetting: A/B/A relearn savings, raw P-N {:+.3} [{:+.3}, {:+.3}] ({dropped} seeds dropped, savings undefined in an arm): {}",
+            i.mid,
+            i.lo,
+            i.hi,
+            i.at_least(-0.05)
+        );
+    }
+    if let Some((i, _)) = raw("home_wrong_100")? {
+        println!(
+            "(2) home wrong per test, raw P-N {:+.3} [{:+.3}, {:+.3}]: {}",
+            i.mid,
+            i.lo,
+            i.hi,
+            i.at_most(0.25)
+        );
+    }
+    if let Some((i, _)) = raw("home_wrong_300")? {
+        println!(
+            "(reported) home wrong at 300 steps, raw P-N {:+.3} [{:+.3}, {:+.3}]",
+            i.mid, i.lo, i.hi
+        );
     }
     println!("Means (N, P):");
     for (i, c) in cols.iter().enumerate() {
-        let m = |arm: usize| mean(&rows.iter().map(|r| r.1[arm][i]).collect::<Vec<_>>());
+        let m = |arm: usize| {
+            let v: Vec<f64> = rows
+                .iter()
+                .map(|r| r.1[arm][i])
+                .filter(|x| x.is_finite())
+                .collect();
+            mean(&v)
+        };
         println!("   {c}: {:.3}, {:.3}", m(0), m(1));
+    }
+    Ok(())
+}
+
+/// Mark 6b (D185): the experience effect, r = (E+1)/(N+1) per seed, must not
+/// shrink under the prior: paired change r_P / r_N >= -5% (lower end). E_P
+/// vs E_N and N_P vs N_N are reported beside it, unmarked.
+fn carry_mark(rows: &[Row], cols: &[String]) -> Result<(), Error> {
+    let at = |name: &str| cols.iter().position(|c| c == name);
+    let (Some(e), Some(n)) = (at("carry_e_meals"), at("carry_n_meals")) else {
+        return Ok(());
+    };
+    let logs: Vec<f64> = rows
+        .iter()
+        .map(|r| {
+            let ratio = |arm: usize| (r.1[arm][e] + 1.0) / (r.1[arm][n] + 1.0);
+            (ratio(1) / ratio(0)).ln()
+        })
+        .collect();
+    let l = Interval::mean(&logs)?;
+    let back = |x: f64| x.exp() - 1.0;
+    let i = Interval {
+        lo: back(l.lo),
+        mid: back(l.mid),
+        hi: back(l.hi),
+    };
+    println!(
+        "(6b) carry: E-over-N meals ratio, P vs N {}: {}",
+        pct(&i),
+        i.at_least(-0.05)
+    );
+    for (label, k) in [("E", e), ("N", n)] {
+        let col = |arm: usize| rows.iter().map(|r| r.1[arm][k]).collect::<Vec<f64>>();
+        let c = Interval::change(&col(0), &col(1))?;
+        println!("     (reported) {label} meals first 1k, P vs N {}", pct(&c));
     }
     Ok(())
 }
@@ -419,5 +520,24 @@ mod tests {
             (rows, vec!["a".into(), "b".into()])
         );
         assert!(read(&text, &mut got, &mut cols).is_err(), "seed 1 twice");
+    }
+
+    #[test]
+    fn a_synthetic_table_reports_every_mark_6_read() {
+        let cols: Vec<String> = ["carry_e_meals", "carry_n_meals", "relearn_savings"]
+            .map(String::from)
+            .to_vec();
+        let rows: Vec<Row> = (0..6)
+            .map(|s| {
+                let x = s as f64;
+                let nan = if s == 0 { f64::NAN } else { 0.5 };
+                (s, [vec![10.0 + x, 5.0, 0.5], vec![10.0 + x, 5.0, nan]])
+            })
+            .collect();
+        report(&cols, &rows).expect("reports");
+        let text = csv(&["a", "b", "c"], &rows);
+        let (mut got, mut got_cols) = (Vec::new(), Vec::new());
+        read(&text, &mut got, &mut got_cols).expect("NaN reads back");
+        assert!(got[0].1[1][2].is_nan());
     }
 }

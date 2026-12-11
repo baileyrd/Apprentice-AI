@@ -121,15 +121,44 @@ if the whole interval is on the right side.
 4. **The win**: first-visit loss, typical change ≤ −3% (upper end).
 5. Byte identity with it off: spent seeds 101–102 against main (golden test
    and `tests/hippo.rs`).
-6. D151 long-run reads, same ±5% form, same run (`hippo_prior --long`, and the
-   home read of `hippo_prior`): **adaptation** — meals per 1,000 steps in the
-   3,000 steps after the world changes at the half of a 6,000-step bush life
-   (all food moved; half the walls moved), P vs N, ≥ −5% (lower end) each;
-   **carry** — D114's baseline, the raised apprentice's meals in the first
-   1,000 steps of the unseen bush world (E), P vs N ≥ −5% (lower end);
-   **forgetting** — home test wrong at 300 steps, raw ≤ +0.25 (upper end).
-   Disclosed: the retention harness (#1165) is facing-only, so the grid's
-   forgetting read is the home test's late answer.
+6. D151 long-run reads, same ±5% form, same run (`hippo_prior --long`), as
+   ruled by D185 (this restores D181; nothing had been judged):
+   - **(a) adaptation**, the D92 changes F (all food moves) and W (half the
+     walls move) in a 6,000-step bush life, change at 3,000 (a disclosed
+     shortening of D92's 20,000 + 10,000): after each change, meals/1k ≥ −5%
+     (lower end) and first-visit loss per first sighting since the change ≤ +5%
+     (upper end): four reads.
+   - **(b) carry**, D114's baseline: per seed r = (E+1)/(N+1), E the raised
+     apprentice's meals in the unseen world's first 1,000 steps, N a newborn's;
+     the mark is r under P over r under N, paired change ≥ −5% (lower end).
+     E and N each, P vs N, are reported unmarked.
+   - **(c) forgetting**: A/B/A relearn savings (`relearn`, bush world, 3,000
+     steps a phase), P − N raw ≥ −0.05 (lower end), seeds with undefined
+     savings dropped pairwise and counted. D181's literal #1165 retention
+     harness is facing-only and cannot move under a grid prior, so this is
+     an approved revision (D185); home wrong at 300 steps is reported only.
 
-A miss means fix the piece, not drop it (D151). Judged on the flip: none; a
-default flip is Nano's call in its own PR (D1, Q39).
+A miss means fix the piece, not drop it (D151). No default flip is judged or offered here; a flip is Nano's call in its own PR (D1, Q39).
+
+### Status (2026-12-11)
+
+Judging is **on hold** (Nano). Seeds 4701–4900 are allocated (D180) and
+**not spent**: nothing has run on them, and the `judge` label has not been
+added. Review of this PR found four things, all addressed or open:
+
+- **World transfer** (fixed): a pending forecast and view-change credit no
+  longer cross into a newly built world (`Agent::new_world`, called by
+  `episode::run` on a fresh `Sim` and in the relearn return); the learned
+  clones are kept. Tests: `tests/hippo.rs`.
+- **Default candidate** (fixed): `hippo_prior` defaults to the committed pick
+  (weight 0.5, floor 0), and the judge script passes it explicitly.
+- **Mark 6** (fixed): re-pinned as above (D185).
+- **H4 sequencing and per-row long-run evidence** (open): D181 wants H4 built
+  and read in its own report-only PR before step 2 tuning, and the eight rows
+  re-read with `--long` on spent 101–110. H4 modes of `bin hippo` and their
+  200-seed reports on spent 1–200 exist (walls, food: clones lose to the map,
+  ~1,450 vs 54–90 wrong cells per 1,000 steps after a change; carry still
+  running), but the split into its own PR and the eight-row rerun wait for
+  Nano's go (a third branch; ~2 hours of spent-seed runs). The first tuning
+  table above stays as disclosed; the pick is **provisional** until that
+  rerun.

@@ -31,6 +31,8 @@ pub trait Port {
     fn hear(&mut self, at: Pos, said: Said) -> Result<(), Self::Error>;
     /// Its own name for the world it thinks it is in, if it has one.
     fn place(&self) -> Option<usize>;
+    /// The next view comes from a newly built world ([`Agent::new_world`]).
+    fn new_world(&mut self) {}
 }
 
 impl<A: Agent> Port for A {
@@ -52,6 +54,10 @@ impl<A: Agent> Port for A {
 
     fn place(&self) -> Option<usize> {
         Agent::place(self)
+    }
+
+    fn new_world(&mut self) {
+        Agent::new_world(self);
     }
 }
 
@@ -136,6 +142,9 @@ pub fn run<P: Port>(
     steps: usize,
     watch: &mut impl Watch<P>,
 ) -> Result<(), RunError<P::Error>> {
+    if sim.t() == 0 {
+        agent.new_world();
+    }
     for _ in 0..steps {
         step(sim, agent, speakers, watch)?;
     }

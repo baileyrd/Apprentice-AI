@@ -85,6 +85,10 @@ impl<A: Agent> Agent for Watched<A> {
     fn place(&self) -> Option<usize> {
         self.agent.place()
     }
+
+    fn new_world(&mut self) {
+        self.agent.new_world();
+    }
 }
 
 impl<A: Agent> Mind for Watched<A> {
@@ -898,6 +902,12 @@ impl<M: WorldModel> Agent for Apprentice<M> {
     /// The map it is using names the world it thinks it is in.
     fn place(&self) -> Option<usize> {
         self.model.map_in_use()
+    }
+
+    fn new_world(&mut self) {
+        if let Some(h) = &mut self.hippo {
+            h.jump();
+        }
     }
 }
 

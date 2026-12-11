@@ -32,6 +32,12 @@ pub trait Agent {
     fn place(&self) -> Option<usize> {
         None
     }
+
+    /// The next view comes from a world newly built, not from a step of the
+    /// last one: nothing forecast carries over. It names no world and says
+    /// nothing about which one (D16); like waking, it is a break in the
+    /// stream of views.
+    fn new_world(&mut self) {}
 }
 
 /// Uniformly random actions. The floor.
