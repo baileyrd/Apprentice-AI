@@ -403,7 +403,7 @@ fn report(cols: &[String], rows: &[Row]) -> Result<(), Error> {
             i.mid,
             i.lo,
             i.hi,
-            i.at_least(-0.05)
+            savings_verdict(&i)
         );
     }
     if let Some((i, _)) = raw("home_wrong_100")? {
@@ -505,6 +505,12 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Mark 6c. `relearn::Learning::savings` is second-A time over first-A time, so
+/// LOWER is better: forgetting shows as P-N above +0.05 (upper end), not below.
+fn savings_verdict(raw_p_minus_n: &Interval) -> Verdict {
+    raw_p_minus_n.at_most(0.05)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -539,5 +545,14 @@ mod tests {
         let (mut got, mut got_cols) = (Vec::new(), Vec::new());
         read(&text, &mut got, &mut got_cols).expect("NaN reads back");
         assert!(got[0].1[1][2].is_nan());
+    }
+
+    #[test]
+    fn relearn_ratio_is_lower_is_better() {
+        let diffs = |v: f64| Interval::mean(&[v, v + 0.01, v - 0.01, v]).expect("interval");
+        // P relearns slower than N (ratio up): forgetting, must not pass.
+        assert_ne!(savings_verdict(&diffs(0.6)), Verdict::Met);
+        // P relearns faster (ratio down): must pass.
+        assert_eq!(savings_verdict(&diffs(-0.6)), Verdict::Met);
     }
 }

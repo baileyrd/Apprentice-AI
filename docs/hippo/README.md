@@ -115,8 +115,12 @@ Walls loss: w0.1/c0 +42% [+9,+83] missed; w0.1/c0.5 +42% [+9,+83] missed;
 w0.25/c0 +26% [+3,+55] unclear; w0.5/c0 +26% [−6,+68] unclear; w0.5/c0.5 +25%
 [−6,+67] unclear; w1.0/c0 −18% [−33,0] met; w1.0/c0.5 −18% [−33,0] met
 (w0.25/c0.5 in `/tmp` log, unclear). Carry ratio met or unclear within ±2% on
-every row. Relearn savings: −0.055 to +0.119, all unclear except w0.1/c0.5 and
-w1.0/c0.5 (met). Food meals and first-visit loss met on every row. Marks 1–4
+every row. Relearn ratio P−N (lower is better; the first draft of this mark read the
+direction backwards and its printed verdicts were wrong, corrected here from the
+same intervals): w0.1/c0 +0.001 [−0.054,+0.056] unclear; w0.1/c0.5 +0.025
+[−0.045,+0.095] unclear; w0.25/c0 −0.055 [−0.119,+0.010] met; w0.5/c0 +0.019
+[−0.088,+0.125] unclear; w0.5/c0.5 +0.012 unclear; w1.0 rows +0.095 and +0.119
+unclear. Food meals and first-visit loss met on every row. Marks 1–4
 and home on this run: first-visit loss −2% to −12%; bush sleeps −8% to +12%
 (all unclear); barren met on most rows; home raw met or unclear.
 
@@ -151,7 +155,7 @@ if the whole interval is on the right side.
      the mark is r under P over r under N, paired change ≥ −5% (lower end).
      E and N each, P vs N, are reported unmarked.
    - **(c) forgetting**: A/B/A relearn savings (`relearn`, bush world, 3,000
-     steps a phase), P − N raw ≥ −0.05 (lower end), seeds with undefined
+     steps a phase), P − N raw ≤ +0.05 (upper end; the measure is second-A time over first-A time, so lower is better), seeds with undefined
      savings dropped pairwise and counted. D181's literal #1165 retention
      harness is facing-only and cannot move under a grid prior, so this is
      a proposed revision logged as a default (D185), not yet confirmed by Nano; home wrong at 300 steps is reported only.
@@ -171,12 +175,14 @@ added. Review of this PR found four things, all addressed or open:
 - **Default candidate** (fixed): `hippo_prior` defaults to the committed pick
   (weight 0.5, floor 0), and the judge script passes it explicitly.
 - **Mark 6** (fixed): re-pinned as above (D185).
-- **H4 sequencing and per-row long-run evidence** (open): D181 wants H4 built
-  and read in its own report-only PR before step 2 tuning, and the eight rows
-  re-read with `--long` on spent 101–110. H4 modes of `bin hippo` and their
-  200-seed reports on spent 1–200 exist (walls, food: clones lose to the map,
-  ~1,450 vs 54–90 wrong cells per 1,000 steps after a change; carry still
-  running), but the split into its own PR and the eight-row rerun wait for
-  Nano's go (a third branch; ~2 hours of spent-seed runs). The first tuning
-  table above stays as disclosed; the pick is **provisional** until that
-  rerun.
+- **Relearn mark direction** (fixed): the ratio is second-A over first-A time
+  (lower is better); mark 6c is now P−N ≤ +0.05 (upper end), with a synthetic
+  test for both signs. The rerun's printed 6c verdicts were from the old
+  direction; corrected values are in the rerun note above.
+- **H4 sequencing** (disclosed): H4 is committed in this PR with its own report
+  (`docs/hippo/H4.md`) instead of a separate PR, a D185 conditional fallback.
+  That the fallback was chosen is **not independently attributed** to Nano in
+  this record; treat it as unverified. The eight rows were rerun with `--long`
+  on spent 101–110 (note above). The pick stays w 0.5 / floor 0 under the
+  pre-committed tie-break; walls first-visit loss there is +26% (unclear), a
+  concern carried into any judged run. Judging stays on hold.
