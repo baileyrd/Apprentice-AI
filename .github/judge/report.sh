@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reads every shard's landmarks.csv under runs/ together (D169 judged once).
+# Reads every shard's hippo_prior.csv under runs/ together (D180 judged once).
 set -euo pipefail
-cargo build --release --bin landmarks
-./target/release/landmarks --merge runs | tee runs/report.txt
+cargo build --release --bin hippo_prior
+./target/release/hippo_prior --merge runs | tee runs/report.txt
