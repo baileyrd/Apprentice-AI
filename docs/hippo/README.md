@@ -136,7 +136,7 @@ if the whole interval is on the right side.
      steps a phase), P − N raw ≥ −0.05 (lower end), seeds with undefined
      savings dropped pairwise and counted. D181's literal #1165 retention
      harness is facing-only and cannot move under a grid prior, so this is
-     an approved revision (D185); home wrong at 300 steps is reported only.
+     a proposed revision logged as a default (D185), not yet confirmed by Nano; home wrong at 300 steps is reported only.
 
 A miss means fix the piece, not drop it (D151). No default flip is judged or offered here; a flip is Nano's call in its own PR (D1, Q39).
 
