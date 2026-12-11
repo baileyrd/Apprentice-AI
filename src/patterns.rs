@@ -97,6 +97,27 @@ pub struct PatternNet {
     /// answers are corrected back by the same weights; `None` teaches every
     /// sample alike.
     pub rare: Option<f64>,
+    /// The rate follows each context's recent surprise (D173); `None` keeps
+    /// it fixed at `rate`.
+    pub surprise: Option<Surprise>,
+}
+
+/// Surprise-weighted rate (D173): a context's rate runs from `lo` (beliefs
+/// keep checking out) up to the net's `rate` (beliefs keep being
+/// contradicted), by the context's running surprise.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Surprise {
+    /// Rate of a context that is never surprised.
+    pub lo: f64,
+    /// Samples the running surprise averages over.
+    pub tau: f64,
+}
+
+impl Surprise {
+    /// Weight on the net's rate at running surprise `s` in [0, 1].
+    fn weight(self, rate: f64, s: f64) -> f64 {
+        (self.lo + (rate - self.lo) * s) / rate
+    }
 }
 
 impl Default for PatternNet {
@@ -107,6 +128,7 @@ impl Default for PatternNet {
             rate: 0.2,
             seed: 0,
             rare: None,
+            surprise: None,
         }
     }
 }
@@ -161,6 +183,10 @@ pub struct Patterns {
     /// rare outcomes teach harder.
     outcomes: [[u32; KINDS]; STATES],
     rare: Option<f64>,
+    /// Surprise rule, rate it scales, and each context's running surprise
+    /// (starts at 1: a new context learns at full rate).
+    surprise: Option<(Surprise, f64)>,
+    surprised: [[f64; AGES]; STATES],
 }
 
 /// How much rarer outcome `k` is than an even share of `seen`: between 1
@@ -210,6 +236,8 @@ impl Patterns {
             trust: HashMap::new(),
             outcomes: [[0; KINDS]; STATES],
             rare: None,
+            surprise: None,
+            surprised: [[1.0; AGES]; STATES],
         }
     }
 
@@ -226,6 +254,7 @@ impl Patterns {
                 net.seed,
             ))),
             rare: net.rare,
+            surprise: net.surprise.map(|s| (s, net.rate)),
             ..Self::new(rate, min)
         }
     }
@@ -255,6 +284,16 @@ impl Patterns {
             Store::Net(net) => {
                 let seen = &mut self.outcomes[state];
                 let weight = self.rare.map_or(1.0, |cap| rarity(seen, kind(sensed), cap));
+                let weight = match self.surprise {
+                    None => weight,
+                    Some((rule, rate)) => {
+                        let s = &mut self.surprised[state][group];
+                        let seen_p = as_belief(&net.predict(&features(last, age)))[kind(sensed)];
+                        let w = rule.weight(rate, *s);
+                        *s += (1.0 - seen_p - *s) / rule.tau.max(1.0);
+                        weight * w
+                    }
+                };
                 net.learn_weighted(&features(last, age), &one_hot(sensed), weight);
                 seen[kind(sensed)] = seen[kind(sensed)].saturating_add(1);
             }
@@ -397,6 +436,44 @@ mod tests {
         assert_eq!(p.trust(Voice(3)), STRANGER);
     }
 
+    /// Belief in regrowth after `burst` contradicting samples, once 600
+    /// regrowth samples have been learned.
+    fn after_burst(rule: Option<Surprise>, burst: usize) -> f64 {
+        let mut p = Patterns::with_net(
+            0.05,
+            5,
+            PatternNet {
+                surprise: rule,
+                ..net(64, 0.2)
+            },
+        );
+        for _ in 0..600 {
+            p.learn(Last::Ate, 40, None, Cell::Food);
+        }
+        for _ in 0..burst {
+            p.learn(Last::Ate, 40, None, Cell::Empty);
+        }
+        p.predict(Last::Ate, 40, None)
+            .map_or(0.0, |b| b[kind(Cell::Food)])
+    }
+
+    #[test]
+    fn a_confirmed_belief_resists_a_short_burst_but_yields_to_a_long_one() {
+        let rule = Some(Surprise {
+            lo: 0.01,
+            tau: 100.0,
+        });
+        let (fixed, steady) = (after_burst(None, 10), after_burst(rule, 10));
+        assert!(steady > fixed + 0.1, "fixed {fixed}, surprise {steady}");
+        assert!(after_burst(rule, 400) < 0.3, "never lets go");
+    }
+
+    #[test]
+    fn surprise_off_changes_nothing() {
+        assert_eq!(after_burst(None, 10), after_burst(None, 10));
+        assert_eq!(PatternNet::default().surprise, None);
+    }
+
     #[test]
     fn ages_group_by_powers_of_two() {
         let groups: Vec<usize> = [0, 1, 2, 3, 4, 31, 32, 127, 128, 10_000]
@@ -439,6 +516,7 @@ mod tests {
             rate,
             seed: 1,
             rare: None,
+            surprise: None,
         }
     }
 

@@ -60,5 +60,11 @@ Harvest pack: starts empty. The expert adds a question here only when one was ac
 - Q: Which seeds may #444 tune on, and is a default flip its own PR? — A: Spent 101–110 (smoke 101–102); fresh 4301+ only with Nano's OK in a later judging card. The flip is its own PR with his OK (D1, D151). D165.
 - Q: Which D/Q numbers were free? — A: main holds D160 and Q34; open PR #90 holds D157, D158 and Q35; so D164, D165 and Q37 (checked 2026-12-09).
 ## Card #443 fire lesson gate (2026-12-10)
-- Q: Does #443's gate (basics mastered, surprise floor on food/walls/hazards) hold, and may fire plumbing be built anyway? — A: No, walls are not learned (D160) and seasons shows no seasonal rule (D149); fire was not picked by D127. Stop at docs/fire/README.md with pinned marks, no code. D173, Q38 (waive?).
-- Q: Which numbers were free? — A: D173 used; next D174 and Q39. Only open PR is #90 (D157, D158, Q35).
+- Q: Does #443's gate (basics mastered, surprise floor on food/walls/hazards) hold, and may fire plumbing be built anyway? — A: No, walls are not learned (D160) and seasons shows no seasonal rule (D149); fire was not picked by D127. Stop at docs/fire/README.md with pinned marks, no code. D182, Q42 (waive?).
+- Q: Which numbers were free? — A: D182 used; next D183 and Q39. Only open PR is #90 (D157, D158, Q35).
+
+## Card #513 evidence-weighted patterns (2026-12-10)
+- Q: Is a per-context running surprise local, and ok for the main learner? — A: Yes: one scalar per context from its own prediction error, read only by its own update; no backprop, no world label (D2, D16, D33). D182.
+- Q: Which candidate, and what about per-weight stiffness (D34)? — A: Surprise-gated pattern rate (`lo`, `tau`; `hi` = D5's 0.2). Stiffness is the related reference and the fallback. D182.
+- Q: Which marks and seeds? — A: Unlearn via carry (#1219), noise burst, bush sleeps no regression, home +0.25; tune on spent seeds only, no fresh block until Nano OKs (Q42). D184.
+- Q: Which D/Q numbers were free? — A: main holds up to D172 and Q37; open PR #90 holds D157, D158, Q35 (checked via gh api 2026-12-10); so D182-D184 and Q42.
