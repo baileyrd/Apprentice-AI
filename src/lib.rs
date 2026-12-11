@@ -20,6 +20,7 @@ pub mod experiment;
 pub mod facing;
 pub mod growth;
 pub mod gru;
+pub mod hippo;
 pub mod home;
 pub mod judge;
 pub mod lessons;
