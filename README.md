@@ -7,6 +7,13 @@ square with everything it has learned intact.
 
 Design sketch: <https://claude.ai/artifact/NGoii1LqBsYDEWPomT7mSQ>
 
+## Capabilities
+
+- `grid-world-learning`: A small non-transformer learner that learns by trial and error in a grid world
+- `sleep-memory`: Replays a diary into per-world maps during sleep, with consolidation and decay
+- `mentor-language`: Learns the meaning of a mentor's words from what it sees
+- `replay-dashboard`: Dashboard that replays what the learner did
+
 ## Status: language
 
 The world, the body, the yardstick, a world model that learns, an
