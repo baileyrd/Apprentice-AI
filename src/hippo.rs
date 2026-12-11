@@ -7,7 +7,7 @@
 
 use crate::body::{Action, Observation};
 use crate::clones::{Clones, Settings};
-use crate::model::{BY_KIND, KINDS};
+use crate::model::{BY_KIND, Belief, KINDS};
 use crate::world::{Cell, Dir, Pos};
 
 /// Cells in a view.
@@ -55,12 +55,26 @@ impl Tally {
     }
 }
 
+/// The view forecast for the step to come.
+#[derive(Debug, Clone, PartialEq)]
+struct Forecast {
+    /// The top view's cells (scored, step 1).
+    cells: [Cell; CELLS],
+    /// Every view's prototype weighted by belief, per square (step 2).
+    dist: [Belief; CELLS],
+    /// The top view's share of the belief.
+    confidence: f64,
+}
+
+/// A forecast handed to the map before it senses (step 2).
+pub type Hint = ([Belief; CELLS], f64);
+
 /// The clone learner, watching.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Hippo {
     clones: Clones,
     /// Motor fired last, and the view it forecast for now.
-    forecast: Option<[Cell; CELLS]>,
+    forecast: Option<Forecast>,
     last_motor: Option<usize>,
     /// A jump (sleep, respawn) since the last view: no transition to learn.
     jumped: bool,
@@ -93,6 +107,16 @@ fn cells(look: &[f64]) -> [Cell; CELLS] {
         *cell = BY_KIND[best.unwrap_or(0)];
     }
     out
+}
+
+/// Each square's kinds from a mixed look, normalised, never below 1e-6.
+fn dists(look: &[f64]) -> [Belief; CELLS] {
+    std::array::from_fn(|i| {
+        let group = &look[i * KINDS..(i + 1) * KINDS];
+        let raw: [f64; KINDS] = std::array::from_fn(|k| group[k].max(1e-6));
+        let sum: f64 = raw.iter().sum();
+        raw.map(|x| x / sum)
+    })
 }
 
 impl Hippo {
@@ -132,9 +156,16 @@ impl Hippo {
     /// Sees `obs`: scores last step's forecast against it, beside
     /// `believes` (the map's belief at a square, read before the map
     /// learns this view), then learns the transition.
-    pub fn see(&mut self, obs: &Observation, believes: impl Fn(Pos) -> Option<Cell>) {
-        if let Some(forecast) = self.forecast.take() {
-            self.score(obs, &forecast, &believes);
+    /// Returns the forecast it made of this view, for the map to use as a
+    /// prior (step 2); `None` after a jump or at the start.
+    pub fn see(
+        &mut self,
+        obs: &Observation,
+        believes: impl Fn(Pos) -> Option<Cell>,
+    ) -> Option<Hint> {
+        let made = self.forecast.take();
+        if let Some(f) = &made {
+            self.score(obs, &f.cells, &believes);
         }
         let x = percept(&obs.view);
         match (self.clones.started(), self.jumped) {
@@ -145,6 +176,7 @@ impl Hippo {
             (false, _) => self.clones.start(&x),
         }
         self.jumped = false;
+        made.map(|f| (f.dist, f.confidence))
     }
 
     fn score(
@@ -178,7 +210,12 @@ impl Hippo {
             return;
         }
         let ahead = self.clones.forecast(self.clones.belief(), m);
-        self.forecast = Some(cells(&self.clones.expected(&ahead)));
+        let mix = self.clones.mix(&ahead);
+        self.forecast = Some(Forecast {
+            cells: cells(&self.clones.expected(&ahead)),
+            dist: dists(&mix),
+            confidence: self.clones.top_share(&ahead),
+        });
     }
 }
 

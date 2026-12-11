@@ -79,6 +79,8 @@ pub fn run<M: Mind>(setup: &Setup, mind: &mut M) -> Result<Trace, SimError> {
     };
     run_agent(&mut a, mind, &mut [], setup.phase, &mut record);
     run_agent(&mut b, mind, &mut [], setup.phase, &mut record);
+    // A is paused, not new, but the mind arrives from B: a break in views.
+    mind.new_world();
     run_agent(&mut a, mind, &mut [], setup.phase, &mut record);
     Ok(Trace {
         surprise: record.surprise,

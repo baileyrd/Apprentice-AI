@@ -68,3 +68,121 @@ Reading (reported, no verdict; D151 says a miss means fix, not drop):
 - Open before step 2: whether recruit should differ for exact one-hot
   percepts (a disclosed tuning row on spent seeds, D110 precedent: the
   judged learner is not retuned silently), and H4.
+
+## Step 2: the clone forecast as the prior for unseen squares (D181, D180)
+
+`Recall::clone_prior: Option<ClonePrior { weight, floor }>`, off by default
+(`None`, byte-identical off, D30). With it on, `Setting::mind` wires a
+hippocampus in; before each sensing the clones' forecast of the next 3x3
+view (every view's look prototype weighted by the belief, per square,
+normalised, never below 1e-6) is handed to the map (`WorldModel::hint`), and
+`Memory::explain` blends it into the belief **only at squares the map in use
+has never sighted** (`Source::Unknown`): `belief = (1-w)·base + w·forecast`,
+`base` being today's unknown belief (or the completion net's, if that is on).
+It is used only when the clones' top view holds at least `floor` of their
+belief. The hint lives for one sensing, is not serialised, and a sleep jump
+drops it. The clones are D40's, untouched (`Clones::mix`/`top_share` only
+read). Bin: `hippo_prior` (marks 1–4 and the home read of 6) and
+`hippo_prior --long` (adaptation and carry reads of 6).
+
+### Tuning (spent seeds 101–110, 10 lives per row, every row run)
+
+Paired P (prior on) vs N (off), D12 90% intervals, as `hippo_prior` prints
+them. Reading of a row on 10 seeds is wide; nothing here is a verdict.
+
+| w | floor | first-visit loss | bush sleeps | bush meals | barren sleeps | raised sleeps | home wrong, raw |
+|---|---|---|---|---|---|---|---|
+| 0.1 | 0 | −4% [−6, −2] | +1% [−13, +16] | +0% | −10% [−26, +10] | +1% [−3, +6] | −0.20 [−0.42, +0.02] |
+| 0.1 | 0.5 | −3% [−5, −1] | −7% [−17, +5] | +1% | −13% [−27, +3] | +2% [−2, +6] | −0.30 [−0.65, +0.05] |
+| 0.25 | 0 | −7% [−9, −4] | +2% [−12, +18] | +0% | −11% [−25, +5] | −2% [−6, +3] | +0.10 [−0.47, +0.67] |
+| 0.25 | 0.5 | −4% [−7, −2] | −0% [−13, +15] | +0% | −10% [−27, +10] | −3% [−5, −1] | +0.10 [−0.36, +0.56] |
+| 0.5 | 0 | −10% [−14, −7] | −1% [−11, +10] | +0% | −16% [−29, −1] | −6% [−12, −0] | −0.30 [−0.73, +0.13] |
+| 0.5 | 0.5 | −6% [−9, −3] | −0% [−14, +16] | +0% | −19% [−31, −5] | −7% [−13, +0] | −0.30 [−0.73, +0.13] |
+| 1.0 | 0 | −11% [−15, −7] | +2% [−11, +18] | −0% | −35% [−51, −13] | −4% [−16, +10] | −0.30 [−0.79, +0.19] |
+| 1.0 | 0.5 | −9% [−13, −5] | +6% [−9, +23] | −0% | −38% [−53, −18] | −4% [−16, +10] | −0.30 [−0.79, +0.19] |
+
+**Pick (before any judging run).** Every row is viable on the guards (no
+blow-up; every point estimate inside its bar, only `1.0, 0.5` has bush sleeps
+at +6% against the +5% bar). The pick must not follow the win, so it is the
+pre-committed tie-break for an all-viable grid: the central weight, **w =
+0.5**, with the simpler **floor 0**. D110's second round (w 0.05, 0.02) is not
+needed. Nothing was tuned on 4701–4900.
+
+#### Rerun with the long-run reads (spent 101–110, `--long`; D185: read and disclosed per row, not a gate)
+
+Per row: walls first-visit loss (6a), carry ratio (6b), relearn savings raw P−N (6c).
+Walls loss: w0.1/c0 +42% [+9,+83] missed; w0.1/c0.5 +42% [+9,+83] missed;
+w0.25/c0 +26% [+3,+55] unclear; w0.5/c0 +26% [−6,+68] unclear; w0.5/c0.5 +25%
+[−6,+67] unclear; w1.0/c0 −18% [−33,0] met; w1.0/c0.5 −18% [−33,0] met
+(w0.25/c0.5 in `/tmp` log, unclear). Carry ratio met or unclear within ±2% on
+every row. Relearn ratio P−N (lower is better; the first draft of this mark read the
+direction backwards and its printed verdicts were wrong, corrected here from the
+same intervals): w0.1/c0 +0.001 [−0.054,+0.056] unclear; w0.1/c0.5 +0.025
+[−0.045,+0.095] unclear; w0.25/c0 −0.055 [−0.119,+0.010] met; w0.5/c0 +0.019
+[−0.088,+0.125] unclear; w0.5/c0.5 +0.012 unclear; w1.0 rows +0.095 and +0.119
+unclear. Food meals and first-visit loss met on every row. Marks 1–4
+and home on this run: first-visit loss −2% to −12%; bush sleeps −8% to +12%
+(all unclear); barren met on most rows; home raw met or unclear.
+
+Reading: the walls first-visit loss is worse at low weight and better at w 1.0,
+but w 1.0 had the worst bush sleeps (+9%/+12%, unclear). The w 0.5/floor 0 pick
+stands under the pre-committed rule (not changed after seeing rows; that would
+be a recast). Its walls loss (+26%, unclear) is a known concern to carry into
+the judged run; per D151 a miss there means fix the piece, not drop it.
+
+### Marks, pinned before the judging run (D181, D13; never recast, D69)
+
+One candidate (w 0.5, floor 0) vs the same code off, paired per seed, 200
+fresh seeds **4701–4900** (D180), one GitHub run, D12 90% intervals; met only
+if the whole interval is on the right side.
+
+1. Bush sleeps/1k ≤ +5% (upper end) and meals/1k ≥ −5% (lower end); D12 +1
+   paired log ratio on counts per 1,000 steps (D171's correction).
+2. D15 home test: raw wrong per test (after 100 steps) ≤ +0.25 (upper end).
+3. Raised and barren baseline sleeps ≤ +10% (upper end) each.
+4. **The win**: first-visit loss, typical change ≤ −3% (upper end).
+5. Byte identity with it off: spent seeds 101–102 against main (golden test
+   and `tests/hippo.rs`).
+6. D151 long-run reads, same ±5% form, same run (`hippo_prior --long`), as
+   ruled by D185 (this restores D181; nothing had been judged):
+   - **(a) adaptation**, the D92 changes F (all food moves) and W (half the
+     walls move) in a 6,000-step bush life, change at 3,000 (a disclosed
+     shortening of D92's 20,000 + 10,000): after each change, meals/1k ≥ −5%
+     (lower end) and first-visit loss per first sighting since the change ≤ +5%
+     (upper end): four reads.
+   - **(b) carry**, D114's baseline: per seed r = (E+1)/(N+1), E the raised
+     apprentice's meals in the unseen world's first 1,000 steps, N a newborn's;
+     the mark is r under P over r under N, paired change ≥ −5% (lower end).
+     E and N each, P vs N, are reported unmarked.
+   - **(c) forgetting**: A/B/A relearn savings (`relearn`, bush world, 3,000
+     steps a phase), P − N raw ≤ +0.05 (upper end; the measure is second-A time over first-A time, so lower is better), seeds with undefined
+     savings dropped pairwise and counted. D181's literal #1165 retention
+     harness is facing-only and cannot move under a grid prior, so this is
+     a proposed revision logged as a default (D185), not yet confirmed by Nano; home wrong at 300 steps is reported only.
+
+A miss means fix the piece, not drop it (D151). No default flip is judged or offered here; a flip is Nano's call in its own PR (D1, Q39).
+
+### Status (2026-12-11)
+
+Judging is **on hold** (Nano). Seeds 4701–4900 are allocated (D180) and
+**not spent**: nothing has run on them, and the `judge` label has not been
+added. Review of this PR found four things, all addressed or open:
+
+- **World transfer** (fixed): a pending forecast and view-change credit no
+  longer cross into a newly built world (`Agent::new_world`, called by
+  `episode::run` on a fresh `Sim` and in the relearn return); the learned
+  clones are kept. Tests: `tests/hippo.rs`.
+- **Default candidate** (fixed): `hippo_prior` defaults to the committed pick
+  (weight 0.5, floor 0), and the judge script passes it explicitly.
+- **Mark 6** (fixed): re-pinned as above (D185).
+- **Relearn mark direction** (fixed): the ratio is second-A over first-A time
+  (lower is better); mark 6c is now P−N ≤ +0.05 (upper end), with a synthetic
+  test for both signs. The rerun's printed 6c verdicts were from the old
+  direction; corrected values are in the rerun note above.
+- **H4 sequencing** (disclosed): H4 is committed in this PR with its own report
+  (`docs/hippo/H4.md`) instead of a separate PR, a D185 conditional fallback.
+  That the fallback was chosen is **not independently attributed** to Nano in
+  this record; treat it as unverified. The eight rows were rerun with `--long`
+  on spent 101–110 (note above). The pick stays w 0.5 / floor 0 under the
+  pre-committed tie-break; walls first-visit loss there is +26% (unclear), a
+  concern carried into any judged run. Judging stays on hold.

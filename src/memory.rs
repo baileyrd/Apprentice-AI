@@ -119,6 +119,19 @@ pub struct Recall {
     /// neighbours, in place of the one global prior (card #1189, D161);
     /// `None` keeps the global prior.
     pub completion: Option<CompletionNet>,
+    /// The hippocampus's forecast as a soft prior for squares the map has
+    /// never seen (card #1185 step 2, D181); `None` keeps today's belief.
+    pub clone_prior: Option<ClonePrior>,
+}
+
+/// How far the hippocampus's forecast moves the belief at unseen squares.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ClonePrior {
+    /// Share of the belief the forecast takes, from 0 to 1.
+    pub weight: f64,
+    /// The forecast counts only if its maker's top view holds at least this
+    /// share of its belief.
+    pub floor: f64,
 }
 
 /// Self-learned landmarks: a square's stability is read from the
@@ -243,6 +256,7 @@ impl Default for Recall {
             fair_mix: false,
             landmarks: None,
             completion: None,
+            clone_prior: None,
         }
     }
 }
@@ -464,6 +478,8 @@ pub struct Memory {
     kept: Vec<Sample>,
     offered: usize,
     traffic: Traffic,
+    /// The forecast of the view being sensed, for this step only (step 2).
+    hint: Option<(Pos, [Belief; 9], f64)>,
 }
 
 /// Patterns as at birth.
@@ -503,6 +519,7 @@ impl Memory {
             kept: Vec::new(),
             offered: 0,
             traffic: Traffic::default(),
+            hint: None,
         }
     }
 
@@ -629,10 +646,29 @@ impl Memory {
         } else {
             Source::Unknown
         };
-        match (&self.completer, source) {
-            (Some(c), Source::Unknown) => (c.predict(&self.surroundings(at)), source),
-            _ => (map.predict(at), source),
+        let base = match (&self.completer, source) {
+            (Some(c), Source::Unknown) => c.predict(&self.surroundings(at)),
+            _ => map.predict(at),
+        };
+        match (source, self.forecast_at(at)) {
+            (Source::Unknown, Some((w, f))) => (
+                std::array::from_fn(|k| (1.0 - w) * base[k] + w * f[k]),
+                source,
+            ),
+            _ => (base, source),
         }
+    }
+
+    /// The hippocampus's forecast at `at` and its weight, if one is set for
+    /// this step, `at` is in its view and it is sure enough (step 2).
+    fn forecast_at(&self, at: Pos) -> Option<(f64, Belief)> {
+        let prior = self.recall.clone_prior?;
+        let (offset, view, confidence) = self.hint.as_ref()?;
+        let (dx, dy) = (at.x - offset.x, at.y - offset.y);
+        if confidence < &prior.floor || dx.abs() > 1 || dy.abs() > 1 {
+            return None;
+        }
+        Some((prior.weight, view[((dy + 1) * 3 + dx + 1) as usize]))
     }
 
     /// What map `i` alone holds about `at`; `None` if it never learned it.
@@ -912,7 +948,14 @@ impl WorldModel for Memory {
             self.traffic.naps += 1;
             self.consolidate();
         }
+        self.hint = None;
         surprise / squares
+    }
+
+    fn hint(&mut self, offset: Pos, view: &[Belief; 9], confidence: f64) {
+        if self.recall.clone_prior.is_some() {
+            self.hint = Some((offset, *view, confidence));
+        }
     }
 
     fn learn(&mut self, at: Pos, sensed: Cell) -> f64 {
@@ -1044,6 +1087,54 @@ mod tests {
         let mut v = [Cell::Empty; VIEW * VIEW];
         v[0] = Cell::Wall;
         v
+    }
+
+    fn with_prior(weight: f64, floor: f64) -> Memory {
+        let recall = Recall {
+            clone_prior: Some(ClonePrior { weight, floor }),
+            ..Recall::default()
+        };
+        Memory::new(Rates::default(), recall)
+    }
+
+    const WALLS: [Belief; 9] = [[0.0, 1.0, 0.0, 0.0]; 9];
+
+    #[test]
+    fn a_forecast_moves_only_unseen_squares_and_only_for_one_step() {
+        let mut m = with_prior(1.0, 0.0);
+        m.hint(ORIGIN, &WALLS, 1.0);
+        assert_eq!(m.predict(ORIGIN), WALLS[0], "unseen: the forecast");
+        m.observe(&at(ORIGIN, [Cell::Empty; VIEW * VIEW]));
+        assert_ne!(
+            m.predict(ORIGIN),
+            WALLS[0],
+            "seen now, and the hint is gone"
+        );
+        m.hint(ORIGIN, &WALLS, 1.0);
+        assert_ne!(
+            m.predict(ORIGIN),
+            WALLS[0],
+            "a seen square keeps its own belief"
+        );
+    }
+
+    #[test]
+    fn a_forecast_blends_by_weight_and_needs_its_floor() {
+        let base = memory().predict(ORIGIN);
+        let mut half = with_prior(0.5, 0.0);
+        half.hint(ORIGIN, &WALLS, 1.0);
+        let b = half.predict(ORIGIN);
+        assert!((b[1] - (0.5 * base[1] + 0.5)).abs() < 1e-12);
+        let mut unsure = with_prior(0.5, 0.5);
+        unsure.hint(ORIGIN, &WALLS, 0.2);
+        assert_eq!(unsure.predict(ORIGIN), base);
+        let mut off = memory();
+        off.hint(ORIGIN, &WALLS, 1.0);
+        assert_eq!(
+            off.predict(ORIGIN),
+            base,
+            "no prior set: the hint is ignored"
+        );
     }
 
     #[test]
