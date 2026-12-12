@@ -65,5 +65,5 @@ Harvest pack: starts empty. The expert adds a question here only when one was ac
 
 ## Card #1722 net_replay fix (2026-12-12)
 - Q: Which D/Q numbers were free? - A: main holds D188; open PRs #97 to #99 hold D182-D187, #102 and #103 hold D189 and D190 (#90 holds D157, D158, Q35); so D191-D194. Highest Q is Q42 (PR #97); none needed here (checked 2026-12-12).
-- Q: Which seeds may #1722 judge on? - A: 5101-5300, spent once (D193); 4901-5100 stay reserved for #97/#98/#99. Tuning used spent 101-110 only (D191). Seeds were pre-approved by Nano's order to fix and flip net_replay, so no Q was opened.
-- Q: Does a pass flip the default? - A: No. It is measurement, not permission (D151); the flip is its own PR after #104 merges (D194, D1).
+- Q: Which seeds may #1722 judge on? - A: None yet. 5101-5300 is NOT a fresh pre-approved block: it overlaps #103's judge run 48911427287, run 48914648958 ran partially (shards 0,1,3,5,6,7 done, 2 and 4 cancelled) and was never read, so it is spent (D193). A new block needs Nano's OK; 4901-5100 stay reserved for #97/#98/#99. Tuning used spent 101-110 only (D191).
+- Q: Does a pass flip the default? - A: No. It is measurement, not permission (D151); the flip is its own PR after #104 merges (D194, D1), and it waits on a judged result on a Nano-OK'd block.
