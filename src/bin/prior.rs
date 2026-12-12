@@ -211,6 +211,7 @@ fn execute(args: &Args) -> Result<(), Error> {
         completion: Some(args.net),
         ..n
     };
+    println!("N recall: {n:?}\nP recall: {p:?}");
     let rows: Vec<Row> = lives_under(&args.seeds, &[n, p])?
         .iter()
         .map(|(seed, lives)| row(*seed, lives))
