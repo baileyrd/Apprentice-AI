@@ -4,12 +4,13 @@
 # seed block; `report.sh` then reads all shards together. Output: the
 # `judge-N` artifacts (stdout plus runs/shard-N/) and the `report` artifact.
 #
-# Card #1189 flip (D189; Nano's order 2026-12-12, seed use for measurement
-# pre-approved): completion net on (default) vs off, marks pinned in
-# docs/network § Prior, fresh seeds 5101-5300 in 8 shards of 25.
+# Card #1189 flip (D190; Nano's order 2026-12-12 for the flip only): completion
+# net on (default) vs off, marks pinned in docs/network § Prior. Block
+# 5301-5500 (8 shards of 25) is reserved, not authorised: PR #102 holds
+# 5301-5300, and no run starts without the owner's receipt (D190).
 set -euo pipefail
 SHARD="${SHARD:?SHARD (0-7) is set by the workflow}"
-FROM=$((5101 + 25 * SHARD))
+FROM=$((5301 + 25 * SHARD))
 cargo build --release --bin prior
 mkdir -p "runs/shard-$SHARD"
 ./target/release/prior --list "$FROM-$((FROM + 24))" \

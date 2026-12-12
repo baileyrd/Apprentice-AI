@@ -291,13 +291,12 @@ guess on a few squares, which sends the apprentice to look again. Next step
 for the card is a variant that blends by the map's confidence (D161's later
 card), judged on a new block with Nano's OK.
 
-## Prior: on by default (D189)
+## Prior: on by default (D190)
 
 Flipped 2026-12-12 on Nano's order, in its own PR (card #1189; brain rule
 D151). `Recall::default()` now carries `completion: Some(CompletionNet::
 default())`; set `completion: None` for the global prior (the six golden
 hashes before the flip come back). `bin prior` pins N as `completion: None`
-explicitly and gains `--merge DIR` for shard reports. Measured once on fresh
-seeds 5101-5300 against the marks pinned above (judge run; result below when
-it lands). The result is a measurement, not a permission: a miss means a fix
+explicitly and gains `--merge DIR` for shard reports. Measurement is on hold: a block of fresh seeds (5301-5500 reserved, not
+authorised) waits on the owner's receipt. The result is a measurement, not a permission: a miss means a fix
 (the blend by map confidence), never a drop.

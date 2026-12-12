@@ -14,12 +14,12 @@ use apprentice::life::{Life, lives_under};
 use apprentice::memory::Recall;
 
 const USAGE: &str = "\
-usage: prior [--seeds N] [--from SEED | --list A,B-C] [--rate X] [--hidden N] [--out DIR] | --merge DIR
+usage: prior [--seeds N] [--from SEED | --list A,B-C] [--rate X] [--hidden N] [--out DIR] | --merge DIR [--expect FROM-TO]
 
 Lives each seed twice (N global prior, P completion net) and prints each
 mark's paired change with its 90% interval. Defaults: seeds 101..110 (spent
 tuning seeds), rate 0.03, hidden 16. Writes DIR/prior.csv (default
-runs/prior). --merge DIR reports from the shard files under DIR. Judging seeds need Nano's OK (D163).";
+runs/prior). --merge DIR reports from the shard files under DIR, strictly; --expect\nrequires exactly the seeds FROM..=TO. Judging seeds need Nano's OK (D163).";
 
 type Error = Box<dyn std::error::Error>;
 
@@ -28,13 +28,14 @@ struct Args {
     net: CompletionNet,
     out: PathBuf,
     merge: Option<PathBuf>,
+    expect: Option<(u64, u64)>,
 }
 
 fn parse(args: &[String]) -> Result<Args, String> {
     let (mut count, mut from, mut list) = (10, 101, None);
     let mut net = CompletionNet::default();
     let mut out = PathBuf::from("runs/prior");
-    let mut merge = None;
+    let (mut merge, mut expect) = (None, None);
     let mut it = args.iter();
     while let Some(flag) = it.next() {
         let value = it.next().ok_or(format!("{flag} needs a value"))?;
@@ -51,6 +52,11 @@ fn parse(args: &[String]) -> Result<Args, String> {
                     .and_then(NonZeroUsize::new)
                     .ok_or_else(bad)?
             }
+            "--expect" => {
+                let range = value.split_once('-');
+                let pair = range.and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)));
+                expect = Some(pair.ok_or_else(bad)?);
+            }
             "--merge" => merge = Some(PathBuf::from(value)),
             "--out" => out = PathBuf::from(value),
             _ => return Err(format!("unknown flag: {flag}")),
@@ -65,6 +71,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         net,
         out,
         merge,
+        expect,
     })
 }
 
@@ -88,9 +95,6 @@ const MEASURES: [Measure; 8] = [
     ("home_wrong_300", |l| f64::from(l.home.1)),
 ];
 
-/// One CSV line: seed, arm, measures.
-type Found = (u64, usize, Vec<f64>);
-
 /// A seed's measures (MEASURES order) under each arm.
 type Measure = (&'static str, fn(&Life) -> f64);
 
@@ -102,39 +106,32 @@ fn row(seed: u64, lives: &[Life]) -> Row {
     (seed, [vals(&lives[0]), vals(&lives[1])])
 }
 
-/// Reads shard `prior.csv` files one level under `dir` back into rows, in
-/// seed order. Refuses repeated or unpaired seeds.
-fn merge(dir: &std::path::Path) -> Result<Vec<Row>, Error> {
-    let mut found: Vec<Found> = Vec::new();
+/// Reads every shard `prior.csv` one level under `dir` back into rows,
+/// strictly (`judge::parse_shards`); with `expect`, the seeds must be
+/// exactly that inclusive range.
+fn merge(dir: &std::path::Path, expect: Option<(u64, u64)>) -> Result<Vec<Row>, Error> {
+    let mut files = Vec::new();
     for entry in fs::read_dir(dir)? {
-        let path = entry?.path().join("prior.csv");
-        if !path.exists() {
-            continue;
-        }
-        for line in fs::read_to_string(&path)?.lines().skip(1) {
-            let mut f = line.split(',');
-            let (seed, name) = (f.next(), f.next());
-            let arm = NAMES.iter().position(|n| Some(*n) == name);
-            let vals: Result<Vec<f64>, _> = f.map(str::parse).collect();
-            match (seed.map(str::parse), arm, vals) {
-                (Some(Ok(seed)), Some(arm), Ok(v)) if v.len() == MEASURES.len() => {
-                    found.push((seed, arm, v))
-                }
-                _ => return Err(format!("bad line: {line}").into()),
-            }
+        let file = entry?.path().join("prior.csv");
+        if file.is_file() {
+            files.push(file);
         }
     }
-    found.sort_by_key(|f| (f.0, f.1));
-    let mut rows = Vec::new();
-    for pair in found.chunks(2) {
-        match pair {
-            [(s0, 0, n), (s1, 1, p)] if s0 == s1 && rows.last().is_none_or(|r: &Row| r.0 < *s0) => {
-                rows.push((*s0, [n.clone(), p.clone()]))
-            }
-            _ => return Err("shards repeat seeds or N/P seeds differ".into()),
-        }
-    }
-    Ok(rows)
+    files.sort();
+    let texts = files
+        .iter()
+        .map(fs::read_to_string)
+        .collect::<Result<Vec<_>, _>>()?;
+    let header = csv(&[]);
+    let rows =
+        apprentice::judge::parse_shards(&texts, header.trim_end(), &NAMES, MEASURES.len(), expect)?;
+    Ok(rows
+        .into_iter()
+        .map(|(seed, mut arms)| {
+            let p = arms.remove(1);
+            (seed, [arms.remove(0), p])
+        })
+        .collect())
 }
 
 fn csv(rows: &[Row]) -> String {
@@ -201,7 +198,7 @@ fn report(rows: &[Row]) -> Result<(), Error> {
 
 fn execute(args: &Args) -> Result<(), Error> {
     if let Some(dir) = &args.merge {
-        let rows = merge(dir)?;
+        let rows = merge(dir, args.expect)?;
         println!("prior merged: {} seeds from {}", rows.len(), dir.display());
         return report(&rows);
     }

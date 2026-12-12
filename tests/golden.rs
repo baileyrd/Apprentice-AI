@@ -6,7 +6,7 @@
 //!
 //! Re-pinned once for D94 (felt-taught mushroom on by default); with
 //! `Graft::FELT` off in `Apprentice::with_model` and `Setting::from` the
-//! hashes before it come back. Re-pinned again for D189 (completion net as
+//! hashes before it come back. Re-pinned again for D190 (completion net as
 //! the map's prior on by default); with `completion: None` in `Recall` the
 //! hashes before it come back.
 

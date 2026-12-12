@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reads every shard's prior.csv under runs/ together (D189, judged once).
+# Reads every shard's prior.csv under runs/ together (D190, judged once).
 set -euo pipefail
 cargo build --release --bin prior
-./target/release/prior --merge runs | tee runs/report.txt
+./target/release/prior --merge runs --expect 5301-5500 | tee runs/report.txt
