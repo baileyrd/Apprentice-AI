@@ -46,11 +46,11 @@ the life collapses (bush sleeps 119, meals halved). The fix is mostly *more
 samples* (budget 200 keeps work at about -52%) with a small boost for the rest.
 Ten seeds are few; the judging run decides.
 
-## Marks, pinned before the judging run (D13)
+## Marks, pinned before any judging run (D13)
 
-Fixed setting F against today's default A, paired seed by seed, `apprentice::judge`
-(90% interval; met only if all of it is on the right side), 200 fresh seeds
-5101-5300 (8 shards of 25, `judge` label, `.github/judge`):
+Fixed setting F against today's default A, paired seed by seed,
+`apprentice::judge` (90% interval; met only if all of it is on the right
+side), on a fresh seed block that **has not been chosen**: see Status.
 
 1. **Less work.** Patterns taught in the bush world: at most -50% (typical change).
 2. **Sleeps do not rise.** Bush sleeps and barren sleeps, each at most +10%.
@@ -67,3 +67,16 @@ flip the default; a miss means fix the piece.
 
 `cargo run --release --bin net_fix -- --seeds 101-110` (tuning; prints the marks
 on those seeds), `--merge DIR` reads shard CSVs.
+
+`--merge DIR --seeds LIST` reads shard CSVs strictly: exact header, finite
+metrics, a known arm, and exactly the planned seeds each with one A and one F
+(tested on synthetic fixtures only).
+
+## Status
+
+Not judged. A judge run was started on 5101-5300 and stopped (Nano's review
+comment on PR #104): that block overlaps the completed #103 judge run
+48911427287, so it is **not fresh**, and it has no verified approval. Shards
+0, 1, 3, 5, 6, 7 had finished and shards 2 and 4 were cancelled; no result was
+read or used, none will be re-run, and the block is treated as spent. The judge
+scripts and label were removed from this PR. A new block needs Nano's OK.
