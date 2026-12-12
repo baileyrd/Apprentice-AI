@@ -75,7 +75,7 @@ fn per_1k(count: u32) -> f64 {
 
 /// Per-seed measures, in CSV column order. First-visit loss is per first
 /// sighting, in nats, over the bush test world.
-const MEASURES: [(&str, fn(&Life) -> f64); 8] = [
+const MEASURES: [Measure; 8] = [
     ("first_loss", |l| {
         l.bush.traffic.first_loss_milli as f64 / 1000.0 / (l.bush.traffic.firsts.max(1)) as f64
     }),
@@ -92,6 +92,8 @@ const MEASURES: [(&str, fn(&Life) -> f64); 8] = [
 type Found = (u64, usize, Vec<f64>);
 
 /// A seed's measures (MEASURES order) under each arm.
+type Measure = (&'static str, fn(&Life) -> f64);
+
 type Row = (u64, [Vec<f64>; 2]);
 const NAMES: [&str; 2] = ["N", "P"];
 
