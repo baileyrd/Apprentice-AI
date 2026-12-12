@@ -30,6 +30,8 @@ const MEASURES: [Measure; 8] = [
 type Error = Box<dyn std::error::Error>;
 /// One seed's measures under A and under F.
 type Row = (u64, Vec<f64>, Vec<f64>);
+/// A seed whose A and F rows may not both be read yet.
+type Half = (u64, Option<Vec<f64>>, Option<Vec<f64>>);
 
 fn live(seeds: &[u64]) -> Result<Vec<Row>, Error> {
     let rows = lives_under(seeds, &[Recall::default(), Recall::fixed_net()])?;
@@ -54,7 +56,7 @@ fn csv(rows: &[Row]) -> String {
 
 /// Reads shard CSVs one level under `dir`, paired by seed. Refuses repeats.
 fn merge(dir: &Path) -> Result<Vec<Row>, Error> {
-    let mut by_seed: Vec<(u64, Option<Vec<f64>>, Option<Vec<f64>>)> = Vec::new();
+    let mut by_seed: Vec<Half> = Vec::new();
     for entry in fs::read_dir(dir)? {
         let path = entry?.path().join("net_fix.csv");
         if !path.exists() {
