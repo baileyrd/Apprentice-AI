@@ -238,6 +238,19 @@ impl Patterns {
     /// A square in state `last`, `age` steps old, and told `said` if
     /// anything, was seen as `sensed`.
     pub fn learn(&mut self, last: Last, age: u64, said: Option<Said>, sensed: Cell) {
+        self.learn_weighted(last, age, said, sensed, 1.0);
+    }
+
+    /// Like [`learn`](Self::learn), the general pattern at `weight` times
+    /// its rate (a table's step never overshoots).
+    pub fn learn_weighted(
+        &mut self,
+        last: Last,
+        age: u64,
+        said: Option<Said>,
+        sensed: Cell,
+        weight: f64,
+    ) {
         if let Some(said) = said {
             self.judge(last, age, said, sensed);
         }
@@ -248,14 +261,16 @@ impl Patterns {
             Store::Table(table) => {
                 let target = one_hot(sensed);
                 let belief = &mut table[state][group];
+                let step = (self.rate * weight).min(1.0);
                 for k in 0..KINDS {
-                    belief[k] += self.rate * (target[k] - belief[k]);
+                    belief[k] += step * (target[k] - belief[k]);
                 }
             }
             Store::Net(net) => {
                 let seen = &mut self.outcomes[state];
+                let boost = weight;
                 let weight = self.rare.map_or(1.0, |cap| rarity(seen, kind(sensed), cap));
-                net.learn_weighted(&features(last, age), &one_hot(sensed), weight);
+                net.learn_weighted(&features(last, age), &one_hot(sensed), weight * boost);
                 seen[kind(sensed)] = seen[kind(sensed)].saturating_add(1);
             }
         }
