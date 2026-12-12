@@ -14,28 +14,35 @@ use apprentice::memory::{Gate, Recall};
 
 const USAGE: &str = "\
 usage: sleep [--seeds N] [--from SEED] [--judge] [--budget B] [--out DIR]
-       sleep --merge DIR
+       sleep --merge DIR [--expect FROM-TO]
 
 Seeds FROM..FROM+N-1 (default 101..110, the tuning seeds), or with --judge
 the judging seeds 1-100 and 111-210. Lives each seed four ways: gate off
 or on, whole diary or at most B entries replayed per sleep besides meals
 (default 144). Prints each rule's verdict and writes DIR/sleep.csv
 (default DIR: runs/sleep). --merge DIR reports from every sleep.csv under
-DIR together (shards of one judging block).";
+DIR together (shards of one judging block), strictly: one line per seed and setting,
+and with --expect the seeds must be exactly FROM..=TO.";
 
 type Error = Box<dyn std::error::Error>;
 
 /// Parsed flags.
 struct Args {
     merge: Option<PathBuf>,
+    expect: Option<(u64, u64)>,
     seeds: Vec<u64>,
     budget: usize,
     out: PathBuf,
 }
 
+fn range(v: &str) -> Option<(u64, u64)> {
+    let (lo, hi) = v.split_once('-')?;
+    Some((lo.parse().ok()?, hi.parse().ok()?))
+}
+
 fn parse(args: &[String]) -> Result<Args, String> {
     let (mut count, mut from, mut judge, mut budget) = (10, 101, false, Recall::REPLAY_BUDGET);
-    let mut merge = None;
+    let (mut merge, mut expect) = (None, None);
     let mut out = PathBuf::from("runs/sleep");
     let mut it = args.iter();
     while let Some(flag) = it.next() {
@@ -50,6 +57,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--from" => from = value.parse().map_err(|_| bad())?,
             "--budget" => budget = value.parse().map_err(|_| bad())?,
             "--out" => out = PathBuf::from(value),
+            "--expect" => expect = Some(range(value).ok_or_else(bad)?),
             "--merge" => merge = Some(PathBuf::from(value)),
             _ => return Err(format!("unknown flag: {flag}")),
         }
@@ -64,6 +72,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
     };
     Ok(Args {
         merge,
+        expect,
         seeds,
         budget,
         out,
@@ -152,9 +161,54 @@ fn report(rows: &[Row]) -> Result<(), Error> {
     Ok(())
 }
 
-/// Every `sleep.csv` under `dir` (one level of shard folders), as rows.
-fn merged(dir: &std::path::Path) -> Result<Vec<Row>, Error> {
-    let mut rows: BTreeMap<u64, [[f64; MEASURES.len()]; 4]> = BTreeMap::new();
+/// Rows from shard CSV texts, strictly: the exact header, ten finite
+/// metrics per line, and exactly one A/B/C/D line for every seed. A short,
+/// duplicated or garbled shard set is an error, never a quiet report.
+fn parse_shards(texts: &[String]) -> Result<Vec<Row>, Error> {
+    let header = csv(&[]);
+    let mut rows: BTreeMap<u64, [Option<[f64; MEASURES.len()]>; 4]> = BTreeMap::new();
+    for text in texts {
+        let mut lines = text.lines();
+        if lines.next() != Some(header.trim_end()) {
+            return Err("shard header is not the sleep.csv header".into());
+        }
+        for line in lines {
+            let mut f = line.split(',');
+            let seed: u64 = f.next().ok_or("short row")?.parse()?;
+            let name = f.next().ok_or("short row")?;
+            let arm = NAMES
+                .iter()
+                .position(|n| *n == name)
+                .ok_or("unknown setting")?;
+            let mut vals = [0.0_f64; MEASURES.len()];
+            for v in &mut vals {
+                *v = f.next().ok_or("short row")?.parse()?;
+                if !v.is_finite() {
+                    return Err(format!("seed {seed} {name}: not finite").into());
+                }
+            }
+            if f.next().is_some() {
+                return Err(format!("seed {seed} {name}: extra columns").into());
+            }
+            if rows.entry(seed).or_default()[arm].replace(vals).is_some() {
+                return Err(format!("seed {seed} setting {name} appears twice").into());
+            }
+        }
+    }
+    rows.into_iter()
+        .map(|(seed, arms)| {
+            let mut out = [[0.0; MEASURES.len()]; 4];
+            for (o, a) in out.iter_mut().zip(arms) {
+                *o = a.ok_or_else(|| format!("seed {seed} lacks a setting"))?;
+            }
+            Ok((seed, out))
+        })
+        .collect()
+}
+
+/// Every `sleep.csv` one level under `dir`; with `expect`, the seeds must
+/// be exactly that inclusive range (the judge report's planned block).
+fn merged(dir: &std::path::Path, expect: Option<(u64, u64)>) -> Result<Vec<Row>, Error> {
     let mut files = vec![];
     for entry in fs::read_dir(dir)? {
         let file = entry?.path().join("sleep.csv");
@@ -163,27 +217,23 @@ fn merged(dir: &std::path::Path) -> Result<Vec<Row>, Error> {
         }
     }
     files.sort();
-    for file in files {
-        for line in fs::read_to_string(&file)?.lines().skip(1) {
-            let mut f = line.split(',');
-            let seed: u64 = f.next().ok_or("short row")?.parse()?;
-            let name = f.next().ok_or("short row")?;
-            let arm = NAMES
-                .iter()
-                .position(|n| *n == name)
-                .ok_or("unknown setting")?;
-            let slot = &mut rows.entry(seed).or_default()[arm];
-            for v in slot.iter_mut() {
-                *v = f.next().ok_or("short row")?.parse()?;
-            }
+    let texts = files
+        .iter()
+        .map(fs::read_to_string)
+        .collect::<Result<Vec<_>, _>>()?;
+    let rows = parse_shards(&texts)?;
+    if let Some((lo, hi)) = expect {
+        let seeds: Vec<u64> = rows.iter().map(|r| r.0).collect();
+        if seeds != (lo..=hi).collect::<Vec<_>>() {
+            return Err(format!("seeds are not exactly {lo}-{hi} ({} found)", seeds.len()).into());
         }
     }
-    Ok(rows.into_iter().collect())
+    Ok(rows)
 }
 
 fn execute(args: &Args) -> Result<(), Error> {
     if let Some(dir) = &args.merge {
-        let rows = merged(dir)?;
+        let rows = merged(dir, args.expect)?;
         println!("sleep merged: {} seeds from {}", rows.len(), dir.display());
         return report(&rows);
     }
@@ -238,4 +288,36 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shard(seeds: &[u64]) -> String {
+        let rows: Vec<Row> = seeds
+            .iter()
+            .map(|&s| (s, [[s as f64; MEASURES.len()]; 4]))
+            .collect();
+        csv(&rows)
+    }
+
+    #[test]
+    fn shards_merge_like_one_run() {
+        let one = parse_shards(&[shard(&[1, 2, 3])]).unwrap();
+        let two = parse_shards(&[shard(&[3]), shard(&[1, 2])]).unwrap();
+        assert_eq!(one, two);
+        assert_eq!(csv(&one), shard(&[1, 2, 3]));
+    }
+
+    #[test]
+    fn duplicates_missing_arms_and_garbage_are_errors() {
+        assert!(parse_shards(&[shard(&[1]), shard(&[1])]).is_err());
+        let lacking = shard(&[1]).lines().take(4).collect::<Vec<_>>().join("\n");
+        assert!(parse_shards(&[lacking]).is_err());
+        assert!(parse_shards(&["seed,x\n1,A".into()]).is_err());
+        assert!(parse_shards(&[shard(&[1]).replace("1,A,1", "1,A,NaN")]).is_err());
+        let extra = shard(&[1]).replacen("\n1,B", ",9\n1,B", 1);
+        assert!(parse_shards(&[extra]).is_err());
+    }
 }

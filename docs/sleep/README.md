@@ -129,16 +129,16 @@ naps 55.3, 55.5, 6.4, 6.0.
   (−17% wrong answers), as in PR #19.
 
 The gate stays off. The budget was left off here because nothing needed the
-saving; it is on by default from D189 (Nano's order, 2026-12-11; D157 opened the
-flip PR). Measurement on fresh seeds 5101-5300 follows the merge; see
+saving; it is on by default once PR #102 merges (D157, D189; waits on Nano's direct
+OK). Measurement on fresh seeds 5101-5300 is reserved, unspent; see
 § Measurement after the flip below. With `replay_budget: None` in `Recall::default()` the
 earlier outputs and golden hashes come back.
 
 ## Measurement after the flip (D189)
 
-Nano ordered the brain on (2026-12-11, D151): the flip merges first, the
-measurement is a report, not a permission. Same rules as above, unchanged
-(D13); one GitHub run (`judge` label) of `sleep` on fresh seeds 5101-5300
+The brain-on order (2026-12-11, D151) has the flip merge first, the
+measurement a report, not a permission; both wait on Nano's direct OK (D189). Same rules as above, unchanged
+(D13); one GitHub run (`judge` label, not yet applied) of `sleep` on fresh seeds 5101-5300
 in 8 shards, read together with `sleep --merge runs`. Results are added
 here when the run finishes. A missed rule means fix the piece (D151), not
 revert it.
