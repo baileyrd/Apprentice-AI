@@ -228,7 +228,10 @@ fn names(long: bool) -> Vec<&'static str> {
 }
 
 fn run(args: &Args) -> Result<Vec<Row>, Error> {
-    let n = Recall::default();
+    let n = Recall {
+        clone_prior: None,
+        ..Recall::default()
+    };
     let p = Recall {
         clone_prior: Some(args.prior),
         ..n

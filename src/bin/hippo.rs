@@ -46,6 +46,14 @@ struct Args {
     recruit: f64,
 }
 
+/// The report modes watch an apprentice with the clone prior off (D1/H1: a pure watcher).
+fn plain() -> Recall {
+    Recall {
+        clone_prior: None,
+        ..Recall::default()
+    }
+}
+
 fn parse() -> Result<Args, String> {
     let mut a = Args {
         mode: Mode::Plain,
@@ -94,7 +102,7 @@ struct Life {
 }
 
 fn mind(a: &Args, seed: u64, watching: bool) -> Learner {
-    let model = Memory::new(Rates::default(), Recall::default());
+    let model = Memory::new(Rates::default(), plain());
     let mind: Learner = Apprentice::with_model(Drives::default(), model, seed);
     if !watching {
         return mind;
@@ -158,7 +166,7 @@ fn live(a: &Args, seed: u64, watching: bool) -> Result<Life, String> {
 /// Carry (D114): first `window` steps of the unseen world, raised vs newborn.
 fn carried(a: &Args, seed: u64, watching: bool) -> Result<(Behaviour, [Tally; 2]), String> {
     let plan = Plan::baseline();
-    let setting = Setting::from(Recall::default());
+    let setting = Setting::from(plain());
     let mut out = [Tally::default(); 2];
     let mut behaviour = (0, 0, 0, 0);
     for (i, raised) in [true, false].into_iter().enumerate() {
