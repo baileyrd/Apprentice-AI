@@ -6,8 +6,16 @@ use apprentice::life::{self, Learner, Setting};
 use apprentice::memory::{Memory, Recall};
 use apprentice::model::Rates;
 
+/// A pure watcher is judged against the prior off (the prior is on by default).
+fn plain() -> Recall {
+    Recall {
+        clone_prior: None,
+        ..Recall::default()
+    }
+}
+
 fn live(watching: bool, seed: u64) -> (u32, u32, u32, u32) {
-    let model = Memory::new(Rates::default(), Recall::default());
+    let model = Memory::new(Rates::default(), plain());
     let mut mind: Learner = Apprentice::with_model(Drives::default(), model, seed);
     if watching {
         mind = mind.hippocampus(Hippo::new(seed));
@@ -57,9 +65,7 @@ fn a_break_drops_the_pending_forecast_and_keeps_what_was_learned() {
     use apprentice::agent::Agent;
     use apprentice::body::Observation;
     use apprentice::world::{Cell, Pos};
-    let mut mind = Setting::from(Recall::default())
-        .mind(7)
-        .hippocampus(Hippo::new(7));
+    let mut mind = Setting::from(plain()).mind(7).hippocampus(Hippo::new(7));
     let obs = Observation {
         view: [Cell::Empty; 9],
         energy: 50,

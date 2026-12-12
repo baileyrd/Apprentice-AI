@@ -256,7 +256,10 @@ impl Default for Recall {
             fair_mix: false,
             landmarks: None,
             completion: None,
-            clone_prior: None,
+            clone_prior: Some(ClonePrior {
+                weight: 0.5,
+                floor: 0.0,
+            }),
         }
     }
 }
@@ -1128,7 +1131,13 @@ mod tests {
         let mut unsure = with_prior(0.5, 0.5);
         unsure.hint(ORIGIN, &WALLS, 0.2);
         assert_eq!(unsure.predict(ORIGIN), base);
-        let mut off = memory();
+        let mut off = Memory::new(
+            Rates::default(),
+            Recall {
+                clone_prior: None,
+                ..Recall::default()
+            },
+        );
         off.hint(ORIGIN, &WALLS, 1.0);
         assert_eq!(
             off.predict(ORIGIN),
