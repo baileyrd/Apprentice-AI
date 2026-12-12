@@ -6,7 +6,7 @@
 #
 # Card #1189 flip (D190; Nano's order 2026-12-12 for the flip only): completion
 # net on (default) vs off, marks pinned in docs/network § Prior. No seed block
-# is allocated: 5101-5300 is spent (PR #102), 5301-5500 is not allocated here.
+# is allocated: 5101-5300 is spent (this PR's run 48911427287), 5301-5500 is not allocated here.
 # The run needs BLOCK, the block's first seed, set only on Nano's decision;
 # the label-only workflow does not set it, so it stops before building.
 set -euo pipefail
