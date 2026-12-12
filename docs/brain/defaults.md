@@ -15,7 +15,7 @@ Audit of `main` at 70d6156 (code defaults read from `Recall::default`,
 ## Already on
 Revisit 1/128 (D72), patterns network (D5), neuromod gain `Modulation::TUNED`
 (D82), felt-taught mushroom `Graft::FELT` (D94), 24 routes in `Table::today()`,
-map replay budget `Recall::REPLAY_BUDGET` = 144 (D157; in the flip PR, merge waits on Q35).
+map replay budget `Recall::REPLAY_BUDGET` = 144 (D157, D189: Nano's order 2026-12-11; measured on 5101-5300 after the merge).
 
 ## Off by default
 
