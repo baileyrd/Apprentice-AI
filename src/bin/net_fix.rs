@@ -122,7 +122,12 @@ fn report(rows: &[Row]) -> Result<(), Error> {
     );
     for (n, m) in [(2, 1), (3, 2)] {
         let i = typical(m)?;
-        println!("{n}. {} {} <= +10%: {}", measure.0, pct(&i), i.at_most(0.1));
+        println!(
+            "{n}. {} {} <= +10%: {}",
+            MEASURES[m].0,
+            pct(&i),
+            i.at_most(0.1)
+        );
     }
     let d: Vec<f64> = col(a, 3)
         .iter()
