@@ -62,3 +62,8 @@ Harvest pack: starts empty. The expert adds a question here only when one was ac
 ## Card #443 fire lesson gate (2026-12-10)
 - Q: Does #443's gate (basics mastered, surprise floor on food/walls/hazards) hold, and may fire plumbing be built anyway? — A: No, walls are not learned (D160) and seasons shows no seasonal rule (D149); fire was not picked by D127. Stop at docs/fire/README.md with pinned marks, no code. D173, Q38 (waive?).
 - Q: Which numbers were free? — A: D173 used; next D174 and Q39. Only open PR is #90 (D157, D158, Q35).
+
+## Card #1722 net_replay fix (2026-12-12)
+- Q: Which D/Q numbers were free? - A: main holds D188; open PRs #97 to #99 hold D182-D187, #102 and #103 hold D189 and D190 (#90 holds D157, D158, Q35); so D191-D194. Highest Q is Q42 (PR #97); none needed here (checked 2026-12-12).
+- Q: Which seeds may #1722 judge on? - A: 5101-5300, spent once (D193); 4901-5100 stay reserved for #97/#98/#99. Tuning used spent 101-110 only (D191). Seeds were pre-approved by Nano's order to fix and flip net_replay, so no Q was opened.
+- Q: Does a pass flip the default? - A: No. It is measurement, not permission (D151); the flip is its own PR after #104 merges (D194, D1).
