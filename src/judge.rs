@@ -4,6 +4,7 @@
 //! A rule's mark is met only when the whole interval clears it, missed when
 //! the whole interval falls short, and unclear otherwise. Pure; no I/O.
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 /// Standard normal quantile for a two-sided 90% interval.
@@ -205,6 +206,71 @@ pub fn seed_list(text: &str) -> Result<Vec<u64>, String> {
     Ok(seeds)
 }
 
+/// One seed's finite metrics under each named setting.
+pub type ShardRow = (u64, Vec<Vec<f64>>);
+
+/// Rows from shard CSV texts, strictly (the rule `bin prior --merge` and any
+/// later shard report share): the exact `header`, one line per seed and
+/// setting in `names`, `width` finite metrics per line, and, with `expect`,
+/// exactly the seeds FROM..=TO. A short, duplicated or garbled shard set is
+/// an error, never a quiet report.
+pub fn parse_shards(
+    texts: &[String],
+    header: &str,
+    names: &[&str],
+    width: usize,
+    expect: Option<(u64, u64)>,
+) -> Result<Vec<ShardRow>, String> {
+    let mut rows: BTreeMap<u64, Vec<Option<Vec<f64>>>> = BTreeMap::new();
+    for text in texts {
+        let mut lines = text.lines();
+        if lines.next() != Some(header) {
+            return Err("shard header is not the expected header".into());
+        }
+        for line in lines {
+            let mut f = line.split(',');
+            let mut next = || f.next().ok_or_else(|| format!("short row: {line}"));
+            let seed: u64 = next()?.parse().map_err(|_| format!("bad seed: {line}"))?;
+            let name = next()?;
+            let arm = names
+                .iter()
+                .position(|n| *n == name)
+                .ok_or_else(|| format!("unknown setting: {line}"))?;
+            let mut vals = Vec::with_capacity(width);
+            for _ in 0..width {
+                let v: f64 = next()?.parse().map_err(|_| format!("bad number: {line}"))?;
+                if !v.is_finite() {
+                    return Err(format!("not finite: {line}"));
+                }
+                vals.push(v);
+            }
+            if f.next().is_some() {
+                return Err(format!("extra columns: {line}"));
+            }
+            let slot = &mut rows.entry(seed).or_insert_with(|| vec![None; names.len()])[arm];
+            if slot.replace(vals).is_some() {
+                return Err(format!("seed {seed} setting {name} appears twice"));
+            }
+        }
+    }
+    if let Some((lo, hi)) = expect {
+        let seeds: Vec<u64> = rows.keys().copied().collect();
+        if seeds != (lo..=hi).collect::<Vec<_>>() {
+            return Err(format!(
+                "seeds are not exactly {lo}-{hi} ({} found)",
+                seeds.len()
+            ));
+        }
+    }
+    rows.into_iter()
+        .map(|(seed, arms)| {
+            let arms: Option<Vec<Vec<f64>>> = arms.into_iter().collect();
+            arms.map(|a| (seed, a))
+                .ok_or(format!("seed {seed} lacks a setting"))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -293,5 +359,47 @@ mod tests {
         assert!(seed_list("5-3").is_err());
         assert!(seed_list("1-5,4-8").is_err());
         assert!(seed_list("").is_err());
+    }
+
+    fn shard(seeds: std::ops::RangeInclusive<u64>) -> String {
+        let mut t = String::from("seed,setting,x,y\n");
+        for s in seeds {
+            for n in ["N", "P"] {
+                t.push_str(&format!("{s},{n},1.5,2\n"));
+            }
+        }
+        t
+    }
+
+    fn parse(texts: &[String], expect: Option<(u64, u64)>) -> Result<Vec<ShardRow>, String> {
+        parse_shards(texts, "seed,setting,x,y", &["N", "P"], 2, expect)
+    }
+
+    #[test]
+    fn shards_merge_when_exactly_the_planned_seeds() {
+        let rows = parse(&[shard(1..=2), shard(3..=4)], Some((1, 4))).expect("valid");
+        assert_eq!(rows.iter().map(|r| r.0).collect::<Vec<_>>(), [1, 2, 3, 4]);
+        assert_eq!(rows[0].1, vec![vec![1.5, 2.0], vec![1.5, 2.0]]);
+    }
+
+    #[test]
+    fn a_missing_shard_or_unexpected_seed_is_refused() {
+        assert!(parse(&[shard(1..=2)], Some((1, 4))).is_err());
+        assert!(parse(&[shard(1..=2), shard(3..=5)], Some((1, 4))).is_err());
+        assert!(parse(&[shard(1..=2), shard(2..=3)], None).is_err());
+    }
+
+    #[test]
+    fn bad_headers_rows_and_numbers_are_refused() {
+        let ok = shard(1..=1);
+        assert!(parse(&[ok.replacen("x", "z", 1)], None).is_err());
+        assert!(parse(&[ok.replace("1.5", "NaN")], None).is_err());
+        assert!(parse(&[ok.replace("1.5,2", "inf,2")], None).is_err());
+        assert!(parse(&[ok.replace("1.5,2\n", "1.5\n")], None).is_err());
+        assert!(parse(&[ok.replace("1.5,2\n", "1.5,2,3\n")], None).is_err());
+        assert!(parse(&[ok.replacen("N", "Q", 1)], None).is_err());
+        // One arm only for a seed.
+        let half: String = ok.lines().take(2).map(|l| format!("{l}\n")).collect();
+        assert!(parse(&[half], None).is_err());
     }
 }

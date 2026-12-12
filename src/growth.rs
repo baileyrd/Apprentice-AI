@@ -87,6 +87,7 @@ pub struct Snapshot {
 pub struct Consolidation {
     pub step: usize,
     pub world: usize,
+    /// Not a sleep: a nap (diary full) or a replay at a map switch.
     pub nap: bool,
     /// Diary entries replayed into a map, and samples patterns learned.
     pub replayed: u64,
@@ -237,7 +238,7 @@ impl Recorder {
             self.consolidations.push(Consolidation {
                 step: self.t,
                 world: self.world.unwrap_or(0),
-                nap: nap && !outcome.slept,
+                nap: !outcome.slept,
                 replayed: now.0 - self.traffic.0,
                 taught: now.1 - self.traffic.1,
             });

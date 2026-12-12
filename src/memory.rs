@@ -242,7 +242,7 @@ impl Default for Recall {
             net_replay: None,
             fair_mix: false,
             landmarks: None,
-            completion: None,
+            completion: Some(CompletionNet::default()),
         }
     }
 }

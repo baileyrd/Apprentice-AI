@@ -10,16 +10,16 @@ use std::process::ExitCode;
 
 use apprentice::completion::CompletionNet;
 use apprentice::judge::Interval;
-use apprentice::life::{Life, Measure, lives_under};
+use apprentice::life::{Life, lives_under};
 use apprentice::memory::Recall;
 
 const USAGE: &str = "\
-usage: prior [--seeds N] [--from SEED | --list A,B-C] [--rate X] [--hidden N] [--out DIR]
+usage: prior [--seeds N] [--from SEED | --list A,B-C] [--rate X] [--hidden N] [--out DIR] | --merge DIR [--expect FROM-TO]
 
 Lives each seed twice (N global prior, P completion net) and prints each
 mark's paired change with its 90% interval. Defaults: seeds 101..110 (spent
 tuning seeds), rate 0.03, hidden 16. Writes DIR/prior.csv (default
-runs/prior). Judging seeds need Nano's OK (D163).";
+runs/prior). --merge DIR reports from the shard files under DIR, strictly; --expect\nrequires exactly the seeds FROM..=TO. Judging seeds need Nano's OK (D163).";
 
 type Error = Box<dyn std::error::Error>;
 
@@ -27,12 +27,15 @@ struct Args {
     seeds: Vec<u64>,
     net: CompletionNet,
     out: PathBuf,
+    merge: Option<PathBuf>,
+    expect: Option<(u64, u64)>,
 }
 
 fn parse(args: &[String]) -> Result<Args, String> {
     let (mut count, mut from, mut list) = (10, 101, None);
     let mut net = CompletionNet::default();
     let mut out = PathBuf::from("runs/prior");
+    let (mut merge, mut expect) = (None, None);
     let mut it = args.iter();
     while let Some(flag) = it.next() {
         let value = it.next().ok_or(format!("{flag} needs a value"))?;
@@ -49,6 +52,12 @@ fn parse(args: &[String]) -> Result<Args, String> {
                     .and_then(NonZeroUsize::new)
                     .ok_or_else(bad)?
             }
+            "--expect" => {
+                let range = value.split_once('-');
+                let pair = range.and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)));
+                expect = Some(pair.ok_or_else(bad)?);
+            }
+            "--merge" => merge = Some(PathBuf::from(value)),
             "--out" => out = PathBuf::from(value),
             _ => return Err(format!("unknown flag: {flag}")),
         }
@@ -57,7 +66,13 @@ fn parse(args: &[String]) -> Result<Args, String> {
         return Err("--seeds must be positive".into());
     }
     let seeds = list.unwrap_or_else(|| (from..from + count).collect());
-    Ok(Args { seeds, net, out })
+    Ok(Args {
+        seeds,
+        net,
+        out,
+        merge,
+        expect,
+    })
 }
 
 /// A count over the bush test world (`BUSH_STEPS`) per 1,000 steps, as D162 pins (b).
@@ -80,15 +95,51 @@ const MEASURES: [Measure; 8] = [
     ("home_wrong_300", |l| f64::from(l.home.1)),
 ];
 
-type Row = (u64, Vec<Life>);
+/// A seed's measures (MEASURES order) under each arm.
+type Measure = (&'static str, fn(&Life) -> f64);
+
+type Row = (u64, [Vec<f64>; 2]);
 const NAMES: [&str; 2] = ["N", "P"];
+
+fn row(seed: u64, lives: &[Life]) -> Row {
+    let vals = |l: &Life| MEASURES.iter().map(|m| m.1(l)).collect();
+    (seed, [vals(&lives[0]), vals(&lives[1])])
+}
+
+/// Reads every shard `prior.csv` one level under `dir` back into rows,
+/// strictly (`judge::parse_shards`); with `expect`, the seeds must be
+/// exactly that inclusive range.
+fn merge(dir: &std::path::Path, expect: Option<(u64, u64)>) -> Result<Vec<Row>, Error> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(dir)? {
+        let file = entry?.path().join("prior.csv");
+        if file.is_file() {
+            files.push(file);
+        }
+    }
+    files.sort();
+    let texts = files
+        .iter()
+        .map(fs::read_to_string)
+        .collect::<Result<Vec<_>, _>>()?;
+    let header = csv(&[]);
+    let rows =
+        apprentice::judge::parse_shards(&texts, header.trim_end(), &NAMES, MEASURES.len(), expect)?;
+    Ok(rows
+        .into_iter()
+        .map(|(seed, mut arms)| {
+            let p = arms.remove(1);
+            (seed, [arms.remove(0), p])
+        })
+        .collect())
+}
 
 fn csv(rows: &[Row]) -> String {
     let names: Vec<&str> = MEASURES.iter().map(|m| m.0).collect();
     let mut out = format!("seed,setting,{}\n", names.join(","));
     for (seed, lives) in rows {
         for (name, l) in NAMES.iter().zip(lives) {
-            let values: Vec<String> = MEASURES.iter().map(|m| m.1(l).to_string()).collect();
+            let values: Vec<String> = l.iter().map(f64::to_string).collect();
             out.push_str(&format!("{seed},{name},{}\n", values.join(",")));
         }
     }
@@ -104,8 +155,8 @@ fn pct(i: &Interval) -> String {
     )
 }
 
-fn column(rows: &[Row], arm: usize, f: fn(&Life) -> f64) -> Vec<f64> {
-    rows.iter().map(|r| f(&r.1[arm])).collect()
+fn column(rows: &[Row], arm: usize, m: usize) -> Vec<f64> {
+    rows.iter().map(|r| r.1[arm][m]).collect()
 }
 
 fn mean(xs: &[f64]) -> f64 {
@@ -113,8 +164,8 @@ fn mean(xs: &[f64]) -> f64 {
 }
 
 fn report(rows: &[Row]) -> Result<(), Error> {
-    let change = |m: &Measure| Interval::change(&column(rows, 0, m.1), &column(rows, 1, m.1));
-    let (a, b, c, d) = (&MEASURES[0], &MEASURES[1], &MEASURES[2], &MEASURES[3]);
+    let change = |m: usize| Interval::change(&column(rows, 0, m), &column(rows, 1, m));
+    let (a, b, c, d) = (0, 1, 2, 3);
     let i = change(a)?;
     println!("(a) first-visit loss {}: {}", pct(&i), i.at_most(-0.03));
     let i = change(b)?;
@@ -123,9 +174,9 @@ fn report(rows: &[Row]) -> Result<(), Error> {
     println!("(b) bush meals {}: {}", pct(&i), i.at_least(-0.10));
     let i = change(d)?;
     println!("(d) barren sleeps {}: {}", pct(&i), i.at_most(0.10));
-    let i = change(&MEASURES[5])?;
+    let i = change(5)?;
     println!("(d) raised sleeps {}: {}", pct(&i), i.at_most(0.10));
-    let wrong = |arm: usize| -> Vec<f64> { column(rows, arm, |l| f64::from(l.home.0)) };
+    let wrong = |arm: usize| column(rows, arm, 6);
     let diff: Vec<f64> = wrong(1).iter().zip(wrong(0)).map(|(p, n)| p - n).collect();
     let i = Interval::mean(&diff)?;
     println!(
@@ -136,9 +187,9 @@ fn report(rows: &[Row]) -> Result<(), Error> {
         i.at_most(0.25)
     );
     println!("Means ({}):", NAMES.join(", "));
-    for (name, m) in MEASURES {
+    for (i, (name, _)) in MEASURES.iter().enumerate() {
         let means: Vec<String> = (0..NAMES.len())
-            .map(|s| format!("{:.3}", mean(&column(rows, s, m))))
+            .map(|s| format!("{:.3}", mean(&column(rows, s, i))))
             .collect();
         println!("   {name}: {}", means.join(", "));
     }
@@ -146,12 +197,25 @@ fn report(rows: &[Row]) -> Result<(), Error> {
 }
 
 fn execute(args: &Args) -> Result<(), Error> {
-    let n = Recall::default();
+    if let Some(dir) = &args.merge {
+        let rows = merge(dir, args.expect)?;
+        println!("prior merged: {} seeds from {}", rows.len(), dir.display());
+        return report(&rows);
+    }
+    // Both arms say it outright: the default is on since D189.
+    let n = Recall {
+        completion: None,
+        ..Recall::default()
+    };
     let p = Recall {
         completion: Some(args.net),
         ..n
     };
-    let rows = lives_under(&args.seeds, &[n, p])?;
+    println!("N recall: {n:?}\nP recall: {p:?}");
+    let rows: Vec<Row> = lives_under(&args.seeds, &[n, p])?
+        .iter()
+        .map(|(seed, lives)| row(*seed, lives))
+        .collect();
     report(&rows)?;
     fs::create_dir_all(&args.out)?;
     fs::write(args.out.join("prior.csv"), csv(&rows))?;
