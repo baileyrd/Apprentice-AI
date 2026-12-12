@@ -4,13 +4,15 @@
 # seed block; `report.sh` then reads all shards together. Output: the
 # `judge-N` artifacts (stdout plus runs/shard-N/) and the `report` artifact.
 #
-# Card #511 (D166-D169; Nano's OK 2026-12-09): landmarks gain 2, cap 8 (tuned
-# on spent 101-110, docs/recognition § Landmarks), judged once on fresh seeds
-# 4501-4700, split into 8 shards of 25. Marks pinned in docs/recognition.
+# Replay budget flip (D189; Nano's order 2026-12-11, measurement not
+# permission, D151): `sleep` arms A (whole diary) vs B (budget 144, today's
+# default) and C vs D with the gate, judged once on a fresh block Nano allocates (none yet; 5101-5300 is spent),
+# split into 8 shards of 25. Rules pinned in docs/sleep/README.md.
 set -euo pipefail
 SHARD="${SHARD:?SHARD (0-7) is set by the workflow}"
-FROM=$((4501 + 25 * SHARD))
-cargo build --release --bin landmarks
+BLOCK="${BLOCK:?no seed block is allocated (D189); set BLOCK to its first seed only on Nano's decision}"
+FROM=$((BLOCK + 25 * SHARD))
+cargo build --release --bin sleep
 mkdir -p "runs/shard-$SHARD"
-./target/release/landmarks --seeds "$FROM-$((FROM + 24))" --gain 2 --cap 8 \
-  --out "runs/shard-$SHARD" | tee "runs/shard-$SHARD/landmarks.txt"
+./target/release/sleep --seeds 25 --from "$FROM" --out "runs/shard-$SHARD" \
+  | tee "runs/shard-$SHARD/sleep.txt"

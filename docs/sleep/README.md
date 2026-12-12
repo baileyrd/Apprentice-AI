@@ -21,8 +21,8 @@ naps every 64 steps.
 
 ## What changes
 
-`Recall::replay_budget: Option<usize>` (default `None`, which replays
-everything as now). With a budget of B:
+`Recall::replay_budget: Option<usize>` (`None` replays everything; the
+default is `Some(Recall::REPLAY_BUDGET)`, 144, since D157). With a budget of B:
 
 - Meals are always replayed, with their extra replays, as now: they are what
   is at stake.
@@ -128,6 +128,17 @@ naps 55.3, 55.5, 6.4, 6.0.
 - **The gate still halves barren sleeps and improves the home test**
   (−17% wrong answers), as in PR #19.
 
-The default is unchanged: `replay_budget` stays `None` and the gate stays
-off. Turning the budget on is a small choice (less work, same life); I
-left it off because nothing yet needs the saving.
+The gate stays off. The budget was left off here because nothing needed the
+saving; it is on by default once PR #102 merges (D157, D189; waits on Nano's direct
+OK). Measurement waits on a fresh seed block, unallocated (5101-5300 is spent by #103); see
+§ Measurement after the flip below. With `replay_budget: None` in `Recall::default()` the
+earlier outputs and golden hashes come back.
+
+## Measurement after the flip (D189)
+
+The brain-on order (2026-12-11, D151) has the flip merge first, the
+measurement a report, not a permission; both wait on Nano's direct OK (D189). Same rules as above, unchanged
+(D13); one GitHub run (`judge` label, not yet applied) of `sleep` on a fresh seed block, to be chosen by Nano,
+in 8 shards, read together with `sleep --merge runs`. Results are added
+here when the run finishes. A missed rule means fix the piece (D151), not
+revert it.

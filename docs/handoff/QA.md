@@ -62,3 +62,4 @@ Harvest pack: starts empty. The expert adds a question here only when one was ac
 ## Card #443 fire lesson gate (2026-12-10)
 - Q: Does #443's gate (basics mastered, surprise floor on food/walls/hazards) hold, and may fire plumbing be built anyway? — A: No, walls are not learned (D160) and seasons shows no seasonal rule (D149); fire was not picked by D127. Stop at docs/fire/README.md with pinned marks, no code. D173, Q38 (waive?).
 - Q: Which numbers were free? — A: D173 used; next D174 and Q39. Only open PR is #90 (D157, D158, Q35).
+- Q: Is Nano's "Yes" to the replay budget flip PR (2026-12-08) enough to flip under D1 and D151? — A: It is the D1 OK to open the PR (D157). It does not show "breaks nothing": PR #23 judged D15 met under the old default and old rules, with no long-run measure; whether that is enough or fresh seeds are spent is Q35. The build is D158.
