@@ -6,6 +6,8 @@
 //!
 //! Re-pinned once for D94 (felt-taught mushroom on by default); with
 //! `Graft::FELT` off in `Apprentice::with_model` and `Setting::from` the
+//! hashes before it come back. Re-pinned again for D189 (completion net as
+//! the map's prior on by default); with `completion: None` in `Recall` the
 //! hashes before it come back.
 
 use apprentice::adaptation::{self, Change};
@@ -53,7 +55,7 @@ fn whole_life_with_home_test() {
     check(
         "life",
         life::life(Recall::default(), SEED),
-        0x2808_c323_6566_9d6e,
+        0x38ee_393e_769c_53c0,
     );
 }
 
@@ -66,12 +68,12 @@ fn adaptation(change: Change, want: u64) {
 
 #[test]
 fn adaptation_walls_move() {
-    adaptation(Change::Walls, 0xf7b8_9123_f888_7c67);
+    adaptation(Change::Walls, 0xdaac_e2e7_1676_2f72);
 }
 
 #[test]
 fn adaptation_food_moves() {
-    adaptation(Change::Food, 0xc38c_745d_3514_6dc5);
+    adaptation(Change::Food, 0xe29d_268a_6d9a_975c);
 }
 
 #[test]
@@ -84,7 +86,7 @@ fn relearn_a_b_a() {
     check(
         "relearn",
         relearn::run(&setup, &mut learner()),
-        0x5aa6_22a9_e4b7_12ad,
+        0x0b57_1097_19a3_5b5b,
     );
 }
 
@@ -98,7 +100,7 @@ fn lessons_course() {
     check(
         "lessons",
         lessons::study(&mut learner(), &course, SEED),
-        0x68a2_bf94_be37_0834,
+        0x0161_89dd_3778_07ff,
     );
 }
 
@@ -120,7 +122,7 @@ fn mentor_speaks_and_is_heard() {
         log.push((sim.pos(), step.outcome));
     });
     run_agent(&mut sim, &mut mind, &mut [&mut mentor], 600, &mut watch);
-    check("mentor", (log, mind.place()), 0x3517_6789_1d7b_03df);
+    check("mentor", (log, mind.place()), 0xfe13_c48f_db87_bec4);
 }
 
 /// A fixed reflex agent while a world model watches, episode by episode.

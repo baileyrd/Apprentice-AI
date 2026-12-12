@@ -4,13 +4,13 @@
 # seed block; `report.sh` then reads all shards together. Output: the
 # `judge-N` artifacts (stdout plus runs/shard-N/) and the `report` artifact.
 #
-# Card #511 (D166-D169; Nano's OK 2026-12-09): landmarks gain 2, cap 8 (tuned
-# on spent 101-110, docs/recognition § Landmarks), judged once on fresh seeds
-# 4501-4700, split into 8 shards of 25. Marks pinned in docs/recognition.
+# Card #1189 flip (D189; Nano's order 2026-12-12, seed use for measurement
+# pre-approved): completion net on (default) vs off, marks pinned in
+# docs/network § Prior, fresh seeds 5101-5300 in 8 shards of 25.
 set -euo pipefail
 SHARD="${SHARD:?SHARD (0-7) is set by the workflow}"
-FROM=$((4501 + 25 * SHARD))
-cargo build --release --bin landmarks
+FROM=$((5101 + 25 * SHARD))
+cargo build --release --bin prior
 mkdir -p "runs/shard-$SHARD"
-./target/release/landmarks --seeds "$FROM-$((FROM + 24))" --gain 2 --cap 8 \
-  --out "runs/shard-$SHARD" | tee "runs/shard-$SHARD/landmarks.txt"
+./target/release/prior --list "$FROM-$((FROM + 24))" \
+  --out "runs/shard-$SHARD" | tee "runs/shard-$SHARD/prior.txt"
