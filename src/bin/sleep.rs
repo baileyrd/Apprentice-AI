@@ -30,7 +30,7 @@ struct Args {
 }
 
 fn parse(args: &[String]) -> Result<Args, String> {
-    let (mut count, mut from, mut judge, mut budget) = (10, 101, false, 144);
+    let (mut count, mut from, mut judge, mut budget) = (10, 101, false, Recall::REPLAY_BUDGET);
     let mut out = PathBuf::from("runs/sleep");
     let mut it = args.iter();
     while let Some(flag) = it.next() {
@@ -142,7 +142,11 @@ fn report(rows: &[Row]) -> Result<(), Error> {
 }
 
 fn execute(args: &Args) -> Result<(), Error> {
-    let a = Recall::default();
+    // Arm A replays everything, so it says so: the default has a budget (D157).
+    let a = Recall {
+        replay_budget: None,
+        ..Recall::default()
+    };
     let b = Recall {
         replay_budget: Some(args.budget),
         ..a

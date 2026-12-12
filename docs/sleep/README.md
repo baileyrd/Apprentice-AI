@@ -21,8 +21,8 @@ naps every 64 steps.
 
 ## What changes
 
-`Recall::replay_budget: Option<usize>` (default `None`, which replays
-everything as now). With a budget of B:
+`Recall::replay_budget: Option<usize>` (`None` replays everything; the
+default is `Some(Recall::REPLAY_BUDGET)`, 144, since D157). With a budget of B:
 
 - Meals are always replayed, with their extra replays, as now: they are what
   is at stake.
@@ -128,6 +128,7 @@ naps 55.3, 55.5, 6.4, 6.0.
 - **The gate still halves barren sleeps and improves the home test**
   (−17% wrong answers), as in PR #19.
 
-The default is unchanged: `replay_budget` stays `None` and the gate stays
-off. Turning the budget on is a small choice (less work, same life); I
-left it off because nothing yet needs the saving.
+The gate stays off. The budget was left off here because nothing needed the
+saving; it is on by default from D157 (flip PR, Nano's OK to open it; merge
+still waits on Q35). With `replay_budget: None` in `Recall::default()` the
+earlier outputs and golden hashes come back.

@@ -193,7 +193,13 @@ mod tests {
             phase: 1_500,
         };
         let plain = &mut Apprentice::new(Drives::default(), Rates::default(), 3);
-        let memory = Memory::new(Rates::default(), Recall::default());
+        let memory = Memory::new(
+            Rates::default(),
+            Recall {
+                replay_budget: None,
+                ..Recall::default()
+            },
+        );
         let remembering = &mut Apprentice::with_model(Drives::default(), memory, 3);
         let p = learning(&run(&setup, plain).expect("room"));
         let m = learning(&run(&setup, remembering).expect("room"));

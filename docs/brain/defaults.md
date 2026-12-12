@@ -14,7 +14,8 @@ Audit of `main` at 70d6156 (code defaults read from `Recall::default`,
 
 ## Already on
 Revisit 1/128 (D72), patterns network (D5), neuromod gain `Modulation::TUNED`
-(D82), felt-taught mushroom `Graft::FELT` (D94), 24 routes in `Table::today()`.
+(D82), felt-taught mushroom `Graft::FELT` (D94), 24 routes in `Table::today()`,
+map replay budget `Recall::REPLAY_BUDGET` = 144 (D157; in the flip PR, merge waits on Q35).
 
 ## Off by default
 
@@ -23,7 +24,6 @@ Revisit 1/128 (D72), patterns network (D5), neuromod gain `Modulation::TUNED`
 | Active-memory gate (`Recall::gate`) | Not yet | Re-judged and missed (D73): no-regressions mark failed. Diary −88%, barren sleeps halve, home test −17% wrong. Harm: false hopes with network patterns (1.7 → 19.6). | None. Needs one (fair mix is the lead). |
 | Completion-net prior (`Recall::completion`) | Not yet | Built off by default (card #1189, D161-D163); tuned on spent 101-110, judging waits on Nano's seed OK (Q36). See docs/network § Prior. | Judge once on 4301-4500, then a flip PR. |
 | Fair mix (`Recall::fair_mix`) | Not yet | Removes false hopes, but bush sleeps rise (PR #24). | None. Needs one: keep the fair order, recover bush sleeps. |
-| Map replay budget (`replay_budget`) | Candidate | Replays −73%, nothing lost (PR #23); left off only because nothing needed the saving. Judged under old rules, not long-run measures. | None. Ask Nano for a flip PR. |
 | Network replay (`net_replay`) | No | Missed the pinned marks (docs/sleep-net): bush sleeps +41% [+29%, +54%] (+48% [+36%, +60%] with the map budget), barren false hopes +1,986% (+1,358%). Barren sleeps −52%. | None. Needs one: keep the sleep saving, recover bush sleeps (fair mix is the lead). |
 | Stiffness (`hold_stiffness`) | Not in the grid apprentice | All 3 marks met (D34), but it exists only in the facing and retention harness. | #1165 (forgetting with clones), #1185 (clones in grid) |
 | Clone learner (hold a fact, #633) | No | Not in the grid apprentice yet. #633 met with main's learner on 4101–4300 (D156); walls marks open. | #1185, #1164 |
