@@ -1,14 +1,12 @@
 # Fire lesson (card #443)
 
-Status: **world built, off by default; baseline read on spent seeds; nothing
-judged, no fresh seeds spent** (next fresh 4701+, none reserved here). The
-walls-first gate was waived for the build step only (D204, from Nano's
-project-thread message "Waive the wall", not independently authenticated
-outside the thread); the gate is not closed, walls are still not marked
-learned (D160), and judging, fresh seeds, default flips and merging need his
-separate OK. The apprentice does **not read warmth yet**: that is
-the follow-up card (a learner wired to the warmth sense), judged against
-today's apprentice with the rules below.
+Status: **world and warmth learner built, both off by default; read on spent
+seeds 101-110 only; nothing judged, no fresh seeds spent** (next fresh 4701+,
+none reserved here). The walls-first gate was waived for the build step only
+(D204, from Nano's project-thread message "Waive the wall", not independently
+authenticated outside the thread); the gate is not closed, walls are still not
+marked learned (D160), and judging, fresh seeds, default flips and merging need
+his separate OK.
 
 ## The world (`sim::Fire`, `life::fire()`, `life::fire_spreading()`)
 Byte-identical when off (D30): `Config.fire` is `None` by default, and an off
@@ -80,6 +78,33 @@ fire is invisible to it), and night energy sits about 1 below day. Not checked:
 chance level of the distance, and sleeps and meals (the guards need them on
 the first W vs N run). So there is room for marks 1–5 to move.
 
+## Warmth learner W (`heat::Heat`, `Apprentice::warm`, Q44)
+Off by default and on no route yet. It keeps the warmth last felt at each
+square for 150 steps (the fire may move, so older counts as unfelt) and, per
+warmth level (0..7), a delta-rule correction (rate 0.1) to the valence of
+entering a square and of resting, learned from the part of each outcome the
+plain valence does not already explain. The planner adds the correction for the
+first step of each move and for resting. Local, no gradients (D2, D33); warmth
+has no label, a level only comes to mean "costly" by having cost. Values are
+first values, set before any run; not tuned.
+
+## W vs N read (spent seeds 101-110, `bin fire`, raw means, not a verdict)
+Late = steps 3,001-4,000; band = share of late night steps in warmth without
+burning; recovery = steps after the move at 2,000 (cap 2,000).
+| world | arm | burns early | burns late | band | night energy | recovery |
+|---|---|---|---|---|---|---|
+| contained | N | 5.5 | 7.3 | 0.187 | 33.4 | 700 |
+| contained | W | 4.7 | 4.2 | 0.156 | 33.4 | 575 |
+| spreading | N | 8.1 | 11.4 | 0.149 | 31.5 | 425 |
+| spreading | W | 7.5 | 9.4 | 0.186 | 32.6 | 375 |
+
+Reading (ten seeds, no intervals, so only a direction): W burns less late in
+both worlds and recovers a little faster; the band share and night energy do
+not clearly move (band is lower in the contained world). Sleeps, meals and the
+home test have not been read. Whether this passes marks 1-5 is for the judged
+run, on a fresh block Nano OKs.
+
 ## Next
-A learner on the warmth sense (follow-up card), then judge once on a fresh block
-Nano OKs. Q-number for the learner design to be asked of the expert then.
+Tune W on spent seeds if wanted (disclose the range), then judge once on a
+fresh block Nano OKs; any default flip is its own PR (D1). W is not on a
+routing-table route yet (a later PR if kept).

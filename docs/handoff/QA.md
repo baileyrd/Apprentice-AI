@@ -102,3 +102,9 @@ Harvest pack: starts empty. The expert adds a question here only when one was ac
 - Q: Which candidate, and what about per-weight stiffness (D34)? — A: Surprise-gated pattern rate (`lo`, `tau`; `hi` = D5's 0.2). Stiffness is the related reference and the fallback. D197.
 - Q: Which marks and seeds? — A: Unlearn via carry (#1219), noise burst, bush sleeps no regression, home +0.25; tune on spent seeds only, no fresh block until Nano OKs (Q42). D199.
 - Q: Which D/Q numbers were free? — A: main holds up to D172 and Q37; open PR #90 holds D157, D158, Q35 (checked via gh api 2026-12-10); so D197-D200 and Q42 (renumbered 2026-12-12 after #105 took D195-D196).
+
+## Card #443 warmth learner (2026-12-18)
+- Q: What did Nano's "OK" authorize? - A: Building the Q44 learner, off by default, tuned on spent seeds. Not judging, fresh seeds, default flips or merging (D221, stated; scope is the building thread's reading).
+- Q: Which learner reads warmth, as built? - A: Interim (a), as a separate warmth-keyed valence correction (per level 0..7, delta rule, rate 0.1, warmth memory 150 steps) in src/heat.rs, not inside the cell-kind world model, since warmth is not a cell kind. Off by default (D222).
+- Q: Is a warm apprentice identical to plain? - A: Only when not opted in; opted in it still learns at level 0 in non-fire worlds (D222).
+- Q: Which D/Q numbers were free? - A: main ends D216; PR #116 holds D217-D220 and Q88; #114, #115 none; used D221-D222, no new Q (checked 2026-12-18).

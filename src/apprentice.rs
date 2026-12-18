@@ -28,6 +28,7 @@ use crate::agent::Agent;
 use crate::body::{Action, Needs, Observation, Said, Word};
 use crate::caregiver::CRIES;
 use crate::curiosity::{Curiosity, Progression};
+use crate::heat::{Heat, Warmth};
 use crate::hippo::Hippo;
 use crate::model::{Belief, KINDS, PredictiveCoding, Rates, WorldModel, error, kind, one_hot};
 use crate::mushroom::{Graft, Teach, Wired, Wiring};
@@ -310,6 +311,9 @@ pub struct Apprentice<M = PredictiveCoding> {
     /// The clone learner watching the view (docs/hippo, D176); `None`, the
     /// default, adds nothing.
     hippo: Option<Hippo>,
+    /// The warmth learner (docs/fire, Q44); `None`, the default, ignores
+    /// the warmth sense. Not on a route yet.
+    heat: Option<Heat>,
 }
 
 /// Meaning of a word on its first check, before what was seen is learned.
@@ -345,6 +349,7 @@ impl<M: WorldModel> Apprentice<M> {
             mushroom: Some(Wired::new(Graft::FELT.wiring(seed))),
             curious: None,
             hippo: None,
+            heat: None,
         }
     }
 
@@ -421,6 +426,20 @@ impl<M: WorldModel> Apprentice<M> {
     pub fn hippocampus(mut self, hippo: Hippo) -> Self {
         self.hippo = Some(hippo);
         self
+    }
+
+    /// The same apprentice learning what warmth is worth (docs/fire, Q44):
+    /// entering and resting valued by the warmth last felt there. Off by
+    /// default. Without fire warmth is always 0, but it still learns at
+    /// level 0, so a warm apprentice is not a plain one there.
+    pub fn warm(mut self, set: Warmth) -> Self {
+        self.heat = Some(Heat::new(set));
+        self
+    }
+
+    /// Its warmth learner; `None` if it has none.
+    pub fn heat(&self) -> Option<&Heat> {
+        self.heat.as_ref()
     }
 
     /// Its hippocampus occupant; `None` if it has none.
@@ -722,11 +741,16 @@ impl<M: WorldModel> Apprentice<M> {
             [None; 4]
         };
         let worth = |v: f64| if valued { v } else { 0.0 };
+        let warm = |f: fn(&Heat, Pos) -> f64, at: Pos| {
+            self.heat
+                .as_ref()
+                .map_or(0.0, |h| worth(f(h, at) / d.scale))
+        };
         let mut options = vec![
             (
                 Action::Rest,
                 Tried::Rest,
-                worth(self.valence.rest / d.scale),
+                worth(self.valence.rest / d.scale) + warm(Heat::resting, obs.offset),
                 None,
             ),
             (
@@ -742,6 +766,7 @@ impl<M: WorldModel> Apprentice<M> {
                 Some((v, at)) => (v, Some(at)),
                 None => (worth(self.valence.enter[target] / d.scale), None),
             };
+            let value = value + warm(Heat::entering, obs.offset.step(dir));
             options.push((Action::Move(dir), Tried::Enter(target), value, goal));
         }
         if let Some(c) = self.crier.as_ref().filter(|_| self.carries(Route::Cry)) {
@@ -770,6 +795,9 @@ impl<M: WorldModel> Agent for Apprentice<M> {
             s.advance();
         }
         self.learn_volatility(obs);
+        if let Some(h) = &mut self.heat {
+            h.see(obs);
+        }
         if self.is_awake(Region::Hippocampus)
             && let Some(h) = &mut self.hippo
         {
@@ -804,6 +832,9 @@ impl<M: WorldModel> Agent for Apprentice<M> {
             c.before = c.now;
         }
         let (action, tried) = self.choose(obs);
+        if let Some(h) = &mut self.heat {
+            h.plan(action, obs);
+        }
         if self.is_awake(Region::Hippocampus)
             && let Some(h) = &mut self.hippo
         {
@@ -839,6 +870,13 @@ impl<M: WorldModel> Agent for Apprentice<M> {
         }
         if let Some(c) = &self.crier {
             felt += c.relief();
+        }
+        if let Some(h) = &mut self.heat {
+            let enter = match tried {
+                Tried::Enter(k) => self.valence.enter[k],
+                _ => 0.0,
+            };
+            h.learn(felt, enter, self.valence.rest);
         }
         let rate = self.drives.learning;
         // Read before the slot is borrowed: the signals as they stand now,
