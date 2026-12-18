@@ -188,3 +188,20 @@ added. Review of this PR found four things, all addressed or open:
   concern carried into any judged run. Judging stays on hold.
 
 The paired judge scripts are `.github/judge/clone-prior-run.sh` and `clone-prior-report.sh`, held and unwired (the shared `run.sh`, `report.sh` and workflow are main's, untouched). Both refuse to run without `BLOCK`, and the merge accepts exactly its 200 seeds.
+
+### Measurement result (2026-12-18, seeds 4701–4900, run 50383143820, PR #114)
+
+Nano said "go" on 2026-12-18; card #1722 frames this as measurement, not permission (D151). Prior on (P, w 0.5 / floor 0, now the default via #105) vs off (N), paired per seed, 200 seeds, 8 shards, merged with the exact-block and long-header checks. Marks as pinned (D13, D69; mark 6c per D186); full report: `/mnt/project-files/hippo-flip/judge_4701-4900_report.txt`.
+
+| mark | read | verdict |
+|---|---|---|
+| 4 first-visit loss (≤ −3%) | −3% [−5, −1] | unclear |
+| 1 bush sleeps (≤ +5%) / meals (≥ −5%) | +1% [−2, +4] / +0% [−0, +0] | met / met |
+| 3 barren sleeps / raised sleeps (≤ +10%) | +3% [−2, +8] / −0% [−3, +2] | met / met |
+| 6a food: meals / first-visit loss | −0% [−1, +0] / −3% [−5, +0] | met / met |
+| 6a walls: meals / first-visit loss | +1% [−0, +2] / −2% [−5, +1] | met / met |
+| 6b carry ratio (≥ −5%) | −0% [−1, +1] | met |
+| 6c relearn ratio P−N (≤ +0.05) | +0.004 [−0.031, +0.039] | met |
+| 2 home wrong per test (≤ +0.25 raw) | −0.030 [−0.114, +0.054] | met |
+
+Reading: no mark missed. The headline benefit, mark 4, is **unclear** (point −3%, interval −5 to −1: the upper end does not clear the −3% bar), so the prior is shown not to hurt but its first-visit benefit is not established at the pinned bar. The walls first-visit loss that worried the 10-seed tuning rows (+26% unclear) is −2% [−5, +1] at 200 seeds: not borne out. Home wrong at 300 steps (reported only) is +0.07 [−0.03, +0.17]. Marks are not recast.
