@@ -9,7 +9,7 @@ use apprentice::walls::{Life, Marks, Walled, live_seeds};
 
 const USAGE: &str = "\
 usage: walls [--from SEED] [--seeds N] [--turning S] [--walking S] [--walls S]
-             [--clones C] [--recruit R] [--persist P] [--jitter J]
+             [--clones C] [--recruit R] [--persist P] [--jitter J] [--cap N]
 
 Seeds FROM..FROM+N-1 (default 101..102, smoke; tune on --from 201 --seeds 10).
 Prints each seed, then the marks. A reading is printed only for the judging
@@ -46,6 +46,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--recruit" => life.recruit = value.parse().map_err(|_| bad())?,
             "--persist" => life.persist = value.parse().map_err(|_| bad())?,
             "--jitter" => life.jitter = value.parse().map_err(|_| bad())?,
+            "--cap" => life.cap = Some(value.parse().map_err(|_| bad())?),
             _ => return Err(format!("unknown flag {flag}")),
         }
     }

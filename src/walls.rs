@@ -26,6 +26,8 @@ pub struct Life {
     pub recruit: f64,
     pub persist: f64,
     pub jitter: f64,
+    /// Row-sum cap that fades old counts (`Clones::with_cap`); `None` as pinned.
+    pub cap: Option<f64>,
 }
 
 impl Life {
@@ -40,6 +42,7 @@ impl Life {
         recruit: 5.0,
         persist: 1.0,
         jitter: 0.001,
+        cap: None,
     };
 }
 
@@ -139,7 +142,7 @@ pub(crate) fn learner(life: &Life, world: &World, seed: u64) -> Clones {
         persist: life.persist,
         jitter: life.jitter,
     };
-    Clones::new(settings, seed ^ 0x5eed)
+    Clones::new(settings, seed ^ 0x5eed).with_cap(life.cap)
 }
 
 /// Learns online for `steps` steps from `sense`, as a phase of [`live`]

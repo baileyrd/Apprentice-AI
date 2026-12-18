@@ -215,6 +215,35 @@ learner as a follow-on to #633 (D105, D110), local only, tuned on spent seeds,
 then re-judge walls as pinned on a new block Nano OKs. Q23 (bump cost) stays
 parked: D11 adds a cost only once bumps are predicted.
 
+## Forgetting: the row-sum cap (fix after D160, card #1164 follow-on to #633)
+
+Cause of the miss (D160): counts never fade, so B's 400,000 steps of
+"dark stays dark" outweigh C. Fix: `Clones::with_cap(cap)`; a transition row
+whose count sum passes `cap` is scaled back to it, so recent steps outweigh
+old ones. Local, no new signal (D2, D33). `None` (default) is byte-identical
+to main; `Life::PINNED` keeps `cap: None`, so nothing about the pinned life
+or marks changed. `walls --cap N` sets it.
+
+Tuned on spent seeds only: 201-204 for the first grid, 201-210 for the pick.
+Whole life as pinned (C 400,000). Marks 1 and 2 counted per seed as pinned.
+
+| cap | Mark 1 | Mark 2 | Walking drop |
+|---|---|---|---|
+| none (D160 candidate) | 0/10 | 0/10 | +0.061 unclear |
+| 5,000 (4 seeds) | 0/4 | 0/4 | +0.072 decayed |
+| 500 (4 seeds) | 0/4 | 0/4 | not summarised |
+| 200 | 10/10 | 6/10 | +0.031 held |
+| 130 | 10/10 | 7/10 | +0.029 held |
+| **100 (pick)** | **10/10** | **8/10** | **+0.027 [+0.020, +0.034] held** |
+| 80 | 10/10 | 7/10 | +0.032 held |
+| 60 | 6/10 | 3/10 | +0.055 unclear |
+
+Turning drop 0.000 held throughout. Mark 2's two failures at cap 100 (seeds
+204, 206) have one-ahead 0.93/0.92 over a 100-step window, i.e. sampling
+noise around the bar, not a systematic miss; no more tuning was done (the
+dial is flat from 80 to 200). This is not a verdict: judging needs a fresh
+block and Nano's OK (D13, D14).
+
 ## Seeds (D108)
 
 Tune on spent 201–210, smoke on spent 101–102. Judge once on fresh

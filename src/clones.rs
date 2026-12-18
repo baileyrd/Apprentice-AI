@@ -69,6 +69,9 @@ pub struct Clones {
     belief: Vec<f64>,
     view: Option<usize>,
     tag: Option<Tag>,
+    /// Largest row sum; a row that grows past it is scaled back down, so
+    /// old counts fade (docs/walls § Forgetting). `None`: counts never fade.
+    cap: Option<f64>,
     rng: Rng,
 }
 
@@ -83,8 +86,16 @@ impl Clones {
             belief: Vec::new(),
             view: None,
             tag: None,
+            cap: None,
             rng: Rng::new(seed),
         }
+    }
+
+    /// Fades old counts: a transition row whose sum passes `cap` is scaled
+    /// back to it, so recent steps outweigh old ones (docs/walls).
+    pub fn with_cap(mut self, cap: Option<f64>) -> Self {
+        self.cap = cap;
+        self
     }
 
     /// Clones so far.
@@ -375,6 +386,11 @@ impl Clones {
         for (i, j, x) in credit {
             self.counts[motor][i][j] += x;
             self.sums[motor][i] += x;
+            if let Some(cap) = self.cap.filter(|&c| self.sums[motor][i] > c) {
+                let k = cap / self.sums[motor][i];
+                self.counts[motor][i].iter_mut().for_each(|c| *c *= k);
+                self.sums[motor][i] = cap;
+            }
         }
     }
 
@@ -488,6 +504,22 @@ mod tests {
         let before = c.mass(8, &[0]);
         c.step(0, &[-1.0, 1.0]);
         assert!((c.mass(8, &[0]) - before - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn cap_fades_old_counts_and_none_keeps_them() {
+        let run = |cap| {
+            let mut c = Clones::new(settings(), 1).with_cap(cap);
+            for _ in 0..50 {
+                c.step(0, &[1.0, 1.0]);
+            }
+            c
+        };
+        let (free, capped) = (run(None), run(Some(5.0)));
+        assert!(free.sums[0][0] > 8.0);
+        assert!((capped.sums[0][0] - 5.0).abs() < 1e-9);
+        let w: f64 = capped.counts[0][0].iter().sum();
+        assert!((w - 5.0).abs() < 1e-9);
     }
 
     #[test]
